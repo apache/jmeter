@@ -91,6 +91,11 @@ public class TransactionController extends GenericController implements SampleLi
     private transient long prevEndTime;
 
     /**
+     * Only used in NON parent Mode
+     */
+    private transient boolean hasChildSamples;
+
+    /**
      * Creates a Transaction Controller
      */
     public TransactionController() {
@@ -197,6 +202,7 @@ public class TransactionController extends GenericController implements SampleLi
         {
             calls = 0;
             noFailingSamples = 0;
+            hasChildSamples = false;
             res = new SampleResult();
             res.setSampleLabel(getName());
             // Assume success
@@ -221,10 +227,14 @@ public class TransactionController extends GenericController implements SampleLi
                         TransactionController.NUMBER_OF_SAMPLES_IN_TRANSACTION_PREFIX
                                 + calls + ", number of failing samples : "
                                 + noFailingSamples);
-                if(res.isSuccessful()) {
+                if (res.isSuccessful()) {
                     res.setResponseCodeOK();
                 }
-                notifyListeners();
+                if (hasChildSamples || !isSamplerSkippedOnStop()) {
+                    notifyListeners();
+                } else {
+                    res = null;
+                }
             }
         }
         else {
@@ -233,6 +243,11 @@ public class TransactionController extends GenericController implements SampleLi
         }
 
         return returnValue;
+    }
+
+    private boolean isSamplerSkippedOnStop() {
+        JMeterThread thread = getThreadContext().getThread();
+        return thread != null && thread.isSamplerSkippedOnStop();
     }
 
     /**
@@ -306,6 +321,7 @@ public class TransactionController extends GenericController implements SampleLi
             // Check if we are still sampling our children
             if(res != null && !se.isTransactionSampleEvent()) {
                 SampleResult sampleResult = se.getResult();
+                hasChildSamples = true;
                 res.setThreadName(sampleResult.getThreadName());
                 res.setBytes(res.getBytesAsLong() + sampleResult.getBytesAsLong());
                 res.setSentBytes(res.getSentBytes() + sampleResult.getSentBytes());

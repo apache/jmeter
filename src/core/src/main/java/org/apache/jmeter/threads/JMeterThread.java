@@ -138,6 +138,8 @@ public class JMeterThread implements Runnable, Interruptible {
      */
     private volatile boolean running; // may be set from a different thread
 
+    private boolean samplerSkippedOnStop;
+
     private volatile boolean onErrorStopTest;
 
     private volatile boolean onErrorStopTestNow;
@@ -557,11 +559,18 @@ public class JMeterThread implements Runnable, Interruptible {
         // Hack: save the package for any transaction controllers
         threadVars.putObject(PACKAGE_OBJECT, pack);
 
-        delay(pack.getTimers());
+        try {
+            delay(pack.getTimers());
+        } catch (JMeterStopThreadException e) {
+            samplerSkippedOnStop = true;
+            throw e;
+        }
         SampleResult result = null;
         if (running) {
             Sampler sampler = pack.getSampler();
             result = doSampling(threadContext, sampler);
+        } else {
+            samplerSkippedOnStop = true;
         }
         // If we got any results, then perform processing on the result
         if (result != null) {
@@ -664,6 +673,12 @@ public class JMeterThread implements Runnable, Interruptible {
         // Get the transaction sample result
         SampleResult transactionResult = transactionSampler.getTransactionResult();
         fillThreadInformation(transactionResult, threadGroup.getNumberOfThreads(), JMeterContextService.getNumberOfThreads());
+
+        // A transaction that the stopping thread never executed anything in is not a measurement
+        if (samplerSkippedOnStop && transactionResult.getSubResults().length == 0) {
+            compiler.done(transactionPack);
+            return null;
+        }
 
         // Check assertions for the transaction sample
         checkAssertions(transactionPack.getAssertions(), transactionResult, threadContext);
@@ -817,6 +832,14 @@ public class JMeterThread implements Runnable, Interruptible {
 
     public String getThreadName() {
         return threadName;
+    }
+
+    /**
+     * @return {@code true} if the thread was told to stop before it could execute a sampler it had prepared
+     */
+    @API(status = API.Status.INTERNAL, since = "6.0.0")
+    public boolean isSamplerSkippedOnStop() {
+        return samplerSkippedOnStop;
     }
 
     /**
