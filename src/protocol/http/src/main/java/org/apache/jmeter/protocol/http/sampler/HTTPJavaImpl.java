@@ -648,14 +648,21 @@ public class HTTPJavaImpl extends HTTPAbstractImpl {
 
             log.debug("End : sample");
             return res;
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
+            // HttpURLConnection can throw runtime exceptions, for instance if interrupt() disconnects it
+            // while it is in use. Handle them here so the result keeps its URL and timing.
             if (res.getEndTime() == 0) {
                 res.sampleEnd();
             }
             savedConn = null; // we don't want interrupt to try disconnection again
             // We don't want to continue using this connection, even if KeepAlive is set
             if (conn != null) { // May not exist
-                conn.disconnect();
+                try {
+                    conn.disconnect();
+                } catch (RuntimeException disconnectError) {
+                    // A broken connection can fail to disconnect too; keep the original error as the result
+                    e.addSuppressed(disconnectError);
+                }
             }
             conn=null; // Don't process again
             return errorResult(e, res);
