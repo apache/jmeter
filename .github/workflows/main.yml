@@ -61,7 +61,6 @@ jobs:
           ${{ matrix.non_ea_java_version }}
           21
         distribution: ${{ matrix.java_distribution }}
-        architecture: x64
     - name: Steps to reproduce
       uses: actions/github-script@v9
       with:
