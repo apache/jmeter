@@ -38,7 +38,7 @@ import kotlin.time.Duration.Companion.seconds
 @WireMockTest
 class HttpRequestInterruptTest : JMeterTestCase() {
     @ParameterizedTest
-    @Timeout(10, unit = TimeUnit.SECONDS)
+    @Timeout(40, unit = TimeUnit.SECONDS)
     @ValueSource(strings = [HTTPSamplerFactory.IMPL_HTTP_CLIENT4, HTTPSamplerFactory.HTTP_SAMPLER_JAVA])
     fun `http request interrupts`(httpImplementation: String, server: WireMockRuntimeInfo) {
         server.wireMock.register(
@@ -50,9 +50,11 @@ class HttpRequestInterruptTest : JMeterTestCase() {
                 )
         )
 
-        val events = executePlanAndCollectEvents(5.seconds) {
+        // The pause is when the requests get interrupted. It is much longer than the 500 ms they must run for,
+        // so they can start late on a slow machine. Both timeouts stay below the response delay.
+        val events = executePlanAndCollectEvents(30.seconds) {
             OpenModelThreadGroup::class {
-                scheduleString = "rate(50 / sec) random_arrivals(100 ms) pause(1 s)"
+                scheduleString = "rate(50 / sec) random_arrivals(100 ms) pause(3 s)"
                 HTTPSamplerProxy::class {
                     implementation = httpImplementation
                     method = "GET"
@@ -68,7 +70,7 @@ class HttpRequestInterruptTest : JMeterTestCase() {
         if (events.any { it.result.isSuccessful || it.result.isResponseCodeOK || (it.result.time + it.result.connectTime) < 500 }) {
             fail(
                 "All events should be failing, and they should take more than 500ms since the requests " +
-                    "should have been cancelled after 1sec. Results are: $events"
+                    "should have been cancelled after 3sec. Results are: $events"
             )
         }
     }
