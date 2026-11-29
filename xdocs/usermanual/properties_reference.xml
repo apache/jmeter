@@ -342,7 +342,7 @@ JMETER-SERVER</source>
     Parameter that controls the RMI ports used by <code>RemoteSampleListenerImpl</code> and <code>RemoteThreadsListenerImpl</code> (The Controller)<br/>
     Default value is <code>0</code>, which means ports are randomly assigned.
     If this is non-zero, it will be used as the base for local port numbers for the client engine.
-    At the moment JMeter will open up to three ports beginning with the port defined in this property.
+    At the moment JMeter will use two ports: the port defined in this property plus 1, and plus 2. The port defined in this property is not used itself.
     <note>You may need to open corresponding ports in the firewall on the Controller machine.</note>
     Defaults to: <code>0</code>
 </property>
