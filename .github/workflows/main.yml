@@ -53,13 +53,13 @@ jobs:
       with:
         website: ${{ matrix.oracle_java_website }}
         release: ${{ matrix.java_version }}
-    - name: Set up Java 21 and ${{ matrix.non_ea_java_version }}, ${{ matrix.java_distribution }}
+    - name: Set up Java 25 and ${{ matrix.non_ea_java_version }}, ${{ matrix.java_distribution }}
       uses: actions/setup-java@v6
       with:
-        # The latest one will be the default, so we use Java 21 for launching Gradle
+        # The last one will be the default, so we use Java 25 for launching Gradle
         java-version: |
           ${{ matrix.non_ea_java_version }}
-          21
+          25
         distribution: ${{ matrix.java_distribution }}
     - name: Steps to reproduce
       uses: actions/github-script@v9
@@ -77,7 +77,6 @@ jobs:
         properties: |
           testExtraJvmArgs=${{ matrix.testExtraJvmArgs }}
           testDisableCaching=${{ matrix.testDisableCaching }}
-          jdkBuildVersion=21
           jdkTestVersion=${{ matrix.java_version }}
           jdkTestVendor=${{ matrix.java_vendor }}
           # We have a separate job with Errorprone verifications, so avoid duplicate warnings
@@ -103,6 +102,6 @@ jobs:
       with:
         job-id: errprone
         multi-cache-enabled: false
-        arguments: --scan --no-daemon -PjdkBuildVersion=25 classes
+        arguments: --scan --no-daemon classes
       env:
         DEVELOCITY_ACCESS_KEY: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
