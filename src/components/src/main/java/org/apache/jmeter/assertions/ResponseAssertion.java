@@ -463,7 +463,7 @@ public class ResponseAssertion extends AbstractScopedAssertion implements Serial
             sb.append("URL");
         }
 
-        sb.append(switch (getTestType()) {
+        sb.append(switch (getTestType() & ~OR) {
             case CONTAINS, SUBSTRING -> " expected to contain ";
             case NOT | CONTAINS, NOT | SUBSTRING -> " expected not to contain ";
             case MATCH -> " expected to match ";
