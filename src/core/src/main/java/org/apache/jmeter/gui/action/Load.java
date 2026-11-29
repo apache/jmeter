@@ -180,9 +180,8 @@ public class Load extends AbstractActionWithNoRunningTest {
 
         // If we are loading a new test plan, initialize the tree with the testplan node we are loading
         final GuiPackage guiInstance = GuiPackage.getInstance();
-        if(isTestPlan && !merging) {
-            // Why does this not call guiInstance.clearTestPlan() ?
-            // Is there a reason for not clearing everything?
+        final boolean replacingTestPlan = isTestPlan && !merging;
+        if (replacingTestPlan) {
             guiInstance.clearTestPlan((TestElement)tree.getArray()[0]);
         }
 
@@ -202,12 +201,15 @@ public class Load extends AbstractActionWithNoRunningTest {
         guiInstance.updateCurrentGui();
         guiInstance.getMainFrame().getTree().setSelectionPath(
                 new TreePath(((JMeterTreeNode) newTree.getArray()[0]).getPath()));
-        final HashTree subTree = guiInstance.getCurrentSubTree();
-        // Send different event whether we are merging a test plan into another test plan,
-        // or loading a testplan from scratch
-        ActionEvent actionEvent =
-            new ActionEvent(subTree.get(subTree.getArray()[subTree.size() - 1]), id,
+        final ActionEvent actionEvent;
+        if (replacingTestPlan) {
+            // Record the complete loaded plan, including its replacement root.
+            actionEvent = new ActionEvent(guiInstance, id, ActionNames.ADD_ALL);
+        } else {
+            final HashTree subTree = guiInstance.getCurrentSubTree();
+            actionEvent = new ActionEvent(subTree.get(subTree.getArray()[subTree.size() - 1]), id,
                     merging ? ActionNames.SUB_TREE_MERGED : ActionNames.SUB_TREE_LOADED);
+        }
 
         ActionRouter.getInstance().actionPerformed(actionEvent);
         final JTree jTree = guiInstance.getMainFrame().getTree();
