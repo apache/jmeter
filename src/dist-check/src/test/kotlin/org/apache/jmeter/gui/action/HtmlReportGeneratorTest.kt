@@ -36,6 +36,17 @@ class HtmlReportGeneratorTest : JMeterTestCase() {
     @TempDir
     lateinit var testDirectory: File
 
+    @TempDir
+    lateinit var workDirectory: File
+
+    /** Copy of bin/user.properties that keeps the report generator's temp files out of the working directory. */
+    private fun userPropertiesPath(): String {
+        val file = File(workDirectory, "user.properties")
+        val tempDir = File(workDirectory, "temp").invariantSeparatorsPath
+        file.writeText(File(combine("user.properties")).readText() + "\njmeter.reportgenerator.temp_dir=$tempDir\n")
+        return file.absolutePath
+    }
+
     data class CheckArgumentsCase(val csvPath: String, val userPropertiesPath: String, val outputDirectoryPath: String, val expected: List<String>)
 
     /**
@@ -134,7 +145,7 @@ class HtmlReportGeneratorTest : JMeterTestCase() {
         val expectedRoot = mapper.readTree(expected)
         val htmlReportGenerator = HtmlReportGenerator(
             combine("testfiles", "HTMLReportTestFile.csv"),
-            combine("user.properties"),
+            userPropertiesPath(),
             testDirectory.toString()
         )
         val resultList = htmlReportGenerator.run()
@@ -148,7 +159,7 @@ class HtmlReportGeneratorTest : JMeterTestCase() {
     fun `report generation fails when format does not match and error is reported`() {
         val htmlReportGenerator = HtmlReportGenerator(
             combine("testfiles", "HTMLReportFalseTestFile.csv"),
-            combine("user.properties"),
+            userPropertiesPath(),
             testDirectory.toString()
         )
         val resultList = htmlReportGenerator.run()
@@ -164,7 +175,7 @@ class HtmlReportGeneratorTest : JMeterTestCase() {
     fun `report generation creates correct directory structure for HTML and JS files`() {
         val htmlReportGenerator = HtmlReportGenerator(
             combine("testfiles", "HTMLReportTestFile.csv"),
-            combine("user.properties"),
+            userPropertiesPath(),
             testDirectory.toString()
         )
         htmlReportGenerator.run()
