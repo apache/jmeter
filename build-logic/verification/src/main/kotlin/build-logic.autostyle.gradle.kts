@@ -15,8 +15,12 @@
  * limitations under the License.
  */
 
+import com.diffplug.gradle.spotless.SpotlessApply
+import com.github.autostyle.gradle.AutostyleApplyTask
+
 plugins {
     id("com.github.autostyle")
+    id("com.diffplug.spotless")
     id("com.github.vlsi.ide")
 }
 
@@ -38,10 +42,21 @@ fun com.github.autostyle.gradle.BaseFormatExtension.license() {
     endWithNewline()
 }
 
+spotless {
+    kotlinGradle {
+        ktlint("1.8.0")
+    }
+}
+
+tasks.named("autostyleApply") { dependsOn("spotlessApply") }
+tasks.named("autostyleCheck") { dependsOn("spotlessCheck") }
+tasks.withType<SpotlessApply>().configureEach {
+    mustRunAfter(tasks.withType<AutostyleApplyTask>())
+}
+
 autostyle {
     kotlinGradle {
         license()
-        ktlint("0.40.0")
     }
     format("configs") {
         filter {
@@ -97,11 +112,15 @@ plugins.withId("groovy") {
 }
 
 plugins.withId("org.jetbrains.kotlin.jvm") {
+    spotless {
+        kotlin {
+            ktlint("1.8.0")
+        }
+    }
     autostyle {
         kotlin {
             license()
             trimTrailingWhitespace()
-            ktlint("0.40.0")
             endWithNewline()
         }
     }

@@ -27,6 +27,31 @@ ij_kotlin_name_count_to_use_star_import_for_members = 999
 #     https://youtrack.jetbrains.com/issue/KTIJ-17907
 #     https://github.com/pinterest/ktlint/issues/805
 ij_kotlin_continuation_indent_size = 4
+# Retain the existing formatting conventions when running the newer ktlint engine.
+ktlint_code_style = intellij_idea
+ktlint_standard = disabled
+ktlint_standard_colon-spacing = enabled
+ktlint_standard_comma-spacing = enabled
+ktlint_standard_comment-spacing = enabled
+ktlint_standard_curly-spacing = enabled
+ktlint_standard_dot-spacing = enabled
+ktlint_standard_final-newline = enabled
+ktlint_standard_import-ordering = enabled
+ktlint_standard_indent = enabled
+ktlint_standard_keyword-spacing = enabled
+ktlint_standard_modifier-order = enabled
+ktlint_standard_no-consecutive-blank-lines = enabled
+ktlint_standard_no-empty-class-body = enabled
+ktlint_standard_no-multi-spaces = enabled
+ktlint_standard_no-semi = enabled
+ktlint_standard_no-trailing-spaces = enabled
+ktlint_standard_no-unit-return = enabled
+ktlint_standard_no-unused-imports = enabled
+ktlint_standard_no-wildcard-imports = enabled
+ktlint_standard_op-spacing = enabled
+ktlint_standard_paren-spacing = enabled
+ktlint_standard_range-spacing = enabled
+ktlint_standard_string-template = enabled
 
 [*.java]
 # Doc: https://youtrack.jetbrains.com/issue/IDEA-170643#focus=streamItem-27-3708697.0-0
