@@ -367,7 +367,7 @@ class TestSampleResult implements JMeterSerialTest {
     }
 
     @Test
-    void testAddSubResultAddsSizesAndSharesThreadName() {
+    void testAddSubResultAddsSizes() {
         SampleResult parent = new SampleResult();
         parent.setBytes(100L);
         parent.setSentBytes(10L);
@@ -378,7 +378,6 @@ class TestSampleResult implements JMeterSerialTest {
         sub.setSentBytes(3L);
         sub.setHeadersSize(2);
         sub.setBodySize(5L);
-        sub.setThreadName("other");
 
         parent.addSubResult(sub, false);
 
@@ -386,28 +385,43 @@ class TestSampleResult implements JMeterSerialTest {
         Assertions.assertEquals(22, parent.getHeadersSize());
         Assertions.assertEquals(85L, parent.getBodySizeAsLong());
         Assertions.assertEquals(107L, parent.getBytesAsLong());
-        // A parent with no thread name takes the current one and gives it to the sub result.
-        Assertions.assertEquals(Thread.currentThread().getName(), parent.getThreadName());
-        Assertions.assertEquals(parent.getThreadName(), sub.getThreadName());
         Assertions.assertSame(parent, sub.getParent());
+    }
 
-        // With no header or body size, the byte count comes from the bytes field alone.
-        SampleResult bytesOnly = new SampleResult();
-        bytesOnly.setBytes(100L);
-        SampleResult bytesOnlySub = new SampleResult();
-        bytesOnlySub.setBytes(7L);
-        bytesOnly.addSubResult(bytesOnlySub, false);
-        Assertions.assertEquals(107L, bytesOnly.getBytesAsLong());
+    @Test
+    void testAddSubResultSharesThreadName() {
+        // A parent with no thread name takes the current one and gives it to the sub result.
+        SampleResult unnamed = new SampleResult();
+        SampleResult sub = new SampleResult();
+        sub.setThreadName("other");
+        unnamed.addSubResult(sub, false);
+        Assertions.assertEquals(Thread.currentThread().getName(), unnamed.getThreadName());
+        Assertions.assertEquals(unnamed.getThreadName(), sub.getThreadName());
 
         SampleResult named = new SampleResult();
         named.setThreadName("Group 1-1");
-        SampleResult sub2 = new SampleResult();
-        named.addSubResult(sub2, false);
-        Assertions.assertEquals("Group 1-1", sub2.getThreadName());
-        Assertions.assertEquals(1, named.getSubResults().length);
+        SampleResult namedSub = new SampleResult();
+        named.addSubResult(namedSub, false);
+        Assertions.assertEquals("Group 1-1", namedSub.getThreadName());
+    }
 
-        named.addSubResult(null, false);
-        Assertions.assertEquals(1, named.getSubResults().length);
+    @Test
+    void testAddSubResultAddsBytesWithoutHeaderAndBodySizes() {
+        // With no header or body size, the byte count comes from the bytes field alone.
+        SampleResult parent = new SampleResult();
+        parent.setBytes(100L);
+        SampleResult sub = new SampleResult();
+        sub.setBytes(7L);
+        parent.addSubResult(sub, false);
+        Assertions.assertEquals(107L, parent.getBytesAsLong());
+    }
+
+    @Test
+    void testAddSubResultIgnoresNull() {
+        SampleResult parent = new SampleResult();
+        parent.addSubResult(new SampleResult(), false);
+        parent.addSubResult(null, false);
+        Assertions.assertEquals(1, parent.getSubResults().length);
     }
 
     @Test
