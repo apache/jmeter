@@ -20,6 +20,8 @@ package org.apache.jmeter.extractor;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.net.URL;
+
 import org.apache.jmeter.samplers.SampleResult;
 import org.apache.jmeter.threads.JMeterContext;
 import org.apache.jmeter.threads.JMeterContextService;
@@ -52,6 +54,47 @@ public class TestBoundaryExtractor {
         vars = new JMeterVariables();
         jmctx.setVariables(vars);
         jmctx.setPreviousResult(result);
+    }
+
+    private String extractFrom(String field, String left, String right) {
+        extractor.setUseField(field);
+        extractor.setLeftBoundary(left);
+        extractor.setRightBoundary(right);
+        extractor.setMatchNumber(1);
+        extractor.setDefaultValue("NONE");
+        extractor.process();
+        return vars.get("regVal");
+    }
+
+    @Test
+    public void testEachFieldIsReadFromTheRightPlace() throws Exception {
+        result.setURL(new URL("http://example.com/path?id=42"));
+        result.setRequestHeaders("ReqH: rv");
+        assertEquals("Value1", extractFrom(RegexExtractor.USE_HDRS, "Header1: ", "\n"));
+        assertEquals("rv", extractFrom(RegexExtractor.USE_REQUEST_HDRS, "ReqH: ", ""));
+        assertEquals("bc", extractFrom(RegexExtractor.USE_CODE, "a", "d"));
+        assertEquals("quick", extractFrom(RegexExtractor.USE_MESSAGE, "The ", " brown"));
+        assertEquals("42", extractFrom(RegexExtractor.USE_URL, "id=", ""));
+        assertEquals("xmlext", extractFrom(RegexExtractor.USE_BODY, "<company-", "-query"));
+        // Body text is not searched when another field is chosen.
+        assertEquals("NONE", extractFrom(RegexExtractor.USE_CODE, "<company-", "-query"));
+    }
+
+    @Test
+    public void testUnescapedBodyIsUnescaped() {
+        result.setResponseData("x=&lt;v&gt;", null);
+        assertEquals("v", extractFrom(RegexExtractor.USE_BODY_UNESCAPED, "<", ">"));
+        assertEquals("NONE", extractFrom(RegexExtractor.USE_BODY, "<", ">"));
+    }
+
+    @Test
+    public void testRandomMatchWithNoMatchGivesDefault() {
+        extractor.setLeftBoundary("[");
+        extractor.setRightBoundary("]");
+        extractor.setMatchNumber(0);
+        extractor.setDefaultValue("NONE");
+        extractor.process();
+        assertEquals("NONE", vars.get("regVal"));
     }
 
     @Test
