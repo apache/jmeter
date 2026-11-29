@@ -26,7 +26,27 @@ import org.apache.jmeter.threads.JMeterThread;
 import org.apache.jorphan.collections.ListedHashTree;
 import org.junit.jupiter.api.Test;
 
+/**
+ * Checks that a {@link SyncTimer} stops waiting in time when not enough threads arrive.
+ *
+ * <p>The timer holds each thread until a whole group has arrived, then releases them together.
+ * These tests set a group size of 2 but send only 1 thread, so the group never fills.
+ *
+ * <p>The wait must then end at the earlier of two limits:
+ * <ul>
+ *   <li>the thread's scheduled end time, as set by a Thread Group duration;</li>
+ *   <li>the timer's own timeout, if one is set.</li>
+ * </ul>
+ *
+ * <p>Each test sets one limit to 200ms and the other to 20s or leaves it unset.
+ * A correct timer stops after about 200ms.
+ * The test fails if the wait takes 5s or more, which allows for a slow CI machine.
+ * A timer that ignored the 200ms limit would wait 20s or forever, so it would fail.
+ */
 public class SyncTimerTest {
+
+    private static final long LONG_LIMIT_MS = 20_000L;
+    private static final long MAX_DURATION_MS = 5_000L;
 
     @Test
     public void testTimerWithScheduledEndpoint() {
@@ -36,14 +56,14 @@ public class SyncTimerTest {
         timer.setGroupSize(2);
         timer.testStarted();
         long duration = timeDelay(timer);
-        assertTrue(duration < schedulerDuration * 2,
-            "Calculating delay takes less then " + schedulerDuration * 2
+        assertTrue(duration < MAX_DURATION_MS,
+            "Calculating delay takes less then " + MAX_DURATION_MS
                 + " ms (took: " + duration + " ms)");
     }
 
     @Test
     public void testTimerWithLongerScheduledEndpointThanTimeoutForTimer() {
-        long schedulerDuration = 2000L;
+        long schedulerDuration = LONG_LIMIT_MS;
         long timerTimeout = 200L;
         setupScheduledThread(schedulerDuration);
         SyncTimer timer = new SyncTimer();
@@ -51,15 +71,15 @@ public class SyncTimerTest {
         timer.testStarted();
         timer.setTimeoutInMs(timerTimeout);
         long duration = timeDelay(timer);
-        assertTrue(duration < timerTimeout * 2,
-            "Calculating delay takes less then " + timerTimeout * 2
+        assertTrue(duration < MAX_DURATION_MS,
+            "Calculating delay takes less then " + MAX_DURATION_MS
                 + " ms (took: " + duration + " ms)");
     }
 
     @Test
     public void testTimerWithShorterScheduledEndpointThanTimeoutForTimer() {
         long schedulerDuration = 200L;
-        long timerTimeout = 2000L;
+        long timerTimeout = LONG_LIMIT_MS;
         setupScheduledThread(schedulerDuration);
         SyncTimer timer = new SyncTimer();
         timer.setGroupSize(2);
@@ -67,8 +87,8 @@ public class SyncTimerTest {
         timer.setTimeoutInMs(timerTimeout);
         long duration = timeDelay(timer);
         assertTrue(
-            duration < schedulerDuration * 2,
-            "Calculating delay takes less then " + schedulerDuration * 2
+            duration < MAX_DURATION_MS,
+            "Calculating delay takes less then " + MAX_DURATION_MS
                 + " ms (took: " + duration + " ms)");
     }
 

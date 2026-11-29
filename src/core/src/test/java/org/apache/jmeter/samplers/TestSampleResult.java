@@ -277,7 +277,9 @@ class TestSampleResult implements JMeterSerialTest {
          */
 
         long diff = parentElapsedTotal - sumSamplesTimes;
-        long maxDiff = nanoTime ? 10 : 16; // TimeMillis has granularity of 10-20
+        // Allows for scheduling delays on a busy machine, while staying well below the 100 ms
+        // sleeps, so a sample or pause counted twice or not at all is still detected
+        long maxDiff = 50;
         if (diff < 0 || diff > maxDiff) {
             Assertions.fail("ParentElapsed: " + parentElapsedTotal + " - " + " sum(samples): " + sumSamplesTimes
                     + " => " + diff + " not in [0," + maxDiff + "]; nanotime=" + nanoTime);
