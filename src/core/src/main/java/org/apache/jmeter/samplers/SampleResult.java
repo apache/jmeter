@@ -877,12 +877,15 @@ public class SampleResult implements Serializable, Cloneable, Searchable {
                 if (semiColon >= 0) {
                     charSet=charSet.substring(0, semiColon);
                 }
-                // Check for quoted string
-                if (charSet.startsWith("\"")||charSet.startsWith("\'")){ // $NON-NLS-1$
-                    setDataEncoding(charSet.substring(1, charSet.length()-1)); // remove quotes
-                } else {
-                    setDataEncoding(charSet);
+                // Remove quotes, allowing for a missing closing quote
+                if (charSet.startsWith("\"") || charSet.startsWith("'")) { // $NON-NLS-1$
+                    String quote = charSet.substring(0, 1);
+                    charSet = charSet.substring(1);
+                    if (charSet.endsWith(quote)) {
+                        charSet = charSet.substring(0, charSet.length() - 1);
+                    }
                 }
+                setDataEncoding(charSet);
             }
             if (isBinaryType(ct)) {
                 setDataType(BINARY);

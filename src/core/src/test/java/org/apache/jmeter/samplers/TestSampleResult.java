@@ -338,6 +338,12 @@ class TestSampleResult implements JMeterSerialTest {
         Assertions.assertEquals("aBCd", res.getDataEncodingWithDefault());
         Assertions.assertEquals("aBCd", res.getDataEncodingNoDefault());
         Assertions.assertEquals("text", res.getDataType());
+
+        // Check malformed quotes
+        res.setEncodingAndType("text/html; charset=\"utf-8");
+        Assertions.assertEquals("utf-8", res.getDataEncodingNoDefault());
+        res.setEncodingAndType("text/html; charset=\"");
+        Assertions.assertEquals(SampleResult.DEFAULT_ENCODING, res.getDataEncodingWithDefault());
     }
 
     @Test
