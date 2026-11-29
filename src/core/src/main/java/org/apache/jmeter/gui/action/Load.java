@@ -159,7 +159,10 @@ public class Load extends AbstractActionWithNoRunningTest {
             } catch (Exception ex) {
                 reportError("Unexpected error. {}", ex, true);
             }
-            FileDialoger.setLastJFCDirectory(f.getParentFile().getAbsolutePath());
+            // Templates live in the JMeter installation or a temporary folder, where users don't keep plans
+            if (setDetails) {
+                FileDialoger.setLastJFCDirectory(f.getParentFile().getAbsolutePath());
+            }
             guiPackage.updateCurrentGui();
             guiPackage.getMainFrame().repaint();
         }
