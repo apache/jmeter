@@ -157,6 +157,21 @@ public class TestStatCalculator {
     }
 
     @Test
+    public void testAddEachValueCountsInDistribution() {
+        calc.addValue(1L);
+        calc.addEachValue(2L, 3);
+        assertEquals(3L, calc.getDistribution().get(2L)[1].longValue());
+        assertEquals(2L, calc.getMedian().longValue());
+    }
+
+    @Test
+    public void testEmptyPercentPointIsZero() {
+        // With no values, even the 100% point must be zero, not the Long.MIN_VALUE start max.
+        assertEquals(0L, calc.getPercentPoint(1.0).longValue());
+        assertEquals(0L, calc.getPercentPoint(0.5).longValue());
+    }
+
+    @Test
     public void testBug52125_2A() { // as above, but with aggregate sample instead
         calc.addValue(1L);
         calc.addValue(2L);
