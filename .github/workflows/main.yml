@@ -89,20 +89,20 @@ jobs:
         DEVELOCITY_ACCESS_KEY: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
 
   errorprone:
-    name: 'Error Prone (JDK 21)'
+    name: 'Error Prone (JDK 25)'
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
-    - name: 'Set up JDK 21'
+    - name: 'Set up JDK 25'
       uses: actions/setup-java@v6
       with:
-        java-version: 21
+        java-version: 25
         distribution: 'zulu'
     - uses: burrunan/gradle-cache-action@v3
       name: Test
       with:
         job-id: errprone
         multi-cache-enabled: false
-        arguments: --scan --no-daemon classes
+        arguments: --scan --no-daemon -PjdkBuildVersion=25 classes
       env:
         DEVELOCITY_ACCESS_KEY: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
