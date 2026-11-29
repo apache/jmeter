@@ -216,4 +216,21 @@ public class PackageTest {
         withChild.add("abcde", "abcdef");
         assertNotEquals(leaf.hashCode(), withChild.hashCode());
     }
+
+    @Test
+    public void testEqualTreesHaveEqualHashCodes() {
+        Object[] keys = new Object[100];
+        Object[] extra = new Object[1000];
+        Arrays.setAll(keys, i -> new Object());
+        Arrays.setAll(extra, i -> new Object());
+        HashTree small = new HashTree();
+        HashTree grown = new HashTree();
+        // The grown tree keeps a bigger table after the removals, so it iterates in a different order.
+        grown.add(extra);
+        small.add(keys);
+        grown.add(keys);
+        Arrays.stream(extra).forEach(grown::remove);
+        assertEquals(small, grown);
+        assertEquals(small.hashCode(), grown.hashCode());
+    }
 }
