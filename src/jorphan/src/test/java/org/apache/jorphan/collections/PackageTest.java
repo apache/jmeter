@@ -207,6 +207,8 @@ public class PackageTest {
                 events);
     }
 
+    // The hashCode contract allows collisions. This guards against a degenerate hash,
+    // such as a constant.
     @Test
     public void testHashCodeDiffersForDifferentTrees() {
         HashTree leaf = new HashTree("abcde");
