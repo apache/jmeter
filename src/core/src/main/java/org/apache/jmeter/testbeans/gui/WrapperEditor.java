@@ -319,7 +319,7 @@ class WrapperEditor extends PropertyEditorSupport implements PropertyChangeListe
     }
 
     @Override
-    public final void setValue(Object value) { /// final because called from ctor
+    public final void setValue(Object value) { // final because called from ctor
         String text;
 
         if (log.isDebugEnabled()) {
