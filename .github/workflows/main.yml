@@ -53,13 +53,14 @@ jobs:
       with:
         website: ${{ matrix.oracle_java_website }}
         release: ${{ matrix.java_version }}
-    - name: Set up Java 25 and ${{ matrix.non_ea_java_version }}, ${{ matrix.java_distribution }}
+    - name: Set up JDKs 21 and 25 plus Java ${{ matrix.non_ea_java_version }}, ${{ matrix.java_distribution }}
       uses: actions/setup-java@v6
       with:
-        # The last one will be the default, so we use Java 25 for launching Gradle
+        # Launch Gradle on JDK 21 for the Kotlin formatter and compile with JDK 25.
         java-version: |
           ${{ matrix.non_ea_java_version }}
           25
+          21
         distribution: ${{ matrix.java_distribution }}
     - name: Steps to reproduce
       uses: actions/github-script@v9
@@ -92,10 +93,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
-    - name: 'Set up JDK 25'
+    - name: 'Set up JDKs 21 and 25'
       uses: actions/setup-java@v6
       with:
-        java-version: 25
+        java-version: |
+          25
+          21
         distribution: 'zulu'
     - uses: burrunan/gradle-cache-action@v3
       name: Test

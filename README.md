@@ -181,6 +181,7 @@ if they are not found.
 
 By default, the code uses JDK 25 for build purposes, and sets the target release to 17,
 so the resulting artifacts are compatible with Java 17.
+Launch Gradle with JDK 21 to match CI and run the Kotlin formatter.
 
 The following command builds and tests JMeter:
 
