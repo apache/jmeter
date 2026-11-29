@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import com.diffplug.gradle.spotless.SpotlessApply
+import com.diffplug.gradle.spotless.SpotlessTask
 import com.github.autostyle.gradle.AutostyleApplyTask
 
 plugins {
@@ -50,7 +50,8 @@ spotless {
 
 tasks.named("autostyleApply") { dependsOn("spotlessApply") }
 tasks.named("autostyleCheck") { dependsOn("spotlessCheck") }
-tasks.withType<SpotlessApply>().configureEach {
+// Read the source after AutoStyle has applied license and whitespace fixes.
+tasks.withType<SpotlessTask>().configureEach {
     mustRunAfter(tasks.withType<AutostyleApplyTask>())
 }
 
