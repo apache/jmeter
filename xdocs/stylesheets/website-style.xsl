@@ -633,11 +633,13 @@
   <xsl:template match="example">
     <div class="example">
       <div class="title">
-        <xsl:value-of select="@title" />
         <xsl:if test="@anchor">
           <xsl:attribute name="id">
             <xsl:value-of select="translate(normalize-space(@anchor), ' ', '_')" />
           </xsl:attribute>
+        </xsl:if>
+        <xsl:value-of select="@title" />
+        <xsl:if test="@anchor">
           <xsl:call-template name="sectionlink">
             <xsl:with-param name="anchor" select="@anchor" />
           </xsl:call-template>

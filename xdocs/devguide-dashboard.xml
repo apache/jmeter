@@ -203,7 +203,7 @@
                     <p>
                         If you want to add a graph to the dashboard,
                         you have to
-                        <a href="#configure_graph">declare it among the JMeter properties</a>
+                        <a href="usermanual/generating-dashboard.html#configure_graph">declare it among the JMeter properties</a>
                         and use its references in the template files.
                     </p>
                     <p>If you want to remove
