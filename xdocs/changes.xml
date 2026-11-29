@@ -158,6 +158,14 @@ Summary
     <li><bug>6456</bug>Handle malformed percent-encoded URLs gracefully when recording HTTP traffic, logging a warning instead of failing the recording.</li>
     <li><pr>6742</pr>Count single byte writes in <code>CountingOutputStream</code> as well, so the SMTP Sampler does not under-report the size of the messages it sends.</li>
     <li><pr>6742</pr>Present the client certificate of the JMeter key store also on TLS connections that perform the handshake with an <code>SSLEngine</code>, like those of asynchronous HTTP clients, which the HttpClient5 sampler implementation uses for HTTP/2. So far it was only presented on socket based connections.</li>
+    <li><pr>6873</pr>Give equal <code>HashTree</code>s the same <code>hashCode</code>, so it no longer depends on keys that were added and later removed.</li>
+    <li><pr>6873</pr>Handle a <code>charset</code> with a missing closing quote in the <code>Content-Type</code> header, instead of dropping the last letter of the charset name, or throwing an exception when the value is only a quote.</li>
+  </ul>
+
+  <h3>Timers, Assertions, Config, Pre- &amp; Post-Processors</h3>
+  <ul>
+    <li><pr>6873</pr>Show the test type, such as <code>text expected to contain</code>, in Response Assertion failure messages when the <code>Or</code> option is on.</li>
+    <li><pr>6873</pr>Use the default value in the Boundary Extractor with variable scope when a boundary is empty and Match No. is above 1, as sample scope already did. An empty boundary gives at most one match.</li>
   </ul>
 
   <h3>HTTP Samplers and Test Script Recorder</h3>

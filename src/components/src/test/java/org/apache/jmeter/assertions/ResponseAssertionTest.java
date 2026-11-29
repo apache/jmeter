@@ -216,6 +216,8 @@ public class ResponseAssertionTest {
         assertion.addTestString("NOTINSAMPLEDATA2");
         result = assertion.getResult(sample);
         assertFailed();
+        assertEquals("Test failed: text expected to contain /NOTINSAMPLEDATA/\t"
+                + "Test failed: text expected to contain /NOTINSAMPLEDATA2/\t", result.getFailureMessage());
         assertion.unsetOrType();
 
         assertion.clearTestStrings();
