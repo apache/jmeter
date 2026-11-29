@@ -21,6 +21,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import org.apache.jmeter.junit.JMeterTestCase
 import org.apache.jmeter.util.JMeterUtils
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -41,9 +42,11 @@ class ReportGeneratorTest : JMeterTestCase() {
     @TempDir
     lateinit var reportTempDirectory: File
 
+    private val reportWorkingDirectory get() = File(reportTempDirectory, "temp")
+
     @BeforeEach
     fun useTempDirectoryForReportFiles() {
-        JMeterUtils.setProperty("jmeter.reportgenerator.temp_dir", File(reportTempDirectory, "temp").absolutePath)
+        JMeterUtils.setProperty("jmeter.reportgenerator.temp_dir", reportWorkingDirectory.absolutePath)
     }
 
     /**
@@ -102,12 +105,13 @@ class ReportGeneratorTest : JMeterTestCase() {
 
     @Test
     fun `check that report generation fails when format does not match and error is reported`() {
+        val reportGenerator = ReportGenerator(
+            combine("testfiles", "HTMLReportFalseTestFile.csv"), null
+        )
         assertThrows<GenerationException> {
-            val reportGenerator = ReportGenerator(
-                combine("testfiles", "HTMLReportFalseTestFile.csv"), null
-            )
             reportGenerator.generate()
         }
         assertEquals("[]", testDirectory.list()?.contentDeepToString(), "testDirectory contents")
+        assertFalse(reportWorkingDirectory.exists(), "report working directory should be removed after a failure")
     }
 }
