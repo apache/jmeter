@@ -45,7 +45,8 @@ try {
 	String path = JMeterUtils.getJMeterHome()+ &quot;/bin/testfiles/activemq.xml&quot;;
 	path = path.replace(&apos;\\&apos;, &apos;/&apos;);
 	path = path.replaceAll(&quot; &quot;, &quot;%20&quot;);
-	BrokerService broker = BrokerFactory.createBroker(&quot;xbean:file:&quot;+path, true);
+	// No file: prefix, ActiveMQ decodes %20 and then rejects a file: URL with a space in it
+	BrokerService broker = BrokerFactory.createBroker(&quot;xbean:&quot;+path, true);
 	props.put(&quot;ACTIVEMQ_BROKER&quot;, broker);
 } catch(Exception ex) {
 	log.error(&quot;Error configuring ActiveMQ&quot;, ex);
@@ -134,10 +135,12 @@ def thread = Thread.start {
 	try {
 		Session session =
 		      con.createSession(false, Session.AUTO_ACKNOWLEDGE);  // non-transacted session (more)
-		MessageConsumer consumer = session.createConsumer(dest);
-		consumer.setMessageListener(new MyMessageListener(session));
+		// Start before adding the consumer: ActiveMQ warns if an already queued message reaches
+		// a stopped connection, and any warning fails the batch test
 		log.info(&quot;Starting connection to &quot;+Parameters);
 		con.start();                                             // start the connection (more)
+		MessageConsumer consumer = session.createConsumer(dest);
+		consumer.setMessageListener(new MyMessageListener(session));
 		Thread.sleep(15000);
 		session.close();
 		log.info(&quot;Closed session&quot;);

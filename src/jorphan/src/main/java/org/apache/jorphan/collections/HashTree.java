@@ -893,7 +893,7 @@ public class HashTree implements Serializable, Map<Object, HashTree>, Cloneable 
         for (Entry<Object, HashTree> objectHashTreeEntry : data.entrySet()) {
             int key = System.identityHashCode(objectHashTreeEntry.getKey());
             int value = objectHashTreeEntry.getValue().hashCode();
-            xor = xor + key ^ value;
+            xor ^= key ^ value;
             sum = sum + key + value;
             mul = mul + (key|1) * (value|1);
         }
