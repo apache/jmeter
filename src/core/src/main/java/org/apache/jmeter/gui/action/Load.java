@@ -137,6 +137,10 @@ public class Load extends AbstractActionWithNoRunningTest {
                     // above?
                     guiPackage.setTestPlanFile(f.getAbsolutePath());
                 }
+                if (!merging && isTestPlan && !setDetails) {
+                    // Otherwise Save would write the new plan over the previously open file
+                    guiPackage.setTestPlanFile(null);
+                }
             } catch (NoClassDefFoundError ex) {// Allow for missing optional jars
                 reportError("Missing jar file. {}", ex, true);
             } catch (ConversionException ex) {
