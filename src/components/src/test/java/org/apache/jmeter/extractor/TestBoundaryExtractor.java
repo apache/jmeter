@@ -28,6 +28,8 @@ import org.apache.jmeter.threads.JMeterContextService;
 import org.apache.jmeter.threads.JMeterVariables;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 public class TestBoundaryExtractor {
 
@@ -150,5 +152,25 @@ public class TestBoundaryExtractor {
         assertNull(vars.get("varname"), "Non indexed variable name should be null");
         assertEquals("on", vars.get("varname_1"), "First match is incorrect");
         assertEquals("1", vars.get("varname_matchNr"), "MatchNumber is incorrect");
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = {"'',''", "o,''", "'',e"})
+    public void testEmptyBoundaryMatchNumberTwoGivesDefaultInEveryScope(String left, String right) {
+        // An empty boundary gives at most one match, so Match No. 2 must fall back to the default
+        result.setResponseData("one", null);
+        vars.put("content", "one");
+        extractor.setLeftBoundary(left);
+        extractor.setRightBoundary(right);
+        extractor.setMatchNumber(2);
+        extractor.setDefaultValue("NOT_FOUND");
+        extractor.setRefName("varname");
+
+        extractor.process();
+        assertEquals("NOT_FOUND", vars.get("varname"), "sample scope");
+
+        extractor.setScopeVariable("content");
+        extractor.process();
+        assertEquals("NOT_FOUND", vars.get("varname"), "variable scope");
     }
 }
