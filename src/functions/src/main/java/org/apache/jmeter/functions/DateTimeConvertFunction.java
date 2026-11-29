@@ -91,7 +91,7 @@ public class DateTimeConvertFunction extends AbstractFunction {
             log.error("Error calling {} function with value {}, source format {}, target format {}, ", KEY, dateString,
                     sourceDateFormat, targetDateFormat, e);
         }
-        return ""; ////$NON-NLS-1$
+        return ""; // $NON-NLS-1$
     }
 
     @Override
