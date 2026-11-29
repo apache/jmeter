@@ -31,7 +31,7 @@
           </elementProp>
           <elementProp name="passivePort" elementType="Argument">
             <stringProp name="Argument.name">passivePort</stringProp>
-            <stringProp name="Argument.value">2223</stringProp>
+            <stringProp name="Argument.value">0</stringProp>
             <stringProp name="Argument.metadata">=</stringProp>
           </elementProp>
         </collectionProp>
