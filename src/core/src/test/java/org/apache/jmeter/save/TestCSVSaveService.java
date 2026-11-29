@@ -18,6 +18,7 @@
 package org.apache.jmeter.save;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.BufferedReader;
@@ -25,12 +26,21 @@ import java.io.IOException;
 import java.io.StringReader;
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.apache.jmeter.junit.JMeterTestCase;
+import org.apache.jmeter.reporters.ResultCollector;
 import org.apache.jmeter.samplers.SampleEvent;
 import org.apache.jmeter.samplers.SampleResult;
 import org.apache.jmeter.samplers.SampleSaveConfiguration;
+import org.apache.jmeter.visualizers.Visualizer;
+import org.apache.jorphan.util.JMeterError;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 public class TestCSVSaveService extends JMeterTestCase {
 
@@ -181,5 +191,71 @@ public class TestCSVSaveService extends JMeterTestCase {
         result.setConnectTime(14);
 
         assertEquals(RESULT, CSVSaveService.resultToDelimitedString(new SampleEvent(result,"")), "Result text has changed");
+    }
+
+    private static List<SampleResult> readResults(Path dir, ResultCollector collector, String... lines)
+            throws IOException {
+        Path file = dir.resolve("results.csv");
+        Files.write(file, List.of(lines), StandardCharsets.UTF_8);
+        List<SampleResult> results = new ArrayList<>();
+        Visualizer visualizer = new Visualizer() {
+            @Override
+            public void add(SampleResult sample) {
+                results.add(sample);
+            }
+
+            @Override
+            public boolean isStats() {
+                return false;
+            }
+        };
+        CSVSaveService.processSamples(file.toString(), visualizer, collector);
+        return results;
+    }
+
+    @Test
+    public void testReadBackDefaultFields(@TempDir Path dir) throws IOException {
+        // The reader skips the failure message and URL columns, so they are not checked.
+        List<SampleResult> results = readResults(dir, new ResultCollector(),
+                CSVSaveService.printableFieldNamesToString(),
+                "1000,2,lbl,404,Not Found,tn 1-1,text,false,boom,8,9,10,11,https://jmeter.apache.org,12,13,14");
+        assertEquals(1, results.size());
+        SampleResult r = results.get(0);
+        assertEquals(1000, r.getTimeStamp());
+        assertEquals(2, r.getTime());
+        assertEquals("lbl", r.getSampleLabel());
+        assertEquals("404", r.getResponseCode());
+        assertEquals("Not Found", r.getResponseMessage());
+        assertEquals("tn 1-1", r.getThreadName());
+        assertEquals("text", r.getDataType());
+        assertFalse(r.isSuccessful());
+        assertEquals(8, r.getBytesAsLong());
+        assertEquals(9, r.getSentBytes());
+        assertEquals(10, r.getGroupThreads());
+        assertEquals(11, r.getAllThreads());
+        assertEquals(12, r.getLatency());
+        assertEquals(13, r.getIdleTime());
+        assertEquals(14, r.getConnectTime());
+    }
+
+    @Test
+    public void testReadBackOnlyErrorsWhenAsked(@TempDir Path dir) throws IOException {
+        ResultCollector collector = new ResultCollector();
+        collector.setErrorLogging(true);
+        List<SampleResult> results = readResults(dir, collector,
+                CSVSaveService.printableFieldNamesToString(),
+                "1000,2,ok,200,OK,t,text,true,,8,9,1,1,,12,13,14",
+                "1001,3,bad,500,Err,t,text,false,,8,9,1,1,,12,13,14");
+        assertEquals(1, results.size());
+        assertEquals("bad", results.get(0).getSampleLabel());
+    }
+
+    @Test
+    public void testReadBackBadNumberOrMissingColumnFails(@TempDir Path dir) {
+        String header = CSVSaveService.printableFieldNamesToString();
+        assertThrows(JMeterError.class, () -> readResults(dir, new ResultCollector(), header,
+                "1000,notANumber,lbl,200,OK,t,text,true,,8,9,1,1,,12,13,14"));
+        assertThrows(JMeterError.class, () -> readResults(dir, new ResultCollector(), header,
+                "1000,2,lbl"));
     }
 }

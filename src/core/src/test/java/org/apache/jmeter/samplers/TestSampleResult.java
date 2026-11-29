@@ -17,6 +17,7 @@
 
 package org.apache.jmeter.samplers;
 
+import org.apache.jmeter.assertions.AssertionResult;
 import org.apache.jmeter.junit.JMeterTestCase;
 import org.apache.jmeter.testelement.TestPlan;
 import org.apache.jmeter.util.Calculator;
@@ -337,6 +338,104 @@ class TestSampleResult implements JMeterSerialTest {
         Assertions.assertEquals("aBCd", res.getDataEncodingWithDefault());
         Assertions.assertEquals("aBCd", res.getDataEncodingNoDefault());
         Assertions.assertEquals("text", res.getDataType());
+    }
+
+    @Test
+    void testEncodingAndTypeEdgeCases() {
+        SampleResult res = new SampleResult();
+        res.setEncodingAndType("text/plain; charset=ISO-8859-1; format=flowed");
+        Assertions.assertEquals("ISO-8859-1", res.getDataEncodingNoDefault());
+        res.setEncodingAndType("text/plain; charset='utf-16'");
+        Assertions.assertEquals("utf-16", res.getDataEncodingNoDefault());
+        res.setEncodingAndType("image/png");
+        Assertions.assertEquals(SampleResult.BINARY, res.getDataType());
+        res.setEncodingAndType("image/svg+xml");
+        Assertions.assertEquals(SampleResult.TEXT, res.getDataType());
+    }
+
+    @Test
+    void testIsBinaryType() {
+        Assertions.assertTrue(SampleResult.isBinaryType("image/png"));
+        Assertions.assertTrue(SampleResult.isBinaryType("audio/mpeg"));
+        Assertions.assertTrue(SampleResult.isBinaryType("video/mp4"));
+        // Media manifests and SVG are text, although their prefix looks binary.
+        Assertions.assertFalse(SampleResult.isBinaryType("audio/mpegurl"));
+        Assertions.assertFalse(SampleResult.isBinaryType("audio/x-mpegurl"));
+        Assertions.assertFalse(SampleResult.isBinaryType("video/f4m"));
+        Assertions.assertFalse(SampleResult.isBinaryType("image/svg+xml"));
+        Assertions.assertFalse(SampleResult.isBinaryType("text/html"));
+    }
+
+    @Test
+    void testAddSubResultAddsSizes() {
+        SampleResult parent = new SampleResult();
+        parent.setBytes(100L);
+        parent.setSentBytes(10L);
+        parent.setHeadersSize(20);
+        parent.setBodySize(80L);
+        SampleResult sub = new SampleResult();
+        sub.setBytes(7L);
+        sub.setSentBytes(3L);
+        sub.setHeadersSize(2);
+        sub.setBodySize(5L);
+
+        parent.addSubResult(sub, false);
+
+        Assertions.assertEquals(13L, parent.getSentBytes());
+        Assertions.assertEquals(22, parent.getHeadersSize());
+        Assertions.assertEquals(85L, parent.getBodySizeAsLong());
+        Assertions.assertEquals(107L, parent.getBytesAsLong());
+        Assertions.assertSame(parent, sub.getParent());
+    }
+
+    @Test
+    void testAddSubResultSharesThreadName() {
+        // A parent with no thread name takes the current one and gives it to the sub result.
+        SampleResult unnamed = new SampleResult();
+        SampleResult sub = new SampleResult();
+        sub.setThreadName("other");
+        unnamed.addSubResult(sub, false);
+        Assertions.assertEquals(Thread.currentThread().getName(), unnamed.getThreadName());
+        Assertions.assertEquals(unnamed.getThreadName(), sub.getThreadName());
+
+        SampleResult named = new SampleResult();
+        named.setThreadName("Group 1-1");
+        SampleResult namedSub = new SampleResult();
+        named.addSubResult(namedSub, false);
+        Assertions.assertEquals("Group 1-1", namedSub.getThreadName());
+    }
+
+    @Test
+    void testAddSubResultAddsBytesWithoutHeaderAndBodySizes() {
+        // With no header or body size, the byte count comes from the bytes field alone.
+        SampleResult parent = new SampleResult();
+        parent.setBytes(100L);
+        SampleResult sub = new SampleResult();
+        sub.setBytes(7L);
+        parent.addSubResult(sub, false);
+        Assertions.assertEquals(107L, parent.getBytesAsLong());
+    }
+
+    @Test
+    void testAddSubResultIgnoresNull() {
+        SampleResult parent = new SampleResult();
+        parent.addSubResult(new SampleResult(), false);
+        parent.addSubResult(null, false);
+        Assertions.assertEquals(1, parent.getSubResults().length);
+    }
+
+    @Test
+    void testFirstAssertionFailureMessageSkipsNullMessages() {
+        SampleResult res = new SampleResult();
+        Assertions.assertNull(res.getFirstAssertionFailureMessage());
+        res.addAssertionResult(new AssertionResult("passed"));
+        AssertionResult failed = new AssertionResult("failed");
+        failed.setFailureMessage("first");
+        res.addAssertionResult(failed);
+        AssertionResult failed2 = new AssertionResult("failed2");
+        failed2.setFailureMessage("second");
+        res.addAssertionResult(failed2);
+        Assertions.assertEquals("first", res.getFirstAssertionFailureMessage());
     }
 
     // sleep and return how long we actually slept
