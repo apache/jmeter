@@ -129,7 +129,7 @@ public class Load extends AbstractActionWithNoRunningTest {
                     }
                 }
                 final HashTree tree = SaveService.loadTree(f);
-                final boolean isTestPlan = insertLoadedTree(e.getID(), tree, merging);
+                final boolean isTestPlan = insertLoadedTree(e.getID(), tree, merging, setDetails);
 
                 // don't change name if merging
                 if (!merging && isTestPlan && setDetails) {
@@ -173,6 +173,11 @@ public class Load extends AbstractActionWithNoRunningTest {
      */
     // Does not appear to be used externally; called by #loadProjectFile()
     public static boolean insertLoadedTree(final int id, final HashTree tree, final boolean merging) throws IllegalUserActionException {
+        return insertLoadedTree(id, tree, merging, true);
+    }
+
+    private static boolean insertLoadedTree(final int id, final HashTree tree, final boolean merging,
+            final boolean fileBacked) throws IllegalUserActionException {
         if (tree == null) {
             throw new IllegalUserActionException("Empty TestPlan or error reading test plan - see log file");
         }
@@ -202,7 +207,8 @@ public class Load extends AbstractActionWithNoRunningTest {
         guiInstance.getMainFrame().getTree().setSelectionPath(
                 new TreePath(((JMeterTreeNode) newTree.getArray()[0]).getPath()));
         final ActionEvent actionEvent;
-        if (replacingTestPlan) {
+        // A plan without a file of its own has unsaved content, so it is not recorded as saved
+        if (replacingTestPlan && fileBacked) {
             // Record the complete loaded plan, including its replacement root.
             actionEvent = new ActionEvent(guiInstance, id, ActionNames.ADD_ALL);
         } else {
