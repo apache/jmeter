@@ -722,6 +722,13 @@ LoggerFactory.getLogger(Foo.class);</source>
         to define the log file using the test plan name,
         e.g. for the test plan <code>Test27.jmx</code> the log file is set to <code>Test27.log</code>.
         </p>
+        <p>
+        The default <code>log4j2.xml</code> reads the log file name from the <code>jmeter.logfile</code> system property.
+        Logging is initialised before <code>system.properties</code> (or a file given with <code>-S</code>) is loaded,
+        so setting <code>jmeter.logfile</code> in those files has no effect.
+        Use the <code>-j</code> option, or pass <code>-Djmeter.logfile=/path/to/file.log</code> to the JVM through
+        <code>JVM_ARGS</code>, for example in <code>setenv.sh</code> or <code>setenv.bat</code>.
+        </p>
         <p>When running on Windows, the file may appear as just <b>jmeter</b> unless you have set Windows to show file extensions.
         [Which you should do anyway, to make it easier to detect viruses and other nasties that pretend to be text files &hellip;]
         </p>
