@@ -129,7 +129,7 @@
         <div class="nav">
             <xsl:apply-templates select="$project/body/menu" />
         </div>
-        <div class="main" id="content">
+        <main class="main" id="content">
           <xsl:call-template name="social-media-links" />
           <xsl:call-template name="pagelinks" />
           <xsl:if test="@index">
@@ -139,7 +139,7 @@
           <xsl:call-template name="pagelinks" />
           <xsl:call-template name="share-links" />
           <a href="#top" id="topButton">Go to top</a>
-        </div>
+        </main>
         <div class="footer">
           <div class="copyright">
             Copyright &copy;
