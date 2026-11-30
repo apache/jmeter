@@ -884,14 +884,6 @@ JMETER-SERVER</source>
     </dl>
     Defaults to: <code>HttpClient4</code>
 </property>
-<property name="jmeter.httpclient.strict_rfc2616">
-    By default JMeter tries to be more lenient with <rfc link="2616">RFC 2616</rfc>
-    redirects and allows relative paths.<br/>
-    If you want to test strict conformance, set this value to <code>true</code>.<br/>
-    When the property is <code>true</code>, JMeter follows
-    <rfc link="3986#section-5.2">RFC 3986 section 5.2</rfc>.<br/>
-    Defaults to: <code>false</code>
-</property>
 <property name="proxy.content_type_include">
     Default <code>content-type</code> include filter to use. Specified as a regex.<br/>
     Defaults to: <code>text/html|text/plain|text/xml</code>
