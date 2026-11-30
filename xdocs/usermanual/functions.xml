@@ -291,7 +291,7 @@ functions take different arguments.</p>
 for you to copy-paste into your test plan wherever you like.</p>
 </subsection>
 
-<subsection name="&sect-num;.5 Functions" anchor="functions">
+<subsection name="&sect-num;.5 Functions" anchor="function_list">
 
 <component index="&sect-num;.5.1" name="__regexFunction">
 <description><p>The Regex Function is used to parse the previous response (or the value of a variable) using any regular

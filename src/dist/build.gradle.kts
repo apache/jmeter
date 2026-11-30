@@ -389,9 +389,6 @@ fun CopySpec.docFontsAndCss() {
         ) {
             include("*400*normal*.woff2")
         }
-        from(xdocs.dir("node_modules/@fortawesome/fontawesome-free/webfonts")) {
-            include("fa-brands*.woff2")
-        }
     }
     into("css") {
         from(xdocs.dir("node_modules/@fontsource/merriweather")) {
@@ -399,13 +396,6 @@ fun CopySpec.docFontsAndCss() {
             rename { "merriweather.css" }
             filter {
                 it.replace("./files", "../fonts")
-            }
-        }
-        from(xdocs.dir("node_modules/@fortawesome/fontawesome-free/css")) {
-            include("fontawesome.min.css")
-            include("brands.min.css")
-            filter {
-                it.replace("../webfonts", "../fonts")
             }
         }
     }

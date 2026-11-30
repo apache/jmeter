@@ -23,6 +23,7 @@
 <document>
   <properties>
      <title>Apache JMeter&trade;</title>
+     <description>Apache JMeter is an open source Java application for load testing and measuring the performance of web applications and other services.</description>
   </properties>
   <body>
     <section name="Apache JMeter&trade;">

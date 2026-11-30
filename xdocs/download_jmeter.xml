@@ -25,6 +25,7 @@
 <document>
 <properties>
     <title>Download Apache JMeter</title>
+    <description>Download the latest Apache JMeter release, as binaries or source, and verify it with its checksum and signature.</description>
 </properties>
 <body>
     <section name="Download Apache JMeter">
@@ -43,7 +44,7 @@
         mirrors (at the end of the mirrors list) that should be
         available.
         <br></br>
-        [if-any logo]<a href="[link]"><img align="right" src="[logo]" border="0"></img></a>[end]
+        [if-any logo]<a href="[link]"><img align="right" src="[logo]" alt="Mirror logo" border="0"></img></a>[end]
       </p>
 
       <form action="[location]" method="get" id="SelectMirror">
