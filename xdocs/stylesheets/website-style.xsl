@@ -96,7 +96,7 @@
           <div>
             <a href="https://www.apache.org">
               <img title="Apache Software Foundation" class="asf-logo logo"
-                  src="{$imgdir}/asf-logo.svg" alt="Logo ASF" />
+                  src="{$imgdir}/asf-logo.svg" alt="Logo ASF" width="217" height="88" />
             </a>
           </div>
           <xsl:if test="$project/logo">
@@ -115,13 +115,13 @@
             </xsl:comment>
             <div>
               <a href="{$home}">
-                <img class="logo" src="{$src}" alt="{$alt}"/>
+                <img class="logo" src="{$src}" alt="{$alt}" width="265" height="88"/>
               </a>
             </div>
           </xsl:if>
           <div class="banner">
             <a href="https://www.apache.org/events/current-event.html">
-              <img src="https://www.apache.org/events/current-event-234x60.png" alt="Current Apache event teaser" />
+              <img src="https://www.apache.org/events/current-event-234x60.png" alt="Current Apache event teaser" width="234" height="60" />
             </a>
             <div class="clear"></div>
           </div>
