@@ -161,8 +161,7 @@ Please do not use <code>@author</code> tags (credit will be given in the changes
 <li>In the case of patches for new features, please also provide documentation patches if at all possible.
 Components are documented in <code>xdocs/usermanual/component_reference.xml</code>.</li>
 </ul>
-<p><b>See also the following <a href="https://bz.apache.org/bugwritinghelp.html">Bug writing guidelines</a>,
-also the terms and conditions noted on the <a href="https://docs.github.com/en/site-policy/github-terms/github-terms-of-service">GitHub Terms of Service</a></b></p>
+<p><b>See also the terms and conditions noted on the <a href="https://docs.github.com/en/site-policy/github-terms/github-terms-of-service">GitHub Terms of Service</a></b></p>
 </section>
 </body>
 </document>
