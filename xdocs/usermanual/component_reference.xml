@@ -2564,6 +2564,10 @@ attempts to open the <code>Filename</code> relative to the JMX launch directory.
         The Transaction Controller generates an additional
         sample which measures the overall time taken to perform the nested test elements.
         </p>
+        <p>
+        When the thread stops before any sampler in the controller runs, for example at a timer whose delay would end
+        after the scheduled end of the test, the controller generates no sample.
+        </p>
         <note>
         Note: when the check box "<code>Include duration of timer and pre-post processors in generated sample</code>" is checked,
         the time includes all processing within the controller scope, not just the samples.
