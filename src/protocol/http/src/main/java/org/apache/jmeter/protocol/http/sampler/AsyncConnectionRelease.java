@@ -30,6 +30,10 @@ import org.apache.hc.core5.http.HttpResponse;
 import org.apache.hc.core5.http.nio.AsyncDataConsumer;
 import org.apache.hc.core5.http.protocol.HttpContext;
 
+/**
+ * HttpClient hands over the response before it returns the connection to the pool.
+ * Wait for that, so the next sample can reuse it.
+ */
 final class AsyncConnectionRelease {
 
     private static final String CONTEXT_ATTRIBUTE = "__jmeter.CONNECTION_RELEASE__"; //$NON-NLS-1$
