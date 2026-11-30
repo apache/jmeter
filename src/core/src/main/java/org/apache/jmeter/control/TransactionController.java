@@ -230,11 +230,7 @@ public class TransactionController extends GenericController implements SampleLi
                 if (res.isSuccessful()) {
                     res.setResponseCodeOK();
                 }
-                if (hasChildSamples || !isThreadStopping()) {
-                    notifyListeners();
-                } else {
-                    res = null;
-                }
+                notifyListeners();
             }
         }
         else {
@@ -297,6 +293,11 @@ public class TransactionController extends GenericController implements SampleLi
      * Create additional SampleEvent in NON Parent Mode
      */
     protected void notifyListeners() {
+        // No sampler in the transaction produced a sample before the thread stopped, so report no transaction sample
+        if (!hasChildSamples && isThreadStopping()) {
+            res = null;
+            return;
+        }
         // TODO could these be done earlier (or just once?)
         JMeterContext threadContext = getThreadContext();
         JMeterVariables threadVars = threadContext.getVariables();

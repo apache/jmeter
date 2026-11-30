@@ -26,8 +26,14 @@ import org.apache.jmeter.assertions.ResponseAssertion;
 import org.apache.jmeter.junit.JMeterTestCase;
 import org.apache.jmeter.processor.PreProcessor;
 import org.apache.jmeter.sampler.DebugSampler;
+import org.apache.jmeter.sampler.TestAction;
+import org.apache.jmeter.samplers.AbstractSampler;
+import org.apache.jmeter.samplers.Entry;
+import org.apache.jmeter.samplers.SampleResult;
 import org.apache.jmeter.test.samplers.CollectSamplesListener;
 import org.apache.jmeter.testelement.AbstractTestElement;
+import org.apache.jmeter.threads.JMeterContext;
+import org.apache.jmeter.threads.JMeterContext.TestLogicalAction;
 import org.apache.jmeter.threads.JMeterContextService;
 import org.apache.jmeter.threads.JMeterThread;
 import org.apache.jmeter.threads.JMeterVariables;
@@ -95,24 +101,6 @@ public class TestTransactionController extends JMeterTestCase {
                 listener.getEvents().get(0).getResult().getResponseMessage());
     }
 
-    /** Stops the thread before the sampler: overruns the schedule, or throws as Precise Throughput Timer does. */
-    private static class StoppingTimer extends AbstractTestElement implements Timer {
-        private static final long serialVersionUID = 1L;
-        private final boolean throwing;
-
-        StoppingTimer(boolean throwing) {
-            this.throwing = throwing;
-        }
-
-        @Override
-        public long delay() {
-            if (throwing) {
-                throw new JMeterStopThreadException();
-            }
-            return 60_000;
-        }
-    }
-
     private static class ThrowingTimer extends AbstractTestElement implements Timer {
         private static final long serialVersionUID = 1L;
         private final RuntimeException stop;
@@ -136,13 +124,36 @@ public class TestTransactionController extends JMeterTestCase {
         }
     }
 
-    private static class OverrunOnSecondCallTimer extends AbstractTestElement implements Timer {
+    /** Lets the given number of calls through, then returns a delay that overruns the schedule. */
+    private static class OverrunTimer extends AbstractTestElement implements Timer {
         private static final long serialVersionUID = 1L;
-        private int calls;
+        private int callsWithoutDelay;
+
+        OverrunTimer(int callsWithoutDelay) {
+            this.callsWithoutDelay = callsWithoutDelay;
+        }
 
         @Override
         public long delay() {
-            return calls++ == 0 ? 0 : 60_000;
+            return callsWithoutDelay-- > 0 ? 0 : 60_000;
+        }
+    }
+
+    /** Asks for a loop action and produces no sample, while its thread is told to stop. */
+    private static class StoppingLoopAction extends AbstractSampler {
+        private static final long serialVersionUID = 1L;
+        private final TestLogicalAction loopAction;
+
+        StoppingLoopAction(TestLogicalAction loopAction) {
+            this.loopAction = loopAction;
+        }
+
+        @Override
+        public SampleResult sample(Entry entry) {
+            JMeterContext context = JMeterContextService.getContext();
+            context.getThread().stop();
+            context.setTestLogicalAction(loopAction);
+            return null;
         }
     }
 
@@ -179,7 +190,7 @@ public class TestTransactionController extends JMeterTestCase {
     @ValueSource(booleans = {true, false})
     void emptyLastIterationIsNotReported(boolean parent) {
         List<String> labels = run(parent, 2,
-                tx -> tx.add(sampler("executed")).add(new OverrunOnSecondCallTimer()));
+                tx -> tx.add(sampler("executed")).add(new OverrunTimer(1)));
 
         assertEquals(parent ? List.of("transaction") : List.of("executed", "transaction"), labels);
     }
@@ -195,20 +206,75 @@ public class TestTransactionController extends JMeterTestCase {
         assertEquals(parent ? List.of("transaction") : List.of("executed", "transaction"), labels);
     }
 
-    /** Runs one transaction on a scheduled thread and returns the labels its listener received. */
+    @ParameterizedTest(name = "[{index}] parent = {0}")
+    @ValueSource(booleans = {true, false})
+    void transactionWithoutExecutedSamplersOnARunningThreadIsReported(boolean parent) {
+        IfController never = new IfController();
+        never.setUseExpression(true);
+        never.setCondition("false");
+
+        // The sampler before the transaction gives non-parent mode the listeners to notify
+        List<String> labels = runLoop(1, loop -> {
+            loop.add(sampler("before"));
+            addTransaction(loop, "transaction", parent).add(never).add(sampler("skipped"));
+        });
+
+        assertEquals(List.of("before", "transaction"), labels);
+    }
+
+    @ParameterizedTest(name = "[{index}] parent = {0}, throwing = {1}")
+    @CsvSource({"true,true", "true,false", "false,true", "false,false"})
+    void emptyInnerTransactionIsNotReportedInsideExecutedOuter(boolean parent, boolean throwing) {
+        List<String> labels = run(parent, tx -> {
+            tx.add(sampler("executed"));
+            addSkippedSampler(addTransaction(tx, "inner", parent), throwing);
+        });
+
+        assertEquals(parent ? List.of("transaction") : List.of("executed", "transaction"), labels);
+    }
+
+    @ParameterizedTest(name = "[{index}] parent = {0}")
+    @ValueSource(booleans = {true, false})
+    void stopByFlowControlActionReportsNothing(boolean parent) {
+        TestAction stop = new TestAction();
+        stop.setName("stop");
+        stop.setAction(TestAction.STOP);
+        stop.setTarget(TestAction.THREAD);
+
+        assertEquals(List.of(), run(parent, tx -> tx.add(stop)));
+    }
+
+    @ParameterizedTest(name = "[{index}] parent = {0}, action = {1}")
+    @CsvSource({
+            "true,START_NEXT_ITERATION_OF_THREAD",
+            "true,START_NEXT_ITERATION_OF_CURRENT_LOOP",
+            "true,BREAK_CURRENT_LOOP",
+            "false,START_NEXT_ITERATION_OF_THREAD",
+            "false,START_NEXT_ITERATION_OF_CURRENT_LOOP",
+            "false,BREAK_CURRENT_LOOP",
+    })
+    void loopActionOnAStoppingThreadReportsNothing(boolean parent, TestLogicalAction loopAction) {
+        assertEquals(List.of(), run(parent, tx -> tx.add(new StoppingLoopAction(loopAction))));
+    }
+
+    /** Runs one transaction on a scheduled thread and returns the labels the listener received. */
     private static List<String> run(boolean parent, Consumer<HashTree> children) {
         return run(parent, 1, children);
     }
 
     private static List<String> run(boolean parent, int loops, Consumer<HashTree> children) {
-        LoopController loop = new LoopController();
-        loop.setLoops(loops);
-        loop.setContinueForever(false);
+        return runLoop(loops, loop -> children.accept(addTransaction(loop, "transaction", parent)));
+    }
+
+    private static List<String> runLoop(int loops, Consumer<HashTree> children) {
+        LoopController loopController = new LoopController();
+        loopController.setLoops(loops);
+        loopController.setContinueForever(false);
         ListedHashTree tree = new ListedHashTree();
-        HashTree transaction = addTransaction(tree.add(loop), "transaction", parent);
+        HashTree loop = tree.add(loopController);
         CollectSamplesListener listener = new CollectSamplesListener();
-        transaction.add(listener);
-        children.accept(transaction);
+        loop.add(listener);
+        children.accept(loop);
 
         JMeterContextService.getContext().setVariables(new JMeterVariables());
         tree.traverse(new TestCompiler(tree));
@@ -236,7 +302,9 @@ public class TestTransactionController extends JMeterTestCase {
         return sampler;
     }
 
+    /** Stops the thread before the sampler: overruns the schedule, or throws as Precise Throughput Timer does. */
     private static void addSkippedSampler(HashTree parentTree, boolean throwing) {
-        parentTree.add(sampler("skipped")).add(new StoppingTimer(throwing));
+        Timer timer = throwing ? new ThrowingTimer(new JMeterStopThreadException()) : new OverrunTimer(0);
+        parentTree.add(sampler("skipped")).add(timer);
     }
 }
