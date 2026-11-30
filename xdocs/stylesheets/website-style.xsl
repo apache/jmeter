@@ -66,8 +66,18 @@
         </xsl:for-each>
         <!-- VIEWPORT -->
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="description"
-          content="{normalize-space(concat($project/title, ' - ', properties/title))}" />
+        <meta name="description">
+          <xsl:attribute name="content">
+            <xsl:choose>
+              <xsl:when test="properties/description">
+                <xsl:value-of select="normalize-space(properties/description)" />
+              </xsl:when>
+              <xsl:otherwise>
+                <xsl:value-of select="normalize-space(concat($project/title, ' - ', properties/title))" />
+              </xsl:otherwise>
+            </xsl:choose>
+          </xsl:attribute>
+        </meta>
         <link
           href="{concat($cssdir, '/merriweather.css')}"
           rel='stylesheet' type='text/css'

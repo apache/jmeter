@@ -25,6 +25,7 @@
 <document>
 <properties>
     <title>Download Apache JMeter</title>
+    <description>Download the latest Apache JMeter release, as binaries or source, and verify it with its checksum and signature.</description>
 </properties>
 <body>
     <section name="Download Apache JMeter">
