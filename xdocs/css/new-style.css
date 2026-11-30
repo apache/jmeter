@@ -66,8 +66,11 @@
   color: white !important;
 }
 
-.social-media-links i, .share-links i {
-  padding-right: 0.2rem;
+.icon {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+  margin-right: 0.2rem;
 }
 
 .twitter {
