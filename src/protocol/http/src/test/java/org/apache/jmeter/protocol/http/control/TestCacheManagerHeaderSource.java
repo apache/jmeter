@@ -18,6 +18,8 @@
 package org.apache.jmeter.protocol.http.control;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -28,6 +30,7 @@ import org.apache.jmeter.protocol.http.sampler.HTTPSampleResult;
 import org.apache.jmeter.protocol.http.util.HTTPConstants;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 /**
  * Test {@link CacheManager} through its HTTP client neutral API, the one used by the
@@ -59,6 +62,23 @@ public class TestCacheManagerHeaderSource extends TestCacheManagerBase {
         this.cacheControl = null;
         this.lastModified = null;
         super.tearDown();
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    public void testCloneAndProxyKeepClock() throws Exception {
+        this.cacheManager.setUseExpires(true);
+        this.cacheManager = (CacheManager) this.cacheManager.clone();
+        this.cacheManager.testIterationStart(null);
+        setCacheControl("max-age=1");
+        long start = clock.millis();
+        cacheResult(sampleResultOK);
+        CacheManager proxy = this.cacheManager.createCacheManagerProxy();
+        assertTrue(this.cacheManager.inCache(url), "Clone should find valid entry");
+        assertTrue(proxy.inCache(url), "Proxy should find valid entry");
+        clock.setMillis(start + 2010);
+        assertFalse(this.cacheManager.inCache(url), "Clone should find expired entry");
+        assertFalse(proxy.inCache(url), "Proxy should find expired entry");
     }
 
     @Override
