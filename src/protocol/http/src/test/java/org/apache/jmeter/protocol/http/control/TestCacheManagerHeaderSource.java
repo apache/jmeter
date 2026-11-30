@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -66,19 +67,40 @@ public class TestCacheManagerHeaderSource extends TestCacheManagerBase {
 
     @Test
     @SuppressWarnings("deprecation")
-    public void testCloneAndProxyKeepClock() throws Exception {
-        this.cacheManager.setUseExpires(true);
+    public void testCloneKeepsClock() throws Exception {
         this.cacheManager = (CacheManager) this.cacheManager.clone();
-        this.cacheManager.testIterationStart(null);
+        assertExpiresByClock(this.cacheManager);
+    }
+
+    @Test
+    public void testProxyKeepsClock() throws Exception {
+        assertExpiresByClock(this.cacheManager.createCacheManagerProxy());
+    }
+
+    @SuppressWarnings("deprecation")
+    private void assertExpiresByClock(CacheManager manager) throws Exception {
+        manager.setUseExpires(true);
+        manager.testIterationStart(null);
         setCacheControl("max-age=1");
         long start = clock.millis();
-        cacheResult(sampleResultOK);
-        CacheManager proxy = this.cacheManager.createCacheManagerProxy();
-        assertTrue(this.cacheManager.inCache(url), "Clone should find valid entry");
-        assertTrue(proxy.inCache(url), "Proxy should find valid entry");
+        manager.saveDetails(responseHeaders(true)::get, sampleResultOK);
+        assertTrue(manager.inCache(url), "Should find valid entry");
         clock.setMillis(start + 2010);
-        assertFalse(this.cacheManager.inCache(url), "Clone should find expired entry");
-        assertFalse(proxy.inCache(url), "Proxy should find expired entry");
+        assertFalse(manager.inCache(url), "Should find expired entry");
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    public void testLastModifiedWithoutDateExpiresAfterOneYear() throws Exception {
+        this.cacheManager.setUseExpires(true);
+        this.cacheManager.testIterationStart(null);
+        long oneYearLater = clock.millis() + Duration.ofDays(365).toMillis();
+        this.cacheManager.saveDetails(
+                Map.of(HTTPConstants.LAST_MODIFIED, this.currentTimeInGMT)::get, sampleResultOK);
+        clock.setMillis(oneYearLater - 1000);
+        assertTrue(this.cacheManager.inCache(url), "Should find valid entry");
+        clock.setMillis(oneYearLater + 10);
+        assertFalse(this.cacheManager.inCache(url), "Should find expired entry");
     }
 
     @Override

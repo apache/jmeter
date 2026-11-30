@@ -62,7 +62,8 @@ public abstract class TestCacheManagerBase extends JMeterTestCase {
     }
 
     public void setUp() throws Exception {
-        this.clock = new MutableClock(Instant.now());
+        // Away from the system time, so that CacheManager reading that instead of the clock fails the tests
+        this.clock = new MutableClock(Instant.parse("2026-11-30T00:00:00Z"));
         this.cacheManager = new CacheManager(clock);
         this.currentTimeInGMT = makeDate(clock.instant());
         this.url = new URL(LOCAL_HOST);
