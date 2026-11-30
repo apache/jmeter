@@ -728,6 +728,7 @@ LoggerFactory.getLogger(Foo.class);</source>
         so setting <code>jmeter.logfile</code> in those files has no effect.
         Use the <code>-j</code> option, or pass <code>-Djmeter.logfile=/path/to/file.log</code> to the JVM through
         <code>JVM_ARGS</code>, for example in <code>setenv.sh</code> or <code>setenv.bat</code>.
+        A <code>-D</code> option given to JMeter itself (after the <code>jmeter</code> command) is also applied too late.
         </p>
         <p>When running on Windows, the file may appear as just <b>jmeter</b> unless you have set Windows to show file extensions.
         [Which you should do anyway, to make it easier to detect viruses and other nasties that pretend to be text files &hellip;]
