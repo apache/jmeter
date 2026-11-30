@@ -46,7 +46,9 @@
 <section name="&sect-num; Introduction" anchor="introduction">
 <description>
 <p>
-
+Every test element also has a <code>Name</code> and a <code>Comments</code> field in its GUI.
+The name is shown in the test plan tree; the comments field holds free text for additional details and does not change how the test runs.
+Most element descriptions below do not list the <code>Comments</code> field again.
 </p>
  <note>
  Several test elements use JMeter properties to control their behaviour.

@@ -161,6 +161,7 @@ Summary
     <li><pr>6742</pr>Present the client certificate of the JMeter key store also on TLS connections that perform the handshake with an <code>SSLEngine</code>, like those of asynchronous HTTP clients, which the HttpClient5 sampler implementation uses for HTTP/2. So far it was only presented on socket based connections.</li>
     <li><pr>6873</pr>Give equal <code>HashTree</code>s the same <code>hashCode</code>, so it no longer depends on keys that were added and later removed.</li>
     <li><pr>6873</pr>Handle a <code>charset</code> with a missing closing quote in the <code>Content-Type</code> header, instead of dropping the last letter of the charset name, or throwing an exception when the value is only a quote.</li>
+    <li><pr>6879</pr>Show <code>File → Exit</code> again on Linux and Windows. It was hidden because Darklaf sets <code>apple.laf.useScreenMenuBar</code> on every platform; it is now hidden only on macOS, where the application menu provides Quit.</li>
   </ul>
 
   <h3>Timers, Assertions, Config, Pre- &amp; Post-Processors</h3>
