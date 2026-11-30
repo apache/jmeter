@@ -558,9 +558,10 @@ public class JMeterMenuBar extends JMenuBar implements LocaleChangeListener {
 
         addPluginsMenuItems(fileMenu, menuCreators, MENU_LOCATION.FILE);
 
-        // When JMeter menu is integrated with macOS system menu, there's no need in extra "exit"
-        // macOS creates the default "Quit" item which is consistently located for all the apps
-        if (!Boolean.getBoolean("apple.laf.useScreenMenuBar")) {
+        // The system application menu provides Quit only on macOS.
+        boolean usesMacScreenMenuBar = System.getProperty("os.name", "").startsWith("Mac")
+                && Boolean.getBoolean("apple.laf.useScreenMenuBar");
+        if (!usesMacScreenMenuBar) {
             fileMenu.add(fileExit);
         }
     }
