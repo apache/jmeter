@@ -38,11 +38,13 @@ dependencies {
 listOf(21, 17)
     .firstOrNull { JavaVersion.toVersion(it) <= JavaVersion.current() }
     ?.let { buildScriptJvmTarget ->
-        java {
-            sourceCompatibility = JavaVersion.toVersion(buildScriptJvmTarget)
-            targetCompatibility = sourceCompatibility
+        tasks.withType<JavaCompile>().configureEach {
+            options.release.set(buildScriptJvmTarget)
         }
         kotlin {
-            compilerOptions.jvmTarget.set(JvmTarget.fromTarget(buildScriptJvmTarget.toString()))
+            compilerOptions {
+                jvmTarget.set(JvmTarget.fromTarget(buildScriptJvmTarget.toString()))
+                freeCompilerArgs.add("-Xjdk-release=$buildScriptJvmTarget")
+            }
         }
     }
