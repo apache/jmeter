@@ -47,7 +47,7 @@ Earlier changes are detailed in the <a href="changes_history.html">History of Pr
 
 <br></br>
 <note>
-JMeter 6.x requires Java 17 or later for execution (Java 21 is recommended).
+JMeter 6.x requires Java 17 or later for execution (Java 21 or later is recommended).
 </note>
 
 <!--  =================== 6.0.0 =================== -->
