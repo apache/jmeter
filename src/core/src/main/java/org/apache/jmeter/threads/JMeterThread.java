@@ -665,7 +665,7 @@ public class JMeterThread implements Runnable, Interruptible {
         SampleResult transactionResult = transactionSampler.getTransactionResult();
         fillThreadInformation(transactionResult, threadGroup.getNumberOfThreads(), JMeterContextService.getNumberOfThreads());
 
-        // A transaction that the stopping thread never executed anything in is not a measurement
+        // No sampler in the transaction produced a sample before the thread stopped, so report no transaction sample
         if (!running && transactionResult.getSubResults().length == 0) {
             compiler.done(transactionPack);
             return null;
@@ -825,6 +825,14 @@ public class JMeterThread implements Runnable, Interruptible {
         return threadName;
     }
 
+    /**
+     * Returns whether this thread will run more samplers.
+     * It is {@code true} from construction, and turns {@code false} for good when the thread is told to stop,
+     * when its scheduled end time is reached or a timer's delay would pass it, or when its loops are done.
+     * The thread may still be ending its open transactions while this returns {@code false}.
+     *
+     * @return {@code false} once the thread has started to stop
+     */
     @API(status = API.Status.INTERNAL, since = "6.0.0")
     public boolean isRunning() {
         return running;
