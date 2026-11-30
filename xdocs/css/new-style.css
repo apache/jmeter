@@ -71,7 +71,11 @@
 }
 
 .twitter {
-  background-color: #55acee !important;
+  background-color: #1574b8 !important;
+}
+
+.section li {
+  line-height: 1.5rem;
 }
 
 .fb {
