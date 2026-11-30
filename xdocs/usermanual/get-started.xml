@@ -33,7 +33,10 @@
 When using JMeter you will usually follow this process:
 <subsection name="&sect-num;.0.1 Test plan building" anchor="test_plan_building">
 <p>To do that, you will <a href="get-started.html#running">run JMeter in GUI Mode.</a><br/>
-Then you can either choose to record the application from a browser, or native application.
+You can record HTTP/HTTPS traffic from a browser or a native application that is configured to use JMeter's proxy
+(see <a href="jmeter_proxy_step_by_step.html">Recording with the HTTP(S) Test Script Recorder</a>).
+When the test runs, JMeter replays these requests at protocol level; it does not launch the application or simulate its user interface.
+See also <a href="../index.html">JMeter is not a browser</a>.
 You can use for that the menu <menuchoice><guimenuitem>File</guimenuitem><guimenuitem>Templates...</guimenuitem><guimenuitem>Recording</guimenuitem></menuchoice><br/>
 </p>
 <p>
