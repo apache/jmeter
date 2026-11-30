@@ -66,6 +66,8 @@
         </xsl:for-each>
         <!-- VIEWPORT -->
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="description"
+          content="{normalize-space(concat($project/title, ' - ', properties/title))}" />
         <link
           href="{concat($cssdir, '/merriweather.css')}"
           rel='stylesheet' type='text/css'
