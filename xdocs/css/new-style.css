@@ -66,10 +66,15 @@
   color: white !important;
 }
 
+/* Flex drops the whitespace around the icon, so it is not underlined. */
+.social-media-links a, .share-links a {
+  display: inline-flex;
+  align-items: center;
+}
+
 .icon {
   width: 1em;
   height: 1em;
-  vertical-align: -0.125em;
   margin-right: 0.2rem;
 }
 
