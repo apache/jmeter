@@ -560,6 +560,8 @@ public class HTTPHC5Impl extends HTTPHCAbstractImpl {
             }
             result.sampleEnd();
             currentRequest = null;
+            // After sampleEnd, so the wait does not count in the elapsed time
+            AsyncConnectionRelease.await(context);
 
             updateResult(response, request, result);
             HC5SentRequest.report(request, context, result);
@@ -1306,7 +1308,7 @@ public class HTTPHC5Impl extends HTTPHCAbstractImpl {
             org.apache.hc.client5.http.classic.methods.HttpUriRequestBase request, HttpClientContext context)
             throws IOException {
         AsyncResponseTimeout responseTimeout = AsyncResponseTimeout.attach(request.getConfig(), context);
-        AsyncConnectionRelease connectionRelease = AsyncConnectionRelease.attach(context);
+        AsyncConnectionRelease.attach(context);
         RequestBody requestBody = createRequestBody(request);
         try {
             Future<ClassicHttpResponse> responseFuture = client.execute(requestBody.producer,
@@ -1319,9 +1321,7 @@ public class HTTPHC5Impl extends HTTPHCAbstractImpl {
                 responseFuture.cancel(true);
             }
             try {
-                ClassicHttpResponse response = responseTimeout.await(responseFuture);
-                connectionRelease.await();
-                return response;
+                return responseTimeout.await(responseFuture);
             } catch (InterruptedException e) {
                 responseFuture.cancel(true);
                 Thread.currentThread().interrupt();

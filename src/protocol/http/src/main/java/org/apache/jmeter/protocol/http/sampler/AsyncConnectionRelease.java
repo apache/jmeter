@@ -52,14 +52,22 @@ final class AsyncConnectionRelease {
         builder.addExecInterceptorFirst("jmeter-connection-release", TRACK_RELEASE);
     }
 
-    static AsyncConnectionRelease attach(HttpContext context) {
-        AsyncConnectionRelease release = new AsyncConnectionRelease();
-        context.setAttribute(CONTEXT_ATTRIBUTE, release);
-        return release;
+    static void attach(HttpContext context) {
+        context.setAttribute(CONTEXT_ATTRIBUTE, new AsyncConnectionRelease());
     }
 
-    void await() throws InterruptedException {
-        released.await(MAX_WAIT_MILLIS, TimeUnit.MILLISECONDS);
+    /** Does nothing for a context without {@link #attach}, as used for HTTP/1.1. */
+    static void await(HttpContext context) {
+        AsyncConnectionRelease release = (AsyncConnectionRelease) context.getAttribute(CONTEXT_ATTRIBUTE);
+        if (release == null) {
+            return;
+        }
+        try {
+            release.released.await(MAX_WAIT_MILLIS, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            // The response is complete, so the sample keeps it
+            Thread.currentThread().interrupt();
+        }
     }
 
     private final class ReleaseTrackingCallback implements AsyncExecCallback {

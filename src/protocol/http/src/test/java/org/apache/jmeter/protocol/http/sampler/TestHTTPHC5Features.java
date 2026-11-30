@@ -1358,8 +1358,11 @@ class TestHTTPHC5Features {
             URL url = new URL("https://localhost:" + relay.getPort() + "/release");
 
             assertEquals("200", sampler.sample(url, HTTPConstants.GET, false, 1).getResponseCode());
-            assertEquals("200", sampler.sample(url, HTTPConstants.GET, false, 1).getResponseCode());
+            HTTPSampleResult second = sampler.sample(url, HTTPConstants.GET, false, 1);
 
+            assertEquals("200", second.getResponseCode());
+            assertTrue(second.getTime() < SlowConnectionRelease.DELAY_MILLIS,
+                    () -> "the wait for the release should not count in the elapsed time: " + second.getTime());
             assertTrue(slowRelease.delayedReleases() > 0, "the release of the connection should have been delayed");
             assertEquals(1, relay.getAcceptedConnections(),
                     "the second sample should have reused the connection of the first one");
@@ -1368,7 +1371,20 @@ class TestHTTPHC5Features {
         }
     }
 
+    @Test
+    void keepsTheInterruptFlagWhenInterruptedWhileWaitingForTheRelease() {
+        HttpClientContext context = HttpClientContext.create();
+        AsyncConnectionRelease.attach(context);
+        Thread.currentThread().interrupt();
+
+        AsyncConnectionRelease.await(context);
+
+        assertTrue(Thread.interrupted(), "the interrupt should be left for the caller");
+    }
+
     private static final class SlowConnectionRelease extends AbstractAppender implements AutoCloseable {
+
+        private static final int DELAY_MILLIS = 500;
 
         private static final String LOGGER_NAME = PoolingAsyncClientConnectionManager.class.getName();
 
@@ -1388,7 +1404,7 @@ class TestHTTPHC5Features {
             if (event.getMessage().getFormattedMessage().endsWith("releasing endpoint")) {
                 delayedReleases.incrementAndGet();
                 try {
-                    Thread.sleep(200);
+                    Thread.sleep(DELAY_MILLIS);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }
