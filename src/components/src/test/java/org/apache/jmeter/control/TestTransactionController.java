@@ -24,6 +24,7 @@ import java.util.function.Consumer;
 
 import org.apache.jmeter.assertions.ResponseAssertion;
 import org.apache.jmeter.junit.JMeterTestCase;
+import org.apache.jmeter.processor.PreProcessor;
 import org.apache.jmeter.sampler.DebugSampler;
 import org.apache.jmeter.test.samplers.CollectSamplesListener;
 import org.apache.jmeter.testelement.AbstractTestElement;
@@ -36,10 +37,13 @@ import org.apache.jmeter.threads.ThreadGroup;
 import org.apache.jmeter.timers.Timer;
 import org.apache.jorphan.collections.HashTree;
 import org.apache.jorphan.collections.ListedHashTree;
+import org.apache.jorphan.util.JMeterStopTestException;
+import org.apache.jorphan.util.JMeterStopTestNowException;
 import org.apache.jorphan.util.JMeterStopThreadException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 
 public class TestTransactionController extends JMeterTestCase {
@@ -109,15 +113,78 @@ public class TestTransactionController extends JMeterTestCase {
         }
     }
 
-    @ParameterizedTest
+    private static class ThrowingTimer extends AbstractTestElement implements Timer {
+        private static final long serialVersionUID = 1L;
+        private final RuntimeException stop;
+
+        ThrowingTimer(RuntimeException stop) {
+            this.stop = stop;
+        }
+
+        @Override
+        public long delay() {
+            throw stop;
+        }
+    }
+
+    private static class StoppingPreProcessor extends AbstractTestElement implements PreProcessor {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public void process() {
+            throw new JMeterStopThreadException();
+        }
+    }
+
+    private static class OverrunOnSecondCallTimer extends AbstractTestElement implements Timer {
+        private static final long serialVersionUID = 1L;
+        private int calls;
+
+        @Override
+        public long delay() {
+            return calls++ == 0 ? 0 : 60_000;
+        }
+    }
+
+    @ParameterizedTest(name = "[{index}] parent = {0}, throwing = {1}")
     @CsvSource({"true,true", "true,false", "false,true", "false,false"})
     void transactionWithoutExecutedSamplersIsNotReported(boolean parent, boolean throwing) {
         assertEquals(List.of(), run(parent, tx -> addSkippedSampler(tx, throwing)));
+    }
+
+    @ParameterizedTest(name = "[{index}] parent = {0}, throwing = {1}")
+    @CsvSource({"true,true", "true,false", "false,true", "false,false"})
+    void stopInsideInnerTransactionReportsNeitherTransaction(boolean parent, boolean throwing) {
         assertEquals(List.of(),
                 run(parent, tx -> addSkippedSampler(addTransaction(tx, "inner", parent), throwing)));
     }
 
-    @ParameterizedTest
+    @ParameterizedTest(name = "[{index}] parent = {0}, now = {1}")
+    @CsvSource({"true,true", "true,false", "false,true", "false,false"})
+    void stoppingTheTestBeforeAnySamplerReportsNothing(boolean parent, boolean now) {
+        RuntimeException stop = now ? new JMeterStopTestNowException() : new JMeterStopTestException();
+
+        assertEquals(List.of(),
+                run(parent, tx -> tx.add(sampler("skipped")).add(new ThrowingTimer(stop))));
+    }
+
+    @ParameterizedTest(name = "[{index}] parent = {0}")
+    @ValueSource(booleans = {true, false})
+    void stoppingInPreProcessorBeforeAnySamplerReportsNothing(boolean parent) {
+        assertEquals(List.of(),
+                run(parent, tx -> tx.add(sampler("skipped")).add(new StoppingPreProcessor())));
+    }
+
+    @ParameterizedTest(name = "[{index}] parent = {0}")
+    @ValueSource(booleans = {true, false})
+    void emptyLastIterationIsNotReported(boolean parent) {
+        List<String> labels = run(parent, 2,
+                tx -> tx.add(sampler("executed")).add(new OverrunOnSecondCallTimer()));
+
+        assertEquals(parent ? List.of("transaction") : List.of("executed", "transaction"), labels);
+    }
+
+    @ParameterizedTest(name = "[{index}] parent = {0}, throwing = {1}")
     @CsvSource({"true,true", "true,false", "false,true", "false,false"})
     void transactionWithSomeExecutedSamplersIsReported(boolean parent, boolean throwing) {
         List<String> labels = run(parent, tx -> {
@@ -130,8 +197,12 @@ public class TestTransactionController extends JMeterTestCase {
 
     /** Runs one transaction on a scheduled thread and returns the labels its listener received. */
     private static List<String> run(boolean parent, Consumer<HashTree> children) {
+        return run(parent, 1, children);
+    }
+
+    private static List<String> run(boolean parent, int loops, Consumer<HashTree> children) {
         LoopController loop = new LoopController();
-        loop.setLoops(1);
+        loop.setLoops(loops);
         loop.setContinueForever(false);
         ListedHashTree tree = new ListedHashTree();
         HashTree transaction = addTransaction(tree.add(loop), "transaction", parent);

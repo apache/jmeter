@@ -230,7 +230,7 @@ public class TransactionController extends GenericController implements SampleLi
                 if (res.isSuccessful()) {
                     res.setResponseCodeOK();
                 }
-                if (hasChildSamples || !isSamplerSkippedOnStop()) {
+                if (hasChildSamples || !isThreadStopping()) {
                     notifyListeners();
                 } else {
                     res = null;
@@ -245,9 +245,9 @@ public class TransactionController extends GenericController implements SampleLi
         return returnValue;
     }
 
-    private boolean isSamplerSkippedOnStop() {
+    private boolean isThreadStopping() {
         JMeterThread thread = getThreadContext().getThread();
-        return thread != null && thread.isSamplerSkippedOnStop();
+        return thread != null && !thread.isRunning();
     }
 
     /**
