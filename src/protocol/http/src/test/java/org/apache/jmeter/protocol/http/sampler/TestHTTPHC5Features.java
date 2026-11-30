@@ -48,6 +48,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.GZIPOutputStream;
 
 import org.apache.hc.client5.http.HttpRoute;
@@ -55,6 +56,7 @@ import org.apache.hc.client5.http.auth.AuthSchemeFactory;
 import org.apache.hc.client5.http.auth.AuthScope;
 import org.apache.hc.client5.http.auth.StandardAuthScheme;
 import org.apache.hc.client5.http.classic.methods.HttpUriRequestBase;
+import org.apache.hc.client5.http.impl.nio.PoolingAsyncClientConnectionManager;
 import org.apache.hc.client5.http.io.ConnectionEndpoint;
 import org.apache.hc.client5.http.io.HttpClientConnectionManager;
 import org.apache.hc.client5.http.io.LeaseRequest;
@@ -78,6 +80,12 @@ import org.apache.jmeter.protocol.http.util.HTTPFileArg;
 import org.apache.jmeter.samplers.SampleResult;
 import org.apache.jmeter.threads.JMeterContext;
 import org.apache.jmeter.threads.JMeterContextService;
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.LoggerContext;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Configurator;
+import org.apache.logging.log4j.core.config.Property;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -1333,6 +1341,71 @@ class TestHTTPHC5Features {
                             + "is expected to run into the dropped connection");
         } finally {
             server.stop();
+        }
+    }
+
+    @Test
+    void returnsHttp2SampleOnlyOnceItsConnectionIsBackInThePool() throws Exception {
+        WireMockServer server = new WireMockServer(WireMockConfiguration.wireMockConfig()
+                .dynamicHttpsPort()
+                .http2TlsDisabled(false));
+        server.start();
+        try (TcpRelay relay = new TcpRelay(server.httpsPort());
+                SlowConnectionRelease slowRelease = new SlowConnectionRelease()) {
+            server.stubFor(get(urlEqualTo("/release")).willReturn(aResponse().withStatus(200)));
+            HTTPSamplerBase sampler = newSampler();
+            sampler.setHttpVersion("HTTP/2");
+            URL url = new URL("https://localhost:" + relay.getPort() + "/release");
+
+            assertEquals("200", sampler.sample(url, HTTPConstants.GET, false, 1).getResponseCode());
+            assertEquals("200", sampler.sample(url, HTTPConstants.GET, false, 1).getResponseCode());
+
+            assertTrue(slowRelease.delayedReleases() > 0, "the release of the connection should have been delayed");
+            assertEquals(1, relay.getAcceptedConnections(),
+                    "the second sample should have reused the connection of the first one");
+        } finally {
+            server.stop();
+        }
+    }
+
+    private static final class SlowConnectionRelease extends AbstractAppender implements AutoCloseable {
+
+        private static final String LOGGER_NAME = PoolingAsyncClientConnectionManager.class.getName();
+
+        private final AtomicInteger delayedReleases = new AtomicInteger();
+
+        SlowConnectionRelease() {
+            super("slow-connection-release", null, null, true, Property.EMPTY_ARRAY);
+            start();
+            Configurator.setLevel(LOGGER_NAME, Level.DEBUG);
+            LoggerContext context = LoggerContext.getContext(false);
+            context.getConfiguration().getLoggerConfig(LOGGER_NAME).addAppender(this, Level.DEBUG, null);
+            context.updateLoggers();
+        }
+
+        @Override
+        public void append(LogEvent event) {
+            if (event.getMessage().getFormattedMessage().endsWith("releasing endpoint")) {
+                delayedReleases.incrementAndGet();
+                try {
+                    Thread.sleep(200);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }
+
+        int delayedReleases() {
+            return delayedReleases.get();
+        }
+
+        @Override
+        public void close() {
+            LoggerContext context = LoggerContext.getContext(false);
+            context.getConfiguration().getLoggerConfig(LOGGER_NAME).removeAppender(getName());
+            Configurator.setLevel(LOGGER_NAME, (Level) null);
+            context.updateLoggers();
+            stop();
         }
     }
 
