@@ -20,6 +20,7 @@ package org.apache.jorphan.io
 
 import java.io.InputStream
 import java.io.Reader
+import java.nio.charset.Charset
 import java.util.Arrays
 
 /**
@@ -51,6 +52,16 @@ private enum class ByteOrderMark(val charsetName: String, val bytes: ByteArray) 
     UTF_16_BE("UTF-16BE", byteArrayOf(0xFE.toByte(), 0xFF.toByte())),
     UTF_16_LE("UTF-16LE", byteArrayOf(0xFF.toByte(), 0xFE.toByte()));
 
+    fun matches(charset: Charset): Boolean =
+        when {
+            charset.name().equals(charsetName, ignoreCase = true) -> true
+            (this == UTF_16_BE || this == UTF_16_LE) &&
+                charset.name().equals("UTF-16", ignoreCase = true) -> true
+            (this == UTF_32_BE || this == UTF_32_LE) &&
+                charset.name().equals("UTF-32", ignoreCase = true) -> true
+            else -> false
+        }
+
     companion object {
         fun detect(buffer: ByteArray): ByteOrderMark? {
             for (bom in entries) {
@@ -68,13 +79,17 @@ private enum class ByteOrderMark(val charsetName: String, val bytes: ByteArray) 
 
 /**
  * Creates a [Reader] for the given [InputStream], detecting and handling any byte order mark (BOM) that may be present.
- * If the input stream contains a BOM, the corresponding charset is used for the reader, and the BOM bytes are skipped.
- * If no BOM is found, the default character set of the platform is used.
+ * When [charset] is `null`, any recognized BOM is skipped and its corresponding charset is used (or the platform
+ * default charset if no BOM is found). When [charset] is specified, a BOM matching [charset] (including
+ * byte-order-specific UTF-16/UTF-32 BOMs) is skipped and decoded with the corresponding charset; non-matching bytes
+ * are preserved and decoded with [charset].
  *
  * @param inputStream the input stream to be wrapped as a reader, potentially with BOM handling
- * @return a reader that reads from the input stream, using the appropriate character set based on any BOM detected
+ * @param charset optional charset to use; when non-null, only a BOM matching this charset is skipped
+ * @return a reader that reads from the input stream, skipping any applicable BOM
  */
-public fun reader(inputStream: InputStream): Reader {
+@JvmOverloads
+public fun reader(inputStream: InputStream, charset: Charset? = null): Reader {
     val input = if (inputStream.markSupported()) inputStream else inputStream.buffered(4)
     val bom: ByteOrderMark?
     input.mark(4)
@@ -84,10 +99,10 @@ public fun reader(inputStream: InputStream): Reader {
     } finally {
         input.reset()
     }
-    if (bom == null) {
-        return input.reader()
+    if (bom != null && (charset == null || bom.matches(charset))) {
+        // skip BOM
+        input.skipNBytes(bom.bytes.size.toLong())
+        return input.reader(charset(bom.charsetName))
     }
-    // skip BOM
-    input.skip(bom.bytes.size.toLong())
-    return input.reader(charset(bom.charsetName))
+    return input.reader(charset ?: Charset.defaultCharset())
 }
