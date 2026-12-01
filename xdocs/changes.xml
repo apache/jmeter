@@ -79,6 +79,12 @@ Summary
   JMeter reads and processes. Test plans that set <code>Limit ResultSet</code> and relied on this database-side limit will run the
   full query after upgrading, which may increase response times and database load. Set the new
   <code>Statement Max Rows</code> field to retain the 5.6.3 behavior.</li>
+  <li><issue>6591</issue>Deprecate the Xalan-based <code>PropertiesBasedPrefixResolver</code> and
+  <code>PropertiesBasedPrefixResolverForXpath2</code> classes for removal in JMeter 6.0. The Xalan and serializer
+  JARs will be removed from <code>lib/</code>; third-party plugins and JSR223 scripts that use classes under
+  <code>org.apache.xpath.*</code> or <code>org.apache.xml.*</code> from JMeter's classpath must add Xalan as a
+  dependency. For namespace resolution, use JAXP's <code>NamespaceContext</code> for XPath 1.0 or Saxon's
+  <code>XPathCompiler.declareNamespace()</code> for XPath 2.0. Contributed by Ori Marko (github.com/orimarko)</li>
 </ul>
 
   <ch_section>Changes</ch_section>
