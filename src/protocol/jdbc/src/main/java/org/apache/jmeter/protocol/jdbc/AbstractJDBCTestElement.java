@@ -653,17 +653,7 @@ public abstract class AbstractJDBCTestElement extends AbstractTestElement {
      * @return the integer representation resultSetMaxRows
      */
     public int getIntegerResultSetMaxRows() {
-        int maxrows;
-        if (StringUtilities.isEmpty(resultSetMaxRows)) {
-            return -1;
-        } else {
-            try {
-                maxrows = Integer.parseInt(resultSetMaxRows);
-            } catch (NumberFormatException nfe) {
-                maxrows = -1;
-            }
-        }
-        return maxrows;
+        return parseMaxRows(resultSetMaxRows);
     }
 
     /**
@@ -682,20 +672,15 @@ public abstract class AbstractJDBCTestElement extends AbstractTestElement {
 
     /**
      * @return the integer representation of maxRows
+     * @since 6.0
      */
     public int getIntegerMaxRows() {
-        if (StringUtilities.isEmpty(maxRows)) {
-            return -1;
-        }
-        try {
-            return Integer.parseInt(maxRows);
-        } catch (NumberFormatException nfe) {
-            return -1;
-        }
+        return parseMaxRows(maxRows);
     }
 
     /**
      * @return the maxRows
+     * @since 6.0
      */
     public String getMaxRows() {
         return maxRows;
@@ -703,9 +688,21 @@ public abstract class AbstractJDBCTestElement extends AbstractTestElement {
 
     /**
      * @param maxRows maximum number of rows for the JDBC statement
+     * @since 6.0
      */
     public void setMaxRows(String maxRows) {
         this.maxRows = maxRows;
+    }
+
+    private static int parseMaxRows(String value) {
+        if (StringUtilities.isEmpty(value)) {
+            return -1;
+        }
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException nfe) {
+            return -1;
+        }
     }
 
     public String getQuery() {

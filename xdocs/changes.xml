@@ -73,6 +73,11 @@ Summary
   <li><pr>6573</pr>The deprecated MongoDB Script sampler and MongoDB Source Config elements have been removed,
   together with the bundled MongoDB Java driver (<code>mongo-java-driver</code>). Test plans that use them
   can no longer be loaded; use a JSR223 Sampler with the MongoDB Java driver of your choice instead.</li>
+  <li><issue>6345</issue>In JMeter 5.6.3, <code>Limit ResultSet</code> also called
+  <code>Statement.setMaxRows()</code>, limiting the rows returned by the database. It now only limits the rows
+  JMeter reads and processes. Test plans created with 5.6.3 that relied on this database-side limit will run the
+  full query after upgrading, which may increase response times and database load. Set the new
+  <code>Statement Max Rows</code> field to retain the 5.6.3 behavior.</li>
 </ul>
 
   <ch_section>Changes</ch_section>
