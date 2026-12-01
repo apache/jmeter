@@ -22,12 +22,20 @@ import java.util.Map;
 
 import org.apache.xml.utils.PrefixResolver;
 import org.apache.xml.utils.PrefixResolverDefault;
+import org.apiguardian.api.API;
 import org.w3c.dom.Node;
 
 /**
  * {@link PrefixResolver} implementation that loads prefix configuration from
  * jmeter property xpath.namespace.config
+ *
+ * @deprecated This Xalan-specific class is scheduled for removal in JMeter 6.0. For XPath 2.0, use Saxon's s9api and
+ * declare each prefix with {@link net.sf.saxon.s9api.XPathCompiler#declareNamespace(String, String)} before compiling
+ * the expression. If your code uses Xalan classes directly, add Xalan as a dependency instead of relying on JMeter to
+ * provide it.
  */
+@Deprecated(since = "6.0", forRemoval = true)
+@API(since = "6.0.0", status = API.Status.DEPRECATED)
 public class PropertiesBasedPrefixResolverForXpath2 extends PrefixResolverDefault {
     private final Map<String, String> namespaceMap = new HashMap<>();
 
