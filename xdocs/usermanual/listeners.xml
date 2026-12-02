@@ -61,8 +61,16 @@ then the path is assumed to be relative to the JMX file location.
 <p>
 If you only wish to record certain samples, add the Listener as a child of the sampler.
 Or you can use a Simple Controller to group a set of samplers, and add the Listener to that.
-The same filename can be used by multiple samplers - but make sure they all use the same configuration!
+The same filename can be used by multiple listeners - but make sure they all use the same configuration!
 </p>
+<note>
+In CLI (Non-GUI) mode, passing the <code>-l &lt;filename&gt;</code> command-line option records sample results directly
+without requiring any Listener element in the Test Plan (and avoiding Listeners during load tests saves memory and CPU).
+If your Test Plan still contains enabled Listeners with a configured filename, use a different filename for <code>-l</code>
+than in any Listener to avoid conflicts. To customize which fields are written to the <code>-l</code> result file in CLI mode,
+set the <code>jmeter.save.saveservice.*</code> properties in <code>user.properties</code> (see <a href="#defaults">Default Configuration</a>
+below and <a href="properties_reference.html#results_file_config">Results file configuration</a>).
+</note>
 </section>
 
 <section name="&sect-num;.1 Default Configuration" anchor="defaults">
@@ -81,7 +89,7 @@ response time, message, and code, and a success indicator.  If checked, all info
 <p>
 The following example indicates how to set
 properties to get a vertical bar ("<code>|</code>") delimited format that will
-output results like:.</p>
+output results like:</p>
 <source>
 timeStamp|time|label|responseCode|threadName|dataType|success|failureMessage
 02/06/03 08:21:42|1187|Home|200|Thread Group-1|text|true|
@@ -144,7 +152,7 @@ The full set of properties that affect result file output is shown below.
 #jmeter.save.saveservice.encoding=false
 #jmeter.save.saveservice.bytes=true
 #jmeter.save.saveservice.sent_bytes=true
-#jmeter.save.saveservice.url=false
+#jmeter.save.saveservice.url=true
 #jmeter.save.saveservice.filename=false
 #jmeter.save.saveservice.hostname=false
 #jmeter.save.saveservice.thread_counts=true
