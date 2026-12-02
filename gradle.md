@@ -66,10 +66,10 @@ However, it might be useful to perform a "clean" build:
 
 ### Code Formatting
 
-      # Run spotlessApply and checkstyleAll
+      # Run autostyleApply and checkstyleAll
       gw style
 
-      # Run checkstlye for all
+      # Run checkstyle for all
       gw checkstyleAll
 
 #### Fine Grained Formatting Commands
@@ -80,11 +80,11 @@ However, it might be useful to perform a "clean" build:
       # Run checkstyle for test code
       gw checkstyleTest
 
-      # Run Spotless checks
-      gw spotlessCheck
+      # Run Autostyle checks
+      gw autostyleCheck
 
-      # Fix any issues found by Spotless
-      gw spotlessApply
+      # Fix any issues found by Autostyle
+      gw autostyleApply
 
 ## Compiling Code
 
@@ -138,6 +138,9 @@ build only the required jars and files.
       gw javadocJar
 
 ## Site
+
+      # Renders XML documentation to src/dist/build/siteXslt (fast, without Javadocs)
+      gw :src:dist:processSiteXslt
 
       # Creates preview of a site to src/dist/build/site
       gw :src:dist:previewSite
