@@ -97,8 +97,8 @@ It is located in the **[xdocs](xdocs)** folder in XML format.
 You can build and preview your documentation changes locally with Gradle:
 
 ```sh
-# Render XML docs to HTML (fast, without Javadocs) under src/dist/build/siteXslt/
-./gradlew :src:dist:processSiteXslt
+# Build a quick site preview (with CSS, fonts, and screenshots, without Javadocs) under src/dist/build/site/index.html
+./gradlew :src:dist:previewSite -x :src:dist:javadocAggregate
 
 # Build the full site preview (including Javadocs) under src/dist/build/site/index.html
 ./gradlew :src:dist:previewSite

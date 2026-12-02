@@ -139,10 +139,10 @@ build only the required jars and files.
 
 ## Site
 
-      # Renders XML documentation to src/dist/build/siteXslt (fast, without Javadocs)
-      gw :src:dist:processSiteXslt
+      # Creates a quick preview of the site to src/dist/build/site (with CSS, fonts, and screenshots, without Javadocs)
+      gw :src:dist:previewSite -x :src:dist:javadocAggregate
 
-      # Creates preview of a site to src/dist/build/site
+      # Creates full preview of the site (including Javadocs) to src/dist/build/site
       gw :src:dist:previewSite
 
       # Builds and publishes site preview to a Git repository
