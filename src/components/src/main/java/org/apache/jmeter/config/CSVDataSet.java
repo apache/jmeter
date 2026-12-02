@@ -18,6 +18,7 @@
 package org.apache.jmeter.config;
 
 import java.io.IOException;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.apache.jmeter.engine.event.LoopIterationEvent;
 import org.apache.jmeter.engine.event.LoopIterationListener;
@@ -40,6 +41,9 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+
 /**
  * Read lines from a file and split int variables.
  *
@@ -59,8 +63,8 @@ import org.slf4j.LoggerFactory;
  * The class uses the FileServer alias mechanism to provide the different share modes.
  * For all threads, the file alias is set to the file name.
  * Otherwise, a suffix is appended to the filename to make it unique within the required context.
- * For current thread group, the thread group identityHashcode is used;
- * for individual threads, the thread hashcode is used as the suffix.
+ * For current thread group and for individual threads, the suffix contains a number that
+ * is unique to the thread group or to the thread respectively.
  * Or the user can provide their own suffix, in which case the file is shared between all
  * threads with the same suffix.
  *
@@ -93,6 +97,16 @@ public class CSVDataSet extends ConfigTestElement
 
     private static final String EOFVALUE = // value to return at EOF
         JMeterUtils.getPropDefault("csvdataset.eofstring", "<EOF>"); //$NON-NLS-1$ //$NON-NLS-2$
+
+    private static final AtomicLong SHARE_SCOPE_ID_SEQUENCE = new AtomicLong();
+
+    /**
+     * Unique ids of the thread groups and threads used in the file aliases.
+     * {@link System#identityHashCode(Object)} is not unique, so it cannot tell thread groups or threads apart.
+     * Caffeine compares weak keys by identity, and drops the entries once the thread group or thread
+     * is garbage collected.
+     */
+    private static final Cache<Object, Long> SHARE_SCOPE_IDS = Caffeine.newBuilder().weakKeys().build();
 
     private transient String filename;
 
@@ -218,11 +232,25 @@ public class CSVDataSet extends ConfigTestElement
             this.alias = alias + "@" + getShareMode(); // user-specified key
             return;
         }
+        // The ids are small numbers, so the mode is added to keep them apart from identifiers like "1"
         this.alias = switch (modeEnum) {
             case ALL -> alias;
-            case GROUP -> alias + "@" + System.identityHashCode(context.getThreadGroup());
-            case THREAD -> alias + "@" + System.identityHashCode(context.getThread());
+            case GROUP -> alias + "@" + modeEnum + "#" + getShareScopeId(context.getThreadGroup());
+            case THREAD -> alias + "@" + modeEnum + "#" + getShareScopeId(context.getThread());
         };
+    }
+
+    /**
+     * Returns a number that identifies the given thread group or thread. Unlike
+     * {@link System#identityHashCode(Object)}, it is never shared by two different objects.
+     * @param scope thread group or thread, or {@code null} when it is not known
+     * @return unique id of the scope, or {@code 0} for {@code null}
+     */
+    private static long getShareScopeId(@Nullable Object scope) {
+        if (scope == null) {
+            return 0;
+        }
+        return SHARE_SCOPE_IDS.get(scope, k -> SHARE_SCOPE_ID_SEQUENCE.incrementAndGet());
     }
 
     /**
