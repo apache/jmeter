@@ -525,7 +525,7 @@ JMETER-SERVER</source>
     Defaults to: <code>false</code>
 </property>
 <property name="httpclient.socket.http.cps">
-    Set characters per second to a value greater then zero to emulate slow connections.<br/>
+    Set characters per second to a value greater than zero to emulate slow connections.<br/>
     Defaults to: <code>0</code>
 </property>
 <property name="httpclient.socket.https.cps">
