@@ -674,7 +674,14 @@ the additional variables for rows four, five and six will be removed.
         <property name="Query timeout(s)" required="No">Set a timeout in seconds for query, empty value means 0 which is infinite. <code>-1</code> means don't set any query timeout
 which might be needed for use case or when certain drivers don't support timeout. Defaults to 0.</property>
         <property name="Limit ResultSet" required="No">Limits the number of rows JMeter reads and processes from the ResultSet. Empty value means <code>-1</code>, e.g. no limitation, which is also the default. This limits client-side result handling; the JDBC driver and database may still process the complete query result. It affects all <code>Handle ResultSet</code> options, e.g. an incomplete ResultSet and a record count &le; the limit.</property>
-        <property name="Statement Max Rows" required="No">Sets the maximum number of rows on the JDBC statement using <code>Statement.setMaxRows()</code>. Empty value means no limit, which is the default. The JDBC driver or database may use this limit to stop query processing early. This is independent of <code>Limit ResultSet</code>; configure both to limit rows returned by the database and rows processed by JMeter.</property>
+        <property name="Statement Max Rows" required="No">
+            Sets the JDBC row limit for Select Statement, Prepared Select Statement, and Callable Statement.
+            Enter a whole number from <code>0</code> to <code>2147483647</code>. Zero requests no limit.
+            The default is blank, which uses the driver's statement setting.
+            An invalid value fails the request before execution with <code>Invalid Statement Max Rows value "<em>value</em>".</code>
+            The driver or database may use a positive limit to stop query processing early.
+            Use <code>Limit ResultSet</code> to set a separate limit on the rows JMeter processes.
+        </property>
         <property name="Handle ResultSet" required="No">Defines how ResultSet returned from callable statements be handled:
             <ul>
                 <li><code>Store As String</code> (default) - All variables on Variable Names list are stored as strings, will not iterate through a <code>ResultSet</code> when present on the list. <code>CLOB</code>s will be converted to Strings. <code>BLOB</code>s will be converted to Strings as if they were an UTF-8 encoded byte-array. Both <code>CLOB</code>s and <code>BLOB</code>s will be cut off after <code>jdbcsampler.max_retain_result_size</code> bytes.</li>
