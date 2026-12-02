@@ -143,7 +143,7 @@ jmeter.save.saveservice.timestamp_format = ms
                             Default: "Apache JMeter Dashboard"
                         </property>
                         <property name="date_format" required="No">
-                            Default date format from <a href="http://docs.oracle.com/javase/7/docs/api/java/text/SimpleDateFormat.html">
+                            Default date format from <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/text/SimpleDateFormat.html">
                             SimpleDateFormat Java API</a> with Locale.ENGLISH.<br/>
                             Default Date format is <code>yyyyMMddHHmmss</code><br/>
                             Useful when you would like to generate a report after the load test, and the results file contains timestamp in

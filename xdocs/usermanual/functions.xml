@@ -675,7 +675,7 @@ the comma after <code>7</code> is escaped.</note>
         <property name="End date" required="Yes">The end date</property>
         <property name="Locale to use for format" required="No">
         The string format of a locale. The language code must be lowercase. The country code must be uppercase. The separator must be an underscore, e.g. <code>en_EN</code>.
-        See <a href="http://www.oracle.com/technetwork/java/javase/javase7locales-334809.html">http://www.oracle.com/technetwork/java/javase/javase7locales-334809.html</a>.
+        See <a href="https://docs.oracle.com/en/java/javase/17/docs/specs/supported-locales.html">supported locales in Java 17</a>.
         If omitted, by default the function uses the Apache JMeter locale one.
         </property>
         <property name="Name of variable" required="No">The name of the variable to set.</property>
@@ -1158,13 +1158,13 @@ The following shorthand aliases are provided:
 <component index="&sect-num;.5.18" name="__jexl2">
 <description>
     <p>The jexl function returns the result of evaluating a
-    <a href="http://commons.apache.org/jexl">Commons JEXL expression</a>.
+    <a href="https://commons.apache.org/proper/commons-jexl/">Commons JEXL expression</a>.
     See links below for more information on JEXL expressions.
     </p>
     <p>The <code>__jexl2</code> function uses Commons JEXL 2</p>
     <ul>
-    <li><a href="http://commons.apache.org/proper/commons-jexl/reference/syntax.html">JEXL syntax description</a></li>
-    <li><a href="http://commons.apache.org/proper/commons-jexl/reference/examples.html#Example_Expressions">JEXL examples</a></li>
+    <li><a href="https://commons.apache.org/proper/commons-jexl/reference/syntax.html">JEXL syntax description</a></li>
+    <li><a href="https://commons.apache.org/proper/commons-jexl/reference/examples.html#Example_Expressions">JEXL examples</a></li>
     </ul>
     </description>
 
@@ -1209,13 +1209,13 @@ i.intValue(); // or use i.longValue()
 <component index="&sect-num;.5.19" name="__jexl3" >
 <description>
     <p>The jexl function returns the result of evaluating a
-    <a href="http://commons.apache.org/proper/commons-jexl/">Commons JEXL expression</a>.
+    <a href="https://commons.apache.org/proper/commons-jexl/">Commons JEXL expression</a>.
     See links below for more information on JEXL expressions.
     </p>
     <p>The <code>__jexl3</code> function uses Commons JEXL 3</p>
     <ul>
-    <li><a href="http://commons.apache.org/proper/commons-jexl/reference/syntax.html">JEXL syntax description</a></li>
-    <li><a href="http://commons.apache.org/proper/commons-jexl/reference/examples.html#Example_Expressions">JEXL examples</a></li>
+    <li><a href="https://commons.apache.org/proper/commons-jexl/reference/syntax.html">JEXL syntax description</a></li>
+    <li><a href="https://commons.apache.org/proper/commons-jexl/reference/examples.html#Example_Expressions">JEXL examples</a></li>
     </ul>
     </description>
 
@@ -1435,7 +1435,7 @@ For example, the string <source>${__urldecode(Word+%22school%22+is+%22%C3%A9cole
  <code>Word &quot;school&quot; is &quot;&eacute;cole&quot; in french</code>.
 </p>
     <p>
-    Uses Java class <a href="http://docs.oracle.com/javase/7/docs/api/java/net/URLDecoder.html">URLDecoder</a>.
+    Uses Java class <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/net/URLDecoder.html">URLDecoder</a>.
     </p>
     </description>
 
@@ -1456,7 +1456,7 @@ For example, the string <source>${__urlencode(Word "school" is "école" in frenc
  <code>Word+%22school%22+is+%22%C3%A9cole%22+in+french</code>.
 </p>
     <p>
-    Uses Java class <a href="http://docs.oracle.com/javase/7/docs/api/java/net/URLEncoder.html">URLEncoder</a>.
+    Uses Java class <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/net/URLEncoder.html">URLEncoder</a>.
     </p>
     </description>
 
@@ -1606,7 +1606,7 @@ returns:
         <property name="Locale to use for format" required="No">
         The string format of a locale. The language code must be lowercase. The country code must be uppercase.
         The separator must be an underscore (<code>_</code>). For example <code>en_EN</code>
-        See <a href="http://www.oracle.com/technetwork/java/javase/javase7locales-334809.html">supported locales on Java 7</a>.
+        See <a href="https://docs.oracle.com/en/java/javase/17/docs/specs/supported-locales.html">supported locales in Java 17</a>.
         If omitted, by default the function uses the current locale from the JVM.
         </property>
         <property name="Name of variable" required="No">The name of the variable to set.</property>
