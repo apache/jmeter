@@ -248,11 +248,12 @@ class JDBCSamplerTest {
     @Test
     fun `a rejected callable row limit prevents execution`() {
         val unsupported = SQLFeatureNotSupportedException("Row limit unsupported")
+        val resetFailure = SQLFeatureNotSupportedException("Row limit reset unsupported")
         val stmt = mockk<CallableStatement> {
             justRun { queryTimeout = any() }
             every { maxRows } returns 0
             every { maxRows = 2 } throws unsupported
-            justRun { maxRows = 0 }
+            every { maxRows = 0 } throws resetFailure
             every { execute() } returns false
             justRun { close() }
         }
@@ -271,6 +272,7 @@ class JDBCSamplerTest {
         }
 
         assertSame(unsupported, error)
+        assertEquals(listOf(resetFailure), error.suppressed.toList())
         verify(exactly = 0) { stmt.execute() }
     }
 
