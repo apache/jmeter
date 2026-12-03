@@ -67,7 +67,7 @@ log format. Links for configuring the popular containers are provided below.
 
 <ul>
   <li><a href="http://e-docs.bea.com/wls/docs70/adminguide/web_server.html#113868">BEA Weblogic</a></li>
-  <li><a href="http://tomcat.apache.org/tomcat-8.5-doc/config/valve.html#Access_Log_Valve">Tomcat</a></li>
+  <li><a href="https://tomcat.apache.org/tomcat-10.1-doc/config/valve.html#Access_Log_Valve">Tomcat</a></li>
   <li><a href="http://e-docs.bea.com/wls/docs61/adminguide/web_server.html#113868">Websphere</a></li>
   <li><a href="http://www.caucho.com/resin-3.0/config/log.xtp#access-log">Resin</a></li>
 </ul>

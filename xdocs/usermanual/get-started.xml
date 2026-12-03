@@ -539,7 +539,7 @@ jmeter -Duser.dir=/home/mstover/jmeter_stuff \
 <subsection name="&sect-num;.4.7 Logging and error messages" anchor="logging">
     <note>
     Since 3.2, JMeter logging is not configured through properties file(s) such as <code>jmeter.properties</code> any more,
-    but it is configured through a <a href="http://logging.apache.org/log4j/2.x/" target="_blank">Apache Log4j 2</a> configuration file
+    but it is configured through a <a href="https://logging.apache.org/log4j/2.x/" target="_blank">Apache Log4j 2</a> configuration file
     (<code>log4j2.xml</code> in the directory from which JMeter was launched, by default) instead.
     Also, every code including JMeter and plugins MUST use <a href="https://www.slf4j.org/" target="_blank">SLF4J</a> library
     to leave logs since 3.2.
@@ -602,7 +602,7 @@ jmeter -Duser.dir=/home/mstover/jmeter_stuff \
   </Loggers>]]></source>
     <p>
         For more detail on how to configure <code>log4j2.xml</code> file,
-        please see <a href="http://logging.apache.org/log4j/2.x/manual/configuration.html" target="_blank">Apache Log4j 2 Configuration</a> page.
+        please see <a href="https://logging.apache.org/log4j/2.x/manual/configuration.html" target="_blank">Apache Log4j 2 Configuration</a> page.
     </p>
     <p>
         Log level for specific categories or root logger can be overridden directly on the command line (instead of modifying <code>log4j2.xml</code>) as well.
