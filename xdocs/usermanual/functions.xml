@@ -606,7 +606,7 @@ The following variables are made available to the script:
 <li><code>threadName</code> - String containing the current thread name</li>
 <li><code>sampler</code> - current <apilink href="org/apache/jmeter/samplers/Sampler.html">Sampler</apilink> object (if any)</li>
 <li><code>sampleResult</code> - previous <apilink href="org/apache/jmeter/samplers/SampleResult.html">SampleResult</apilink> object (if any)</li>
-<li><code>props</code> - JMeterProperties (class <a href="https://docs.oracle.com/javase/8/docs/api/java/util/Properties.html"><code>java.util.Properties</code></a>) object</li>
+<li><code>props</code> - JMeterProperties (class <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Properties.html"><code>java.util.Properties</code></a>) object</li>
 </ul>
 <p>
 Rhinoscript allows access to static methods via its Packages object.
@@ -674,7 +674,7 @@ the comma after <code>7</code> is escaped.</note>
         <property name="Start date" required="No">The start date, the default is <em>now</em></property>
         <property name="End date" required="Yes">The end date</property>
         <property name="Locale to use for format" required="No">
-        The string format of a locale. The language code must be lowercase. The country code must be uppercase. The separator must be an underscore, e.g. <code>en_EN</code>.
+        The string format of a locale. The language code must be lowercase. The country code must be uppercase. The separator must be an underscore, e.g. <code>en_US</code>.
         See <a href="https://docs.oracle.com/en/java/javase/17/docs/specs/supported-locales.html">supported locales in Java 17</a>.
         If omitted, by default the function uses the Apache JMeter locale one.
         </property>
@@ -939,7 +939,7 @@ The following variables are set before the script is executed:
 <li><code>log</code> - the <a href="https://www.slf4j.org/api/org/slf4j/Logger.html">Logger</a> for the BeanShell function (*)</li>
 <li><code>ctx</code> - <apilink href="org/apache/jmeter/threads/JMeterContext.html">JMeterContext</apilink> object</li>
 <li><code>vars</code> - <apilink href="org/apache/jmeter/threads/JMeterVariables.html">JMeterVariables</apilink> object</li>
-<li><code>props</code> - JMeterProperties (class <a href="https://docs.oracle.com/javase/8/docs/api/java/util/Properties.html"><code>java.util.Properties</code></a>) object</li>
+<li><code>props</code> - JMeterProperties (class <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Properties.html"><code>java.util.Properties</code></a>) object</li>
 <li><code>threadName</code> - the threadName (String)</li>
 <li><code>Sampler</code> - the current <apilink href="org/apache/jmeter/samplers/Sampler.html">Sampler</apilink>, if any</li>
 <li><code>SampleResult</code> - the current <apilink href="org/apache/jmeter/samplers/SampleResult.html">SampleResult</apilink>, if any</li>
@@ -984,7 +984,7 @@ The following variables are set before the script is executed:
 <li><code>log</code> - the <a href="https://www.slf4j.org/api/org/slf4j/Logger.html">Logger</a> for the groovy function (*)</li>
 <li><code>ctx</code> - <apilink href="org/apache/jmeter/threads/JMeterContext.html">JMeterContext</apilink> object</li>
 <li><code>vars</code> - <apilink href="org/apache/jmeter/threads/JMeterVariables.html">JMeterVariables</apilink> object</li>
-<li><code>props</code> - JMeterProperties (class <a href="https://docs.oracle.com/javase/8/docs/api/java/util/Properties.html"><code>java.util.Properties</code></a>) object</li>
+<li><code>props</code> - JMeterProperties (class <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Properties.html"><code>java.util.Properties</code></a>) object</li>
 <li><code>threadName</code> - the threadName (String)</li>
 <li><code>sampler</code> - the current <apilink href="org/apache/jmeter/samplers/Sampler.html">Sampler</apilink>, if any</li>
 <li><code>prev</code> - the previous <apilink href="org/apache/jmeter/samplers/SampleResult.html">SampleResult</apilink>, if any</li>
@@ -1121,7 +1121,7 @@ If omitted, <code>,</code> is used. Note that <code>,</code> would need to be sp
 
 <properties>
         <property name="Format" required="No">
-        The format to be passed to <a href="https://docs.oracle.com/javase/8/docs/api/java/time/format/DateTimeFormatter.html">DateTimeFormatter</a>.
+        The format to be passed to <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/format/DateTimeFormatter.html">DateTimeFormatter</a>.
         The function supports various shorthand aliases, see below.
         If omitted, the function returns the current time in milliseconds since the epoch.
         </property>
@@ -1148,8 +1148,8 @@ The following shorthand aliases are provided:
 <p><source>${__time(YMD,)}</source>  will return <code>20180121</code> if ran on 21 january 2018</p>
 <p><source>${__time()}</source>  will return time in millis <code>1516540541624</code></p>
 <note>
- The format to be passed to used to be <a href="https://docs.oracle.com/javase/8/docs/api/java/text/SimpleDateFormat.html">SimpleDateFormat</a>,
- but that changed with JMeter 5.5 to <a href="https://docs.oracle.com/javase/8/docs/api/java/time/format/DateTimeFormatter.html">DateTimeFormatter</a>.
+ The format used to be passed to <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/text/SimpleDateFormat.html">SimpleDateFormat</a>,
+ but that changed with JMeter 5.5 to <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/format/DateTimeFormatter.html">DateTimeFormatter</a>.
  While they use mostly the same codes, they differ slightly. Most notable is probably the code <code>u</code>, that meant
  <em>day number of week</em> and is now interpreted as <em>year</em>.
 </note>
@@ -1181,7 +1181,7 @@ The following variables are made available to the script:
 <li><code>log</code> - the <a href="https://www.slf4j.org/api/org/slf4j/Logger.html">Logger</a> for the function</li>
 <li><code>ctx</code> - <apilink href="org/apache/jmeter/threads/JMeterContext.html">JMeterContext</apilink> object</li>
 <li><code>vars</code> - <apilink href="org/apache/jmeter/threads/JMeterVariables.html">JMeterVariables</apilink> object</li>
-<li><code>props</code> - JMeterProperties (class <a href="https://docs.oracle.com/javase/8/docs/api/java/util/Properties.html"><code>java.util.Properties</code></a>) object</li>
+<li><code>props</code> - JMeterProperties (class <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Properties.html"><code>java.util.Properties</code></a>) object</li>
 <li><code>threadName</code> - String containing the current thread name</li>
 <li><code>sampler</code> - current <apilink href="org/apache/jmeter/samplers/Sampler.html">Sampler</apilink> object (if any)</li>
 <li><code>sampleResult</code> - previous <apilink href="org/apache/jmeter/samplers/SampleResult.html">SampleResult</apilink> object (if any)</li>
@@ -1232,7 +1232,7 @@ The following variables are made available to the script:
 <li><code>log</code> - the <a href="https://www.slf4j.org/api/org/slf4j/Logger.html">Logger</a> for the function</li>
 <li><code>ctx</code> - <apilink href="org/apache/jmeter/threads/JMeterContext.html">JMeterContext</apilink> object</li>
 <li><code>vars</code> - <apilink href="org/apache/jmeter/threads/JMeterVariables.html">JMeterVariables</apilink> object</li>
-<li><code>props</code> - JMeterProperties (class <a href="https://docs.oracle.com/javase/8/docs/api/java/util/Properties.html"><code>java.util.Properties</code></a>) object</li>
+<li><code>props</code> - JMeterProperties (class <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Properties.html"><code>java.util.Properties</code></a>) object</li>
 <li><code>threadName</code> - String containing the current thread name</li>
 <li><code>sampler</code> - current <apilink href="org/apache/jmeter/samplers/Sampler.html">Sampler</apilink> object (if any)</li>
 <li><code>sampleResult</code> - previous <apilink href="org/apache/jmeter/samplers/SampleResult.html">SampleResult</apilink> object (if any)</li>
@@ -1582,7 +1582,7 @@ returns:
 <properties>
         <property name="Format" required="No">
         The format to be passed to DateTimeFormatter (for input data parsing and output formating).
-        See <a href="https://docs.oracle.com/javase/8/docs/api/java/time/format/DateTimeFormatter.html">DateTimeFormatter</a>
+        See <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/format/DateTimeFormatter.html">DateTimeFormatter</a>
         If omitted, the function uses milliseconds since epoch format.
         </property>
         <property name="Date to shift" required="No">
@@ -1593,8 +1593,8 @@ returns:
         <property name="value to shift" required="No">
         Indicate the specified amount of seconds, minutes, hours or days to shift according to a textual
         representation of a duration such as <code>PnDTnHnMn.nS</code>. See
-        <a href="https://docs.oracle.com/javase/8/docs/api/java/time/Duration.html#parse-java.lang.CharSequence-">Duration#parse(CharSequence)</a>.
-        If ommitted, no shifting will be done.
+        <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Duration.html#parse(java.lang.CharSequence)">Duration#parse(CharSequence)</a>.
+        If omitted, no shifting will be done.
         <ul>
         <li><code>PT20.345S</code> parses as 20.345 seconds</li>
         <li><code>PT15M</code> parses as 15 minutes</li>
@@ -1605,7 +1605,7 @@ returns:
         </property>
         <property name="Locale to use for format" required="No">
         The string format of a locale. The language code must be lowercase. The country code must be uppercase.
-        The separator must be an underscore (<code>_</code>). For example <code>en_EN</code>
+        The separator must be an underscore (<code>_</code>). For example <code>en_US</code>
         See <a href="https://docs.oracle.com/en/java/javase/17/docs/specs/supported-locales.html">supported locales in Java 17</a>.
         If omitted, by default the function uses the current locale from the JVM.
         </property>
@@ -1628,7 +1628,7 @@ returns:
         <property name="Algorithm" required="Yes">
             The algorithm to be used to encrypt
             For possible algorithms See MessageDigest in
-            <a href="https://docs.oracle.com/javase/8/docs/technotes/guides/security/StandardNames.html">StandardNames</a>
+            <a href="https://docs.oracle.com/en/java/javase/17/docs/specs/security/standard-names.html">StandardNames</a>
             <ul>
                 <li>MD2</li>
                 <li>MD5</li>
