@@ -2585,6 +2585,10 @@ attempts to open the <code>Filename</code> relative to the JMX launch directory.
         </p>
         <p>The generated sample is only regarded as successful if all its sub-samples are successful.</p>
         <p>
+        When the thread stops before any sampler in the controller produces a sample, for example at a timer whose delay would end
+        after the scheduled end of the test, the controller generates no sample.
+        </p>
+        <p>
         In parent mode, the individual samples can still be seen in the Tree View Listener,
         but no longer appear as separate entries in other Listeners.
         Also, the sub-samples do not appear in CSV log files, but they can be saved to XML files.
