@@ -148,7 +148,7 @@
                 <subsection name="3.1 Overview" anchor="template_overview">
                     <p>
                         The default exporter of the generator use the template engine
-                        <a href="http://freemarker.org/">freemarker</a>
+                        <a href="https://freemarker.apache.org/">Apache FreeMarker</a>
                         to produce html pages.
                         <br />
                         Template files are located in the template
