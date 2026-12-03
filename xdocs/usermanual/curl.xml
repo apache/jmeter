@@ -30,8 +30,8 @@
 <body>
 
 <section name="&sect-num;. Curl" anchor="hints">
-<p>This method is to create http requests from curl command. If you want to know more about curl, please click the <a href="https://curl.haxx.se/">
-Curl document</a>.
+<p>This method is to create HTTP requests from a curl command. If you want to know more about curl, please see the <a href="https://curl.se/">
+curl documentation</a>.
 </p>
 <subsection name="&sect-num;.1 How to enter (a) command(s)" anchor="enter_command">
 <p>
@@ -73,13 +73,11 @@ Create a Test Plan From a cURL Command
     chunk that looks like '<code>name=daniel&amp;skill=lousy</code>'.</p>
     <dl>
       <dt><code>-d</code>, <code>--data &lt;data&gt;</code>, <code>--data-ascii &lt;data&gt;</code></dt>
-      <dd>use <code>@</code> to upload a file</dd>
-      <dt><code>--data-raw &lt;data&gt;</code>gt;</dt>
-      <dd></dd>
-      <dt><code>--data-raw &lt;data&gt;</code></dt>
+      <dd>Use <code>@</code> to upload a file.</dd>
+      <dt><code>--data-binary &lt;data&gt;</code></dt>
       <dd>This posts data exactly as specified with no extra processing whatsoever.
-        If you start the data with the character <code>@,</code> the rest should be a filename.</dd>
-      <dt><code>--data-raw &lt;data&gt;</code>ta&gt;</dt>
+        If you start the data with the character <code>@</code>, the rest should be a filename.</dd>
+      <dt><code>--data-urlencode &lt;data&gt;</code></dt>
       <dd>This posts data, similar to the other <code>--data</code> options with the exception that this performs
         URL-encoding.</dd>
       <dt><code>--data-raw &lt;data&gt;</code></dt>
@@ -92,12 +90,12 @@ Create a Test Plan From a cURL Command
     <p>This lets curl emulate a filled-in form in which a user has pressed the submit button.</p>
     <dl>
       <dt><code>-F</code>, <code>--form &lt;name=content&gt;</code></dt>
-      <dd>use <code>@</code> to upload a file</dd>
+      <dd>Use <code>@</code> to upload a file.</dd>
       <dt><code>--form-string &lt;name=content&gt;</code></dt>
-      <dd></dd>
+      <dd>Similar to <code>--form</code>, but does not treat <code>@</code> or <code>&lt;</code> as special characters for file uploads.</dd>
     </dl>
   </dd>
-  <dt><code>-u</code>, --user &lt;user:password &gt;</dt>
+  <dt><code>-u</code>, <code>--user &lt;user:password&gt;</code></dt>
   <dd>Specify user and password to use for server authentication.</dd>
   <dt><code>--basic</code>, <code>--digest</code></dt>
   <dd>Tells curl to use HTTP authentication.</dd>
