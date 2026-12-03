@@ -29,11 +29,11 @@ class ConverterTest {
     data class ConvertCase(val input: Any?, val type: Class<*>?, val expected: Any?, val message: String? = null) {
         override fun toString(): String =
             "Case(input=${
-            try {
-                input?.toString()
-            } catch (t: Throwable) {
-                "exception from input.toString: ${t.message}"
-            }
+                try {
+                    input?.toString()
+                } catch (t: Throwable) {
+                    "exception from input.toString: ${t.message}"
+                }
             }, type=${type?.name}, expected=$expected)"
     }
     data class InsertLineBreaksCase(val source: String?, val expected: String?, val message: String? = null)

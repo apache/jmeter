@@ -86,7 +86,6 @@ fun reportsForHumans() = !(System.getenv()["CI"]?.toBoolean() ?: boolProp("CI") 
 
 val lastEditYear by extra(lastEditYear().toString())
 
-
 tasks.validateBeforeBuildingReleaseArtifacts {
     dependsOn(tasks.rat)
 }
