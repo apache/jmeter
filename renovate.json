@@ -13,6 +13,21 @@
     "description": "Security updates bypass the packageRules grouping below (Renovate resets their groupName), so apply the same groupId grouping to them here.",
     "groupName": "{{{replace ':.*' '' depName}}} security"
   },
+  "customManagers": [
+    {
+      "description": "Node.js used to build the docs. Its checksums in gradle/verification-metadata.xml must be updated along with the version",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^src/dist/build\\.gradle\\.kts$/"
+      ],
+      "matchStrings": [
+        "node \\{[^}]*?\\bversion = \"(?<currentValue>[^\"]+)\""
+      ],
+      "depNameTemplate": "node",
+      "datasourceTemplate": "node-version",
+      "versioningTemplate": "node"
+    }
+  ],
   "packageRules": [
     {
       "description": "Group every Maven update by its groupId by default. The more specific rules below run later and override this where a group must span several groupIds, pin a version, or stay disabled.",
@@ -119,6 +134,17 @@
       "matchPackageNames": [
         "/^src:protocol/"
       ]
+    },
+    {
+      "description": "Only offer new Node major versions, as each Node update needs its checksums edited by hand",
+      "matchDatasources": [
+        "node-version"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "enabled": false
     }
   ]
 }
