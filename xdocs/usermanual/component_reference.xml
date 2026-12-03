@@ -276,7 +276,7 @@ https.default.protocol=SSLv3
           <code>PROPFIND</code>, <code>PROPPATCH</code>, <code>UNLOCK</code>, <code>REPORT</code>, <code>MKCALENDAR</code>,
           <code>SEARCH</code>. The <code>QUERY</code> method (safe and idempotent request with a body) is also
           available with <code>HttpClient4</code> or <code>HttpClient5</code>; it is not supported by the <code>JAVA</code> implementation.
-          <p>More methods can be pre-defined for the HttpClient4 by using the JMeter property
+          <p>More methods can be pre-defined for HttpClient4 and HttpClient5 by using the JMeter property
             <code>httpsampler.user_defined_methods</code>.</p>
         </property>
         <property name="Content Encoding" required="No">
@@ -3964,13 +3964,13 @@ All port values are treated equally; a sampler that does not specify a port will
 
 <properties>
         <property name="Name" required="No">Descriptive name for this element that is shown in the tree.</property>
-        <property name="Server" required="No">Domain name or IP address of the web server. E.g. <code>www.example.com</code>. [Do not include the <code>http://</code> prefix.</property>
+        <property name="Server" required="No">Domain name or IP address of the web server. E.g. <code>www.example.com</code>. [Do not include the <code>http://</code> prefix.]</property>
         <property name="Port" required="No">Port the web server is listening to.</property>
         <property name="Connect Timeout" required="No">Connection Timeout. Number of milliseconds to wait for a connection to open.</property>
         <property name="Response Timeout" required="No">Response Timeout. Number of milliseconds to wait for a response.</property>
         <property name="Implementation" required="No"><code>Java</code>, <code>HttpClient4</code>, <code>HttpClient5</code>.
         If not specified the default depends on the value of the JMeter property
-        <code>jmeter.httpsampler</code>, failing that, the <code>Java</code> implementation is used.</property>
+        <code>jmeter.httpsampler</code>, failing that, the <code>HttpClient4</code> implementation is used.</property>
         <property name="HTTP Version" required="No">The HTTP versions offered depend on the selected implementation:
         <code>HttpClient5</code> supports <code>HTTP/1.1</code>, <code>HTTP/2 Negotiate</code> (stored as <code>HTTP/2</code>,
         falls back to HTTP/1.1 when the server does not offer HTTP/2) and <code>HTTP/2 Strict</code> (stored as
