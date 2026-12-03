@@ -31,7 +31,8 @@
 <section name="&sect-num;. Glossary" anchor="glossary">
 
 <p>
-<a name="Elapsed"><b>Elapsed time</b></a>. JMeter measures the elapsed time from just before sending the request to
+<a name="Elapsed"><b>Elapsed time</b></a> (also referred to as <a name="ResponseTime"><b>Response time</b></a> in JMeter
+reports and documentation). JMeter measures the elapsed time from just before sending the request to
 just after the last response has been received.
 JMeter does not include the time needed to render the response, nor does JMeter process any client code, for example
 Javascript.
@@ -59,21 +60,21 @@ In case of connection error, the metric will be equal to the time it took to fac
 Half of the samples are smaller than the median, and half are larger.
 [Some samples may equal the median.]
 This is a standard statistical measure.
-See, for example: <a href="http://en.wikipedia.org/wiki/Median">Median</a> entry at Wikipedia.
+See, for example: <a href="https://en.wikipedia.org/wiki/Median">Median</a> entry at Wikipedia.
 The Median is the same as the 50<sup>th</sup> Percentile
 </p>
 
 <p>
 <a name="Percentile"><b>90% Line (90<sup>th</sup> Percentile)</b></a> is the value below which 90% of the samples fall.
-The remaining samples too at least as long as the value.
+The remaining samples took at least as long as the value.
 This is a standard statistical measure.
-See, for example: <a href="http://en.wikipedia.org/wiki/Percentile">Percentile</a> entry at Wikipedia.
+See, for example: <a href="https://en.wikipedia.org/wiki/Percentile">Percentile</a> entry at Wikipedia.
 </p>
 
 <p>
 <a name="StandardDeviation"><b>Standard Deviation</b></a> is a measure of the variability
 of a data set. This is a standard statistical measure.
-See, for example: <a href="http://en.wikipedia.org/wiki/Standard_deviation">Standard Deviation</a> entry at Wikipedia.
+See, for example: <a href="https://en.wikipedia.org/wiki/Standard_deviation">Standard Deviation</a> entry at Wikipedia.
 JMeter calculates the population standard deviation (e.g. STDEVP function in spreadsheets), not the sample standard deviation (e.g. STDEV).
 </p>
 
