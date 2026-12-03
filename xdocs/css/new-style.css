@@ -66,12 +66,24 @@
   color: white !important;
 }
 
-.social-media-links i, .share-links i {
-  padding-right: 0.2rem;
+/* Flex drops the whitespace around the icon, so it is not underlined. */
+.social-media-links a, .share-links a {
+  display: inline-flex;
+  align-items: center;
+}
+
+.icon {
+  width: 1em;
+  height: 1em;
+  margin-right: 0.2rem;
 }
 
 .twitter {
-  background-color: #55acee !important;
+  background-color: #1574b8 !important;
+}
+
+.section li {
+  line-height: 1.5rem;
 }
 
 .fb {

@@ -416,11 +416,17 @@ public class RegexExtractor extends AbstractScopedTestElement implements PostPro
         buf.append("_g"); // $NON-NLS-1$
         int pfxlen=buf.length();
         // How many groups are there?
-        int groups;
-        try {
-            groups=Integer.parseInt(vars.get(buf.toString()));
-        } catch (NumberFormatException e) {
-            groups=0;
+        // The group-count variable is absent whenever no match has succeeded
+        // yet, so parse it only when present: parsing null would create (and
+        // discard) a NumberFormatException on every failed extraction (#6240)
+        int groups = 0;
+        String groupCount = vars.get(buf.toString());
+        if (groupCount != null) {
+            try {
+                groups = Integer.parseInt(groupCount);
+            } catch (NumberFormatException e) {
+                log.warn("Could not parse number: '{}'", groupCount);
+            }
         }
         vars.remove(buf.toString());// Remove the group count
         for (int i = 0; i <= groups; i++) {

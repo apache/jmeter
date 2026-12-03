@@ -46,7 +46,9 @@
 <section name="&sect-num; Introduction" anchor="introduction">
 <description>
 <p>
-
+Every test element also has a <code>Name</code> and a <code>Comments</code> field in its GUI.
+The name is shown in the test plan tree; the comments field holds free text for additional details and does not change how the test runs.
+Most element descriptions below do not list the <code>Comments</code> field again.
 </p>
  <note>
  Several test elements use JMeter properties to control their behaviour.
@@ -648,7 +650,7 @@ the additional variables for rows four, five and six will be removed.
         <property name="Parameter types" required="Yes, if a prepared or callable statement has parameters">
         Comma-separated list of SQL parameter types (e.g. <code>INTEGER</code>, <code>DATE</code>, <code>VARCHAR</code>, <code>DOUBLE</code>) or integer values of Constants. Those integer values can be used, when you use custom database types proposed by driver (For example <code>OracleTypes.CURSOR</code> could be represented by its integer value <code>-10</code>).<br/>
         These are defined as fields in the class <code>java.sql.Types</code>, see for example:<br/>
-        <a href="http://docs.oracle.com/javase/8/docs/api/java/sql/Types.html">Javadoc for java.sql.Types</a>.<br/>
+        <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.sql/java/sql/Types.html">Javadoc for java.sql.Types</a>.<br/>
         <note>Note: JMeter will use whatever types are defined by the runtime JVM,
         so if you are running on a different JVM, be sure to check the appropriate documentation</note>
         <b>If the callable statement has <code>INOUT</code> or <code>OUT</code> parameters, then these must be indicated by prefixing the
@@ -671,7 +673,8 @@ the additional variables for rows four, five and six will be removed.
         </property>
         <property name="Query timeout(s)" required="No">Set a timeout in seconds for query, empty value means 0 which is infinite. <code>-1</code> means don't set any query timeout
 which might be needed for use case or when certain drivers don't support timeout. Defaults to 0.</property>
-        <property name="Limit ResultSet" required="No">Limits the number of rows to iterate through the ResultSet. Empty value means <code>-1</code>, e.g. no limitation, which is also the default. This can help to reduce the amount of data to be fetched from the database via the JDBC driver, but affects all possible options of <code>Handle ResultSet</code> respectively – e.g. incomplete ResultSet and a record count ≤ the limit.</property>
+        <property name="Limit ResultSet" required="No">Limits the number of rows JMeter reads and processes from the ResultSet. Empty value means <code>-1</code>, e.g. no limitation, which is also the default. This limits client-side result handling; the JDBC driver and database may still process the complete query result. It affects all <code>Handle ResultSet</code> options, e.g. an incomplete ResultSet and a record count &le; the limit.</property>
+        <property name="Statement Max Rows" required="No">Sets the maximum number of rows on the JDBC statement using <code>Statement.setMaxRows()</code>. Empty value means no limit, which is the default. The JDBC driver or database may use this limit to stop query processing early. This is independent of <code>Limit ResultSet</code>; configure both to limit rows returned by the database and rows processed by JMeter.</property>
         <property name="Handle ResultSet" required="No">Defines how ResultSet returned from callable statements be handled:
             <ul>
                 <li><code>Store As String</code> (default) - All variables on Variable Names list are stored as strings, will not iterate through a <code>ResultSet</code> when present on the list. <code>CLOB</code>s will be converted to Strings. <code>BLOB</code>s will be converted to Strings as if they were an UTF-8 encoded byte-array. Both <code>CLOB</code>s and <code>BLOB</code>s will be cut off after <code>jdbcsampler.max_retain_result_size</code> bytes.</li>
@@ -3136,7 +3139,7 @@ If many samples exist for the same timestamp, the mean value is displayed.
         <property name="Graph size" required="No">Compute the graph size by  the width and height depending of the current JMeter's window size.
         Use <code>Width</code> and <code>Height</code> fields to define a custom size. The unit is pixel. </property>
         <property name="X Axis settings" required="No">Customize the date format of  X axis label.
-        The syntax is the Java <a href="http://docs.oracle.com/javase/8/docs/api/java/text/SimpleDateFormat.html">SimpleDateFormat API</a>.</property>
+        The syntax is the Java <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/text/SimpleDateFormat.html">SimpleDateFormat API</a>.</property>
         <property name="Y Axis settings" required="No">Define a custom maximum value for Y Axis in milli-seconds. Define the increment for the scale (in ms) Show or not the number grouping in Y Axis labels.</property>
         <property name="Legend" required="Yes">Define the placement and font settings for chart legend</property>
 </properties>
@@ -3922,8 +3925,8 @@ Note also that the cookie name must be unique - if a second cookie is defined wi
   Any cookie defined in the GUI are not cleared.</property>
   <property name="Cookie Policy" required="Yes">The cookie policy that will be used to manage the cookies.
   "<code>standard</code>" is the default since 3.0, and should work in most cases.
-  See <a href="https://hc.apache.org/httpcomponents-client-ga/tutorial/html/statemgmt.html#d5e515">Cookie specifications</a> and
-  <a href="http://hc.apache.org/httpcomponents-client-ga/httpclient/apidocs/org/apache/http/cookie/CookieSpec.html">CookieSpec implementations</a>
+  See <a href="https://hc.apache.org/httpcomponents-client-4.5.x/current/tutorial/html/statemgmt.html">Cookie specifications</a> and
+  <a href="https://hc.apache.org/httpcomponents-client-4.5.x/current/httpclient/apidocs/org/apache/http/cookie/CookieSpec.html">CookieSpec implementations</a>
   [Note: "<code>ignoreCookies</code>" is equivalent to omitting the CookieManager.]
  </property>
  <property name="Implementation" required="Yes"><code>HC4CookieHandler</code> (HttpClient 4.5.X API).
@@ -4433,7 +4436,7 @@ to use a variable other than a property as a value for the minimum or maximum. I
   <property name="Maximum Value" required="Yes">The maximum value (<code>long</code>) of the generated random number.</property>
   <property name="Random Seed" required="No">The seed for the random number generator.
   If you use the same seed value with Per Thread set to <code>true</code>, you will get the same value for each Thread as per
-  <a href="http://docs.oracle.com/javase/8/docs/api/java/util/Random.html" >Random</a> class.
+  <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Random.html">Random</a> class.
   If no seed is set, Default constructor of Random will be used.
   </property>
   <property name="Per Thread(User)?" required="Yes">If <code>False</code>, the generator is shared between all threads in the thread group.
@@ -4556,7 +4559,7 @@ GUI that they can use while developing new JMeter components.</p>
     <li><code>Equals</code>, <code>Substring</code>: plain text, case-sensitive</li>
     </ul>
     <p>
-    A summary of the pattern matching characters can be found at <a href="http://jakarta.apache.org/oro/api/org/apache/oro/text/regex/package-summary.html">ORO Perl5 regular expressions.</a>
+    A summary of the pattern matching characters can be found in <a href="regular_expressions.html">Regular Expressions</a>.
     </p>
     <p>You can also choose whether the strings will be expected
 to <b>match</b> the entire response, or if the response is only expected to <b>contain</b> the

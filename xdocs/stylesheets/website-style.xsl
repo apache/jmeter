@@ -38,7 +38,7 @@
   <xsl:param name="cssdir" select="concat($relative-path, '/css')" />
   <xsl:param name="apidir" select="concat($relative-path, '/api')" />
   <xsl:param name="jakarta-site" select="'https://jakarta.apache.org'" />
-  <xsl:param name="year" select="'2024'" />
+  <xsl:param name="year" select="'2026'" />
   <xsl:param name="max-img-width" select="'600'" />
 
   <!-- Output method -->
@@ -66,17 +66,21 @@
         </xsl:for-each>
         <!-- VIEWPORT -->
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="description">
+          <xsl:attribute name="content">
+            <xsl:choose>
+              <xsl:when test="properties/description">
+                <xsl:value-of select="normalize-space(properties/description)" />
+              </xsl:when>
+              <xsl:otherwise>
+                <xsl:value-of select="normalize-space(concat($project/title, ' - ', properties/title))" />
+              </xsl:otherwise>
+            </xsl:choose>
+          </xsl:attribute>
+        </meta>
         <link
           href="{concat($cssdir, '/merriweather.css')}"
           rel='stylesheet' type='text/css'
-        ></link>
-        <link
-          href="{concat($cssdir, '/fontawesome.min.css')}"
-          rel="stylesheet" type='text/css'
-        ></link>
-        <link
-          href="{concat($cssdir, '/brands.min.css')}"
-          rel="stylesheet" type='text/css'
         ></link>
         <link rel="stylesheet" type="text/css"
           href="{concat($cssdir, '/new-style.css')}"
@@ -96,7 +100,7 @@
           <div>
             <a href="https://www.apache.org">
               <img title="Apache Software Foundation" class="asf-logo logo"
-                  src="{$imgdir}/asf-logo.svg" alt="Logo ASF" />
+                  src="{$imgdir}/asf-logo.svg" alt="Logo ASF" width="217" height="88" />
             </a>
           </div>
           <xsl:if test="$project/logo">
@@ -115,13 +119,13 @@
             </xsl:comment>
             <div>
               <a href="{$home}">
-                <img class="logo" src="{$src}" alt="{$alt}"/>
+                <img class="logo" src="{$src}" alt="{$alt}" width="265" height="88"/>
               </a>
             </div>
           </xsl:if>
           <div class="banner">
             <a href="https://www.apache.org/events/current-event.html">
-              <img src="https://www.apache.org/events/current-event-234x60.png" alt="Current Apache event teaser" />
+              <img src="https://www.apache.org/events/current-event-234x60.png" alt="Current Apache event teaser" width="234" height="60" />
             </a>
             <div class="clear"></div>
           </div>
@@ -129,7 +133,7 @@
         <div class="nav">
             <xsl:apply-templates select="$project/body/menu" />
         </div>
-        <div class="main" id="content">
+        <main class="main" id="content">
           <xsl:call-template name="social-media-links" />
           <xsl:call-template name="pagelinks" />
           <xsl:if test="@index">
@@ -139,7 +143,7 @@
           <xsl:call-template name="pagelinks" />
           <xsl:call-template name="share-links" />
           <a href="#top" id="topButton">Go to top</a>
-        </div>
+        </main>
         <div class="footer">
           <div class="copyright">
             Copyright &copy;
@@ -183,8 +187,8 @@
   <xsl:template name="social-media-links">
     <div class="social-media">
       <ul class="social-media-links">
-        <li class="twitter"><a href="https://twitter.com/ApacheJMeter" title="Follow us on Twitter"><i class="fa-brands fa-twitter" aria-hidden="true"></i>Twitter</a></li>
-        <li class="github"><a href="https://github.com/apache/jmeter" title="Fork us on github"><i class="fa-brands fa-github" aria-hidden="true"></i>github</a></li>
+        <li class="twitter"><a href="https://twitter.com/ApacheJMeter" title="Follow us on Twitter"><xsl:call-template name="icon-twitter" />Twitter</a></li>
+        <li class="github"><a href="https://github.com/apache/jmeter" title="Fork us on github"><xsl:call-template name="icon-github" />github</a></li>
       </ul>
     </div>
   </xsl:template>
@@ -193,10 +197,23 @@
     <div class="share-links">
       Share this page:
       <ul>
-        <li class="fb"><a data-social-url="https://facebook.com/sharer/sharer.php?u=" title="Share on facebook"><i class="fa-brands fa-facebook" aria-hidden="true"></i>share</a></li>
-        <li class="twitter"><a data-social-url="https://twitter.com/intent/tweet?url=" title="Tweet on twitter"><i class="fa-brands fa-twitter" aria-hidden="true"></i>tweet</a></li>
+        <li class="fb"><a data-social-url="https://facebook.com/sharer/sharer.php?u=" title="Share on facebook"><xsl:call-template name="icon-facebook" />share</a></li>
+        <li class="twitter"><a data-social-url="https://twitter.com/intent/tweet?url=" title="Tweet on twitter"><xsl:call-template name="icon-twitter" />tweet</a></li>
       </ul>
     </div>
+  </xsl:template>
+
+  <!-- Icons from Font Awesome Free 7.3.1, https://fontawesome.com/license/free (CC BY 4.0). -->
+  <xsl:template name="icon-twitter">
+    <svg xmlns="http://www.w3.org/2000/svg" class="icon" viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M459.4 151.7c.3 4.5 .3 9.1 .3 13.6 0 138.7-105.6 298.6-298.6 298.6-59.5 0-114.7-17.2-161.1-47.1 8.4 1 16.6 1.3 25.3 1.3 49.1 0 94.2-16.6 130.3-44.8-46.1-1-84.8-31.2-98.1-72.8 6.5 1 13 1.6 19.8 1.6 9.4 0 18.8-1.3 27.6-3.6-48.1-9.7-84.1-52-84.1-103l0-1.3c14 7.8 30.2 12.7 47.4 13.3-28.3-18.8-46.8-51-46.8-87.4 0-19.5 5.2-37.4 14.3-53 51.7 63.7 129.3 105.3 216.4 109.8-1.6-7.8-2.6-15.9-2.6-24 0-57.8 46.8-104.9 104.9-104.9 30.2 0 57.5 12.7 76.7 33.1 23.7-4.5 46.5-13.3 66.6-25.3-7.8 24.4-24.4 44.8-46.1 57.8 21.1-2.3 41.6-8.1 60.4-16.2-14.3 20.8-32.2 39.3-52.6 54.3z"/></svg>
+  </xsl:template>
+
+  <xsl:template name="icon-github">
+    <svg xmlns="http://www.w3.org/2000/svg" class="icon" viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5l0 52C323 491.5 335.5 500 350.5 494 441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5l0-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21z"/></svg>
+  </xsl:template>
+
+  <xsl:template name="icon-facebook">
+    <svg xmlns="http://www.w3.org/2000/svg" class="icon" viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M512 256C512 114.6 397.4 0 256 0S0 114.6 0 256C0 376 82.7 476.8 194.2 504.5l0-170.3-52.8 0 0-78.2 52.8 0 0-33.7c0-87.1 39.4-127.5 125-127.5 16.2 0 44.2 3.2 55.7 6.4l0 70.8c-6-.6-16.5-1-29.6-1-42 0-58.2 15.9-58.2 57.2l0 27.8 83.6 0-14.4 78.2-69.3 0 0 175.9C413.8 494.8 512 386.9 512 256z"/></svg>
   </xsl:template>
 
   <xsl:template name="pagelinks">
@@ -633,11 +650,13 @@
   <xsl:template match="example">
     <div class="example">
       <div class="title">
-        <xsl:value-of select="@title" />
         <xsl:if test="@anchor">
           <xsl:attribute name="id">
             <xsl:value-of select="translate(normalize-space(@anchor), ' ', '_')" />
           </xsl:attribute>
+        </xsl:if>
+        <xsl:value-of select="@title" />
+        <xsl:if test="@anchor">
           <xsl:call-template name="sectionlink">
             <xsl:with-param name="anchor" select="@anchor" />
           </xsl:call-template>

@@ -33,7 +33,10 @@
 When using JMeter you will usually follow this process:
 <subsection name="&sect-num;.0.1 Test plan building" anchor="test_plan_building">
 <p>To do that, you will <a href="get-started.html#running">run JMeter in GUI Mode.</a><br/>
-Then you can either choose to record the application from a browser, or native application.
+You can record HTTP/HTTPS traffic from a browser or a native application that is configured to use JMeter's proxy
+(see <a href="jmeter_proxy_step_by_step.html">Recording with the HTTP(S) Test Script Recorder</a>).
+When the test runs, JMeter replays these requests at protocol level; it does not launch the application or simulate its user interface.
+See also <a href="../index.html">JMeter is not a browser</a>.
 You can use for that the menu <menuchoice><guimenuitem>File</guimenuitem><guimenuitem>Templates...</guimenuitem><guimenuitem>Recording</guimenuitem></menuchoice><br/>
 </p>
 <p>
@@ -142,7 +145,7 @@ on JMeter wiki.</p>
 </subsection>
 
 <subsection name="&sect-num;.2.2 SAX XML Parser" anchor="opt_sax">
-<p>JMeter comes with Apache's <a href="http://xml.apache.org/">Xerces XML parser</a>. You have the option of telling JMeter
+<p>JMeter comes with Apache's <a href="https://xerces.apache.org/xerces2-j/">Xerces XML parser</a>. You have the option of telling JMeter
 to use a different XML parser. To do so, include the classes for the third-party parser in JMeter's <a href="#classpath">classpath</a>,
 and update the <a href="#configuring_jmeter">jmeter.properties</a> file with the full classname of the parser
 implementation.</p>
@@ -721,6 +724,14 @@ LoggerFactory.getLogger(Foo.class);</source>
         The jmeter scripts that take a test plan name as a parameter (e.g. <code>jmeter-n.cmd</code>) have been updated
         to define the log file using the test plan name,
         e.g. for the test plan <code>Test27.jmx</code> the log file is set to <code>Test27.log</code>.
+        </p>
+        <p>
+        The default <code>log4j2.xml</code> reads the log file name from the <code>jmeter.logfile</code> system property.
+        Logging is initialised before <code>system.properties</code> (or a file given with <code>-S</code>) is loaded,
+        so setting <code>jmeter.logfile</code> in those files has no effect.
+        Use the <code>-j</code> option, or pass <code>-Djmeter.logfile=/path/to/file.log</code> to the JVM through
+        <code>JVM_ARGS</code>, for example in <code>setenv.sh</code> or <code>setenv.bat</code>.
+        A <code>-D</code> option given to JMeter itself (after the <code>jmeter</code> command) is also applied too late.
         </p>
         <p>When running on Windows, the file may appear as just <b>jmeter</b> unless you have set Windows to show file extensions.
         [Which you should do anyway, to make it easier to detect viruses and other nasties that pretend to be text files &hellip;]

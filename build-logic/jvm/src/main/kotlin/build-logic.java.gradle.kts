@@ -98,6 +98,8 @@ tasks.configureEach<JavaCompile> {
     options.apply {
         encoding = "UTF-8"
         compilerArgs.add("-Xlint:deprecation")
+        // Store parameter names in class files, so JUnit shows parameterized cases as [1] name = "x" rather than [1] "x"
+        compilerArgs.add("-parameters")
         if (buildParameters.werror) {
             compilerArgs.add("-Werror")
         }

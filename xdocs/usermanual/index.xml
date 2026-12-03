@@ -50,7 +50,7 @@
   <li><a href="#best-practices">+</a>...<a href="best-practices.html">Best Practices</a></li>
   <li><a href="#boss">+</a>...<a href="boss.html">Help! My boss wants me to load test our web app!</a></li>
   <li><a href="#component_reference">+</a>...<a href="component_reference.html">Component Reference</a></li>
-  <li><a href="#properties_reference">+</a>...<a href="properties_reference.html">Properties Reference</a></li>
+  <li><a href="#properties">+</a>...<a href="properties_reference.html">Properties Reference</a></li>
   <li><a href="#functions">+</a>...<a href="functions.html">Functions</a></li>
   <li><a href="#regex">+</a>...<a href="regular_expressions.html">Regular Expressions</a></li>
   <li><a href="#hints">+</a>...<a href="hints_and_tips.html">Hints and Tips</a></li>
@@ -108,7 +108,7 @@
      <li><a href="build-test-plan.html#add_remove">Adding and Removing Elements</a></li>
      <li><a href="build-test-plan.html#load_save">Loading and Saving Elements</a></li>
      <li><a href="build-test-plan.html#config_element">Configuring Tree Elements</a></li>
-     <li><a href="build-test-plan.html#save">Saving the Test Plan</a></li>
+     <li><a href="build-test-plan.html#saving">Saving the Test Plan</a></li>
      <li><a href="build-test-plan.html#run">Running a Test Plan</a></li>
      <li><a href="build-test-plan.html#stop">Stopping a Test</a></li>
      <li><a href="build-test-plan.html#error_reporting">Error reporting</a></li>
@@ -177,10 +177,10 @@
     <li><a href="build-ldap-test-plan.html#add_listener">Adding a Listener to View/Store the Test Results</a></li>
   </ul>
  </li>
- <li><a name="build-ldapext-test-plan"/><a href="build-ldap-test-plan.html">Building an Extended LDAP Test Plan</a>
+ <li><a name="build-ldapext-test-plan"/><a href="build-ldapext-test-plan.html">Building an Extended LDAP Test Plan</a>
   <ul>
     <li><a href="build-ldapext-test-plan.html#ext_adding_users">Adding Users</a></li>
-    <li><a href="build-ldapext-test-plan.html#add_login">Adding LDAP Extended Request Defaults</a></li>
+    <li><a href="build-ldapext-test-plan.html#add_ldapext_defaults">Adding LDAP Extended Request Defaults</a></li>
     <li><a href="build-ldapext-test-plan.html#add_extrequests">Adding LDAP Requests</a></li>
     <li><a href="build-ldapext-test-plan.html#add_ldapext_listener">Adding a Listener to View/Store the Test Results</a></li>
    </ul>

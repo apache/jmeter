@@ -79,7 +79,7 @@
                     To customize these properties, you should copy them in <code>user.properties</code> file and modify them.</note>
                 </p>
                 <subsection name="&sect-num;.2.1 Requirements" anchor="configuration_requirements">
-                    <subsection name="&sect-num;.2.1.1 Filtering configuration" anchor="saveservice_requirements">
+                    <subsection name="&sect-num;.2.1.1 Filtering configuration" anchor="filtering_requirements">
                         Ensure you set property <code>jmeter.reportgenerator.exporter.html.series_filter</code> to keep only the transactions
                         you want in the report if you don't want everything.<br/>
                         In the example below you must only modify <code>Search|Order</code>, keep the rest:
@@ -143,7 +143,7 @@ jmeter.save.saveservice.timestamp_format = ms
                             Default: "Apache JMeter Dashboard"
                         </property>
                         <property name="date_format" required="No">
-                            Default date format from <a href="http://docs.oracle.com/javase/7/docs/api/java/text/SimpleDateFormat.html">
+                            Default date format from <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/text/SimpleDateFormat.html">
                             SimpleDateFormat Java API</a> with Locale.ENGLISH.<br/>
                             Default Date format is <code>yyyyMMddHHmmss</code><br/>
                             Useful when you would like to generate a report after the load test, and the results file contains timestamp in
@@ -380,7 +380,7 @@ jmeter.save.saveservice.timestamp_format = ms
                     <subsection name="&sect-num;.2.4.4 Filtering mechanisms" anchor="export_filtering">
                         <p>
                             Unlike the filtering in the section
-                            <a href="#configure_general">General properties</a>
+                            <a href="#configuration_general">General settings</a>
                             which discards data before calculations, here the
                             filtering is performed after the calculations and serves
                             to simplify the final report.

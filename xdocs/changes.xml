@@ -47,7 +47,7 @@ Earlier changes are detailed in the <a href="changes_history.html">History of Pr
 
 <br></br>
 <note>
-JMeter 6.x requires Java 17 or later for execution (Java 21 is recommended).
+JMeter 6.x requires Java 17 or later for execution (Java 21 or later is recommended).
 </note>
 
 <!--  =================== 6.0.0 =================== -->
@@ -73,6 +73,11 @@ Summary
   <li><pr>6573</pr>The deprecated MongoDB Script sampler and MongoDB Source Config elements have been removed,
   together with the bundled MongoDB Java driver (<code>mongo-java-driver</code>). Test plans that use them
   can no longer be loaded; use a JSR223 Sampler with the MongoDB Java driver of your choice instead.</li>
+  <li><pr>6861</pr><issue>6345</issue>In JMeter 5.6.3, <code>Limit ResultSet</code> also called
+  <code>Statement.setMaxRows()</code>, limiting the rows returned by the database. It now only limits the rows
+  JMeter reads and processes. Test plans that set <code>Limit ResultSet</code> and relied on this database-side limit will run the
+  full query after upgrading, which may increase response times and database load. Set the new
+  <code>Statement Max Rows</code> field to retain the 5.6.3 behavior.</li>
 </ul>
 
   <ch_section>Changes</ch_section>
@@ -160,18 +165,27 @@ Summary
     <li><pr>6742</pr>Present the client certificate of the JMeter key store also on TLS connections that perform the handshake with an <code>SSLEngine</code>, like those of asynchronous HTTP clients, which the HttpClient5 sampler implementation uses for HTTP/2. So far it was only presented on socket based connections.</li>
     <li><pr>6873</pr>Give equal <code>HashTree</code>s the same <code>hashCode</code>, so it no longer depends on keys that were added and later removed.</li>
     <li><pr>6873</pr>Handle a <code>charset</code> with a missing closing quote in the <code>Content-Type</code> header, instead of dropping the last letter of the charset name, or throwing an exception when the value is only a quote.</li>
+    <li><pr>6879</pr>Show <code>File → Exit</code> again on Linux and Windows. It was hidden because Darklaf sets <code>apple.laf.useScreenMenuBar</code> on every platform; it is now hidden only on macOS, where the application menu provides Quit.</li>
+    <li><pr>6880</pr>Do not ask to save a test plan loaded at startup with <code>-t</code> when nothing was changed.</li>
+    <li><pr>6880</pr>Forget the previous file name when a template replaces the test plan, so Save asks for a new file instead of overwriting the plan that was open. Applying a template also no longer changes the folder which file dialogs open in.</li>
   </ul>
 
   <h3>Timers, Assertions, Config, Pre- &amp; Post-Processors</h3>
   <ul>
     <li><pr>6873</pr>Show the test type, such as <code>text expected to contain</code>, in Response Assertion failure messages when the <code>Or</code> option is on.</li>
     <li><pr>6873</pr>Use the default value in the Boundary Extractor with variable scope when a boundary is empty and Match No. is above 1, as sample scope already did. An empty boundary gives at most one match.</li>
+    <li><pr>6759</pr><issue>6240</issue>Regular Expression Extractor created a <code>NumberFormatException</code> (caught and discarded) on every failed extraction. Failed extractions no longer create exceptions when cleaning up the group variables.</li>
   </ul>
 
   <h3>HTTP Samplers and Test Script Recorder</h3>
   <ul>
     <li><pr>6866</pr>HTTP Request with the Java implementation keeps the URL, method and elapsed time in the result when the connection fails with a runtime exception, which could happen when a test was stopped.</li>
     <li><pr>6742</pr>Keep the HTTP clients of a thread from being used, and closed, by another thread when embedded resources are downloaded in parallel. The threads which perform those downloads are pooled and shared by all threads, so they used to keep the clients of whichever thread happened to create them, which made samples fail with errors such as <code>Non HTTP response code: java.io.IOException</code>, <code>Socket closed</code> or <code>Connection pool shut down</code> as soon as that thread finished or started a new iteration. The clients are now looked up by the context of the thread the download is performed for, in the HttpClient4 and HttpClient5 sampler implementations.</li>
+  </ul>
+
+  <h3>JDBC Sampler</h3>
+  <ul>
+    <li><pr>6861</pr><issue>6345</issue>Separate the JDBC statement's maximum row limit from the client-side <code>Limit ResultSet</code> option, so users can limit rows read by JMeter without allowing the JDBC driver or database to optimize away query work.</li>
   </ul>
 
  <!--  =================== Thanks =================== -->

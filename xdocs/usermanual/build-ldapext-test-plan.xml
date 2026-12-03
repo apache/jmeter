@@ -44,9 +44,9 @@ You will create 1 user that send requests for nine tests on the LDAP server. Als
 the users to run their tests one time. So, the total number of requests is <code>(1 user) x (9 requests) x
 (repeat 1 time) = 9</code> LDAP requests. To construct the Test Plan, you will use the following elements:<br/>
 <a href="test_plan.html#thread_group">Thread Group</a>,<br/>
-<complink name="Adding LDAP Extended Request Defaults"/>,<br/>
-<complink name="Adding LDAP Requests"/>, and<br/>
-<complink name="Adding a Listener to View/Store the Test Results"/>
+<a href="#add_ldapext_defaults">Adding LDAP Extended Request Defaults</a>,<br/>
+<a href="#add_extrequests">Adding LDAP Requests</a>, and<br/>
+<a href="#add_ldapext_listener">Adding a Listener to View/Store the Test Results</a>
 </p>
 <p>
 This example assumes that the LDAP Server is available at <code>ldap.test.com</code>.

@@ -36,6 +36,7 @@ github:
       restrict_force_push: true
 notifications:
   commits: commits@jmeter.apache.org
-  issues: dev@jmeter.apache.org
-  pullrequests: dev@jmeter.apache.org
+  # dev@ is for discussions; the full GitHub activity stream is archived on issues@
+  issues: issues@jmeter.apache.org
+  pullrequests: issues@jmeter.apache.org
   jira_options: link label
