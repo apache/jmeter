@@ -57,9 +57,9 @@ These properties are only taken into account after restarting JMeter as they are
     Preferred GUI language. Comment out to use the JVM default locale's language.<br/>
     Example: <source>language=en</source>
     <note>This property is the only one that must be set in <code>jmeter.properties</code> file</note>
-    <note>To fully configure language ensure you set locale, see <a href="http://www.oracle.com/us/technologies/java/locale-140624.html">Internationalization: Understanding Locale in the Java Platform</a>.
+    <note>To fully configure language ensure you set locale, see <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Locale.html">java.util.Locale</a>.
     Example for English:
-    <source>-Duser.language=en -Duser.region=EN</source>
+    <source>-Duser.language=en -Duser.region=US</source>
     </note>
 </property>
 <property name="locales.add">
@@ -116,7 +116,7 @@ defined in the <code>system.properties</code> file or on the command-line. The
     JMeter when running with large numbers of users. Errors may occur if the
     JVM does not support the specified cipher suites, or if the cipher suites
     supported by the HTTPS server do not overlap this list.  See the
-    <a href="https://docs.oracle.com/javase/8/docs/technotes/guides/security/jsse/JSSERefGuide.html#Customization">JSSE
+    <a href="https://docs.oracle.com/en/java/javase/17/security/java-secure-socket-extension-jsse-reference-guide.html">JSSE
     Reference Guide.</a><br/>
     For example: <source>https.cipherSuites=TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA384,TLS_RSA_WITH_AES_128_GCM_SHA256</source>
     If not specified, JMeter will use the default list of cipher suites
