@@ -212,6 +212,17 @@ jmeter.save.saveservice.timestamp_format = ms
                             better accuracy but needs more memory.<br/>
                             Default: <code>20000</code>
                         </property>
+                        <property name="exclude_tc_from_top5_errors_by_sampler" required="No">
+                            Excludes Transaction Controller samples from the Top 5 Errors
+                            by Sampler table.<br/>
+                            Default: <code>true</code>
+                        </property>
+                        <property name="exported_transactions_pattern" required="No">
+                            Regular expression used by the GUI menu item
+                            "<code>Export transactions for report</code>" to select which
+                            transactions are exported by default.<br/>
+                            Default: <code>[a-zA-Z0-9_\-{}\$\.]*[-_][0-9]*</code>
+                        </property>
                     </properties>
                     <note>Percentiles used by Summary table and Percentile graphs can be adjusted to different values by using the 3 properties:
                     <ul>
