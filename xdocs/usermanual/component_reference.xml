@@ -641,9 +641,14 @@ the additional variables for rows four, five and six will be removed.
         Comma-separated list of parameter values. Use <code>]NULL[</code> to indicate a <code>NULL</code> parameter.
         (If required, the null string can be changed by defining the property "<code>jdbcsampler.nullmarker</code>".)
         <br></br>
-        The list must be enclosed in double-quotes if any of the values contain a comma or double-quote,
+        Any individual value that contains a comma or double-quote must be enclosed in double-quotes,
         and any embedded double-quotes must be doubled-up, for example:
         <source>"Dbl-Quote: "" and Comma: ,"</source>
+        If a value comes from a JMeter variable that may contain commas or double-quotes, quote it beforehand
+        (for example, in a Groovy <complink name="JSR223 PreProcessor"/>):
+        <source>def nickname = vars.get('nickName')
+vars.put('nicknameCsv', '"' + nickname.replace('"', '""') + '"')</source>
+        and then reference it in Parameter values, e.g. <code>${nicknameCsv},${id}</code>.
         <note>There must be as many values as there are placeholders in the statement even if your parameters are <code>OUT</code> ones.
         Be sure to set a value even if the value will not be used (for example in a CallableStatement).</note>
         </property>
