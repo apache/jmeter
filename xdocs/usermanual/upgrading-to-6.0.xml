@@ -1,0 +1,139 @@
+<?xml version="1.0"?>
+<!--
+  ~ Licensed to the Apache Software Foundation (ASF) under one or more
+  ~ contributor license agreements.  See the NOTICE file distributed with
+  ~ this work for additional information regarding copyright ownership.
+  ~ The ASF licenses this file to you under the Apache License, Version 2.0
+  ~ (the "License"); you may not use this file except in compliance with
+  ~ the License.  You may obtain a copy of the License at
+  ~
+  ~ http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+
+<document prev="../changes.html" next="get-started.html" id="$Id$">
+
+<properties>
+  <author email="dev@jmeter.apache.org">JMeter developers</author>
+  <title>Upgrading to Apache JMeter 6.0</title>
+  <description>Guide to upgrading test plans, properties, and plugins from Apache JMeter 5.6.x to 6.0.0.</description>
+</properties>
+
+<body>
+
+<section name="Upgrading to Apache JMeter 6.0" anchor="upgrading_6_0">
+<p>This guide summarizes the runtime requirements, incompatible changes, behavioral updates,
+and major dependency upgrades to review when migrating existing test plans and plugins from
+Apache JMeter 5.6.x to 6.0.0. For the full list of changes and bug fixes, see the
+<a href="../changes.html">Changes</a> page.</p>
+
+<subsection name="1. Runtime Requirements" anchor="runtime_requirements">
+<ul>
+  <li><b>Java 17 or later</b> is required to run JMeter 6.0 (Java 21 or later is recommended).
+      JDK 25 and above are also supported.</li>
+  <li><b>Kotlin 1.9 or later</b> is required when using Kotlin-based test plans or extensions.</li>
+  <li><b>HiDPI scaling</b> is now applied automatically when starting the GUI on high-resolution
+      displays.</li>
+</ul>
+</subsection>
+
+<subsection name="2. Incompatible Changes" anchor="incompatible_changes">
+<p>Review the following breaking changes before running existing 5.6.x test plans on JMeter 6.0:</p>
+
+<h3>HTTP Cookie Manager: expired cookies are no longer sent</h3>
+<p>In previous versions, <complink name="HTTP Cookie Manager"/> kept sending cookies indefinitely
+even after their expiry time had passed. In JMeter 6.0, expired cookies are no longer sent.</p>
+<p><b>Action:</b> For long-running tests that outlive a session cookie's expiry time, ensure your
+test plan handles re-authentication or session refresh.</p>
+
+<h3>MongoDB Script Sampler and MongoDB Source Config removed</h3>
+<p>The deprecated MongoDB Script sampler, MongoDB Source Config element, and bundled
+<code>mongo-java-driver</code> have been removed. Test plans containing these elements can no
+longer be loaded.</p>
+<p><b>Action:</b> Replace MongoDB elements with a <complink name="JSR223 Sampler"/> (using Groovy)
+and place your preferred MongoDB Java driver JAR in JMeter's <code>lib/</code> directory.</p>
+
+<h3>JDBC Request: Limit ResultSet vs. Statement Max Rows</h3>
+<p>In JMeter 5.6.3, setting <code>Limit ResultSet</code> also called
+<code>Statement.setMaxRows()</code>, limiting the number of rows returned by the database.
+In JMeter 6.0, <code>Limit ResultSet</code> only limits the rows JMeter reads and processes;
+the database may execute the full query unless limited separately.</p>
+<p><b>Action:</b> To retain the 5.6.3 database-side row limit, also configure the new
+<b>Statement Max Rows</b> field on your <complink name="JDBC Request"/>,
+<complink name="JDBC PreProcessor"/>, and <complink name="JDBC PostProcessor"/> elements.</p>
+
+<h3>MySQL JDBC driver class</h3>
+<p>References to the legacy MySQL driver class have been updated to
+<code>com.mysql.cj.jdbc.Driver</code>. Update any <complink name="JDBC Connection Configuration"/>
+elements still referencing <code>com.mysql.jdbc.Driver</code>.</p>
+</subsection>
+
+<subsection name="3. Notable Behavioral Changes" anchor="behavioral_changes">
+<ul>
+  <li><b><code>multipart/form-data</code> headers:</b> JMeter no longer automatically appends
+      <code>; charset=</code> to <code>multipart/form-data</code> requests, aligning with modern
+      HTTP clients.</li>
+  <li><b>HTTP 307 and 308 redirects:</b> The original HTTP method is now preserved when following
+      307 and 308 redirects in accordance with the HTTP specification.</li>
+  <li><b><code>QUERY</code> HTTP method:</b> <code>QUERY</code> is now included in the built-in
+      HTTP Request method list. If you previously added <code>QUERY</code> via
+      <code>httpsampler.user_defined_methods</code>, remove it from that property to avoid
+      duplicate entries in the method dropdown.</li>
+  <li><b>Open Model Thread Group and Precise Throughput Timer:</b> Delays are now calculated
+      relative to the start of the Thread Group rather than the start of the entire test.</li>
+  <li><b>Numeric property whitespace trimming:</b> Leading and trailing whitespace is now trimmed
+      when parsing numeric JMeter properties.</li>
+  <li><b><code>httpclient.version</code> property:</b> Now accepts <code>HTTP/1.1</code>,
+      <code>HTTP/2</code>, and <code>HTTP/2 Strict</code> (default: <code>HTTP/1.1</code>).
+      Legacy values <code>1.0</code> and <code>1.1</code> are still accepted and select
+      <code>HTTP/1.1</code> for <code>HttpClient5</code> samplers.</li>
+</ul>
+</subsection>
+
+<subsection name="4. Opting In to HttpClient5 and HTTP/2" anchor="httpclient5_http2">
+<p>JMeter 6.0 introduces the <code>HttpClient5</code> implementation for
+<complink name="HTTP Request"/> and <complink name="HTTP Request Defaults"/>, adding native
+HTTP/2 support (<code>HTTP/2 Negotiate</code> and <code>HTTP/2 Strict</code>), request
+multiplexing, and Kerberos/SPNEGO authentication (including enterprise proxies). Existing test
+plans continue to use their configured implementation unless changed.</p>
+<p>To enable <code>HttpClient5</code> and HTTP/2 globally without modifying individual samplers,
+add the following to <code>user.properties</code>:</p>
+<source>
+jmeter.httpsampler=HttpClient5
+httpclient.version=HTTP/2
+</source>
+<p>Note that <code>NTLM</code> authentication is incompatible with HTTP/2 and requires
+<code>HTTP/1.1</code>. See
+<a href="build-adv-web-test-plan.html#http2_testing">Testing HTTP/2 Services with HttpClient5</a>
+and <a href="properties_reference.html#httpclient_common_properties">Apache HttpClient common properties</a>
+for full <code>httpclient5.h2.*</code> configuration details.</p>
+</subsection>
+
+<subsection name="5. Major Dependency Upgrades and Plugin Authors" anchor="dependencies_plugins">
+<p>If your test plans use JSR223 scripts or custom plugins, review the following major library
+upgrades and API changes:</p>
+<ul>
+  <li><b>Scripting &amp; parsing libraries:</b> Groovy 5.1, Apache Tika 4.x (upgraded from 1.x),
+      Saxon-HE 13.x (from 11.x), JsonPath 3.0, Rhino 1.9, jsoup 1.23, Jackson 2.22,
+      RSyntaxTextArea 4.0, and Apache Log4j 2.26.</li>
+  <li><b>SMIME Assertion:</b> JMeter 6.0 is built and tested against Bouncy Castle 1.86
+      (not bundled; install compatible Bouncy Castle JARs if using SMIME Assertion).</li>
+  <li><b><code>CacheManager</code> API:</b> Plugin authors extending HTTP caching should migrate
+      from the deprecated Apache HttpClient 4-specific overloads to the HTTP-client-neutral
+      <code>saveDetails(CacheManager.ResponseHeaderSource, HTTPSampleResult)</code>,
+      <code>inCache(URL, CacheManager.RequestHeaderSource)</code>, and
+      <code>setHeaders(URL, CacheManager.RequestHeaderSink)</code> methods.</li>
+  <li><b>Log4j plugin discovery:</b> Deprecated Log4j package scanning has been removed in favor
+      of plugin metadata processing. Custom Log4j plugins must include generated plugin metadata
+      rather than relying on package scanning.</li>
+</ul>
+</subsection>
+</section>
+
+</body>
+</document>
