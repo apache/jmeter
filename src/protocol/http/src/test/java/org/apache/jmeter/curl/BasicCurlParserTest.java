@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.MalformedURLException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -763,6 +764,33 @@ public class BasicCurlParserTest {
         BasicCurlParser.Request request = basicCurlParser.parse(cmdLine);
         assertTrue(request.getOptionsNoSupport().contains("proxy-ntlm"),
                 "Option proxy-ntlm should show warning");
+    }
+
+    @Test
+    public void testVariableInHost() {
+        BasicCurlParser basicCurlParser = new BasicCurlParser();
+        BasicCurlParser.Request request = basicCurlParser.parse("curl --location 'http://${domain_envVar}'");
+        assertEquals("http://${domain_envVar}", request.getUrl());
+    }
+
+    @Test
+    public void testCookieWithVariableInHost() {
+        BasicCurlParser basicCurlParser = new BasicCurlParser();
+        BasicCurlParser.Request request = basicCurlParser.parse("curl 'https://${host}/3/upload' -b 'name=Tom'");
+        List<Cookie> cookies = request.getCookies(request.getUrl());
+        assertEquals(1, cookies.size());
+        assertEquals("${host}", cookies.get(0).getDomain());
+        assertEquals("/3/upload", cookies.get(0).getPath());
+    }
+
+    @Test
+    public void testSplitUrlWithVariableInHost() throws MalformedURLException {
+        assertEquals(new BasicCurlParser.UrlParts("https", "${host}.example.com", 8443, "/a/${b}", "c=${d}"),
+                BasicCurlParser.splitUrl("https://user:pass@${host}.example.com:8443/a/${b}?c=${d}#e"));
+        assertEquals(new BasicCurlParser.UrlParts("http", "${__P(host,localhost)}", -1, "", null),
+                BasicCurlParser.splitUrl("HTTP://${__P(host,localhost)}"));
+        assertThrows(MalformedURLException.class, () -> BasicCurlParser.splitUrl("http://${host}:${port}/"));
+        assertThrows(MalformedURLException.class, () -> BasicCurlParser.splitUrl("${host}/path"));
     }
 
     @Test
