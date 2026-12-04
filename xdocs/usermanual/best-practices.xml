@@ -287,7 +287,7 @@ for example:
 vars.put("MSG","Successful");</source>
 The <code>get()</code> and <code>put()</code> methods only support variables with String values,
 but there are also <code>getObject()</code> and <code>putObject()</code> methods which can be used for arbitrary objects.
-JMeter variables are local to a thread, but can be used by all test elements (not just Beanshell).
+JMeter variables are local to a thread, but can be used by all test elements (not just BeanShell).
 </p>
 <p>
 If you need to share variables between threads, then JMeter properties can be used:
@@ -314,16 +314,16 @@ defined by the JMeter property "<code>beanshell.init.file</code>". This is only 
 </subsection>
 </section>
 
-<section name="&sect-num;.10 Developing script functions in Groovy or Jexl3 etc." anchor="developing_scripts">
+<section name="&sect-num;.10 Developing script functions in Groovy or JEXL3 etc." anchor="developing_scripts">
 <p>
 It's quite hard to write and test scripts as functions.
 However, JMeter has the JSR223 samplers which can be used instead with any language supporting it.
-We advise using <a href="https://groovy-lang.org/">Apache Groovy</a> or any language that supports the <code><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.scripting/javax/script/Compilable.html">Compilable</a></code> interface of JSR223.
+We advise using <a href="https://groovy.apache.org/">Apache Groovy</a> or any language that supports the <code><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.scripting/javax/script/Compilable.html">Compilable</a></code> interface of JSR223.
 </p>
 <p>
-Create a simple Test Plan containing the JSR223 Sampler and Tree View Listener.
+Create a simple Test Plan containing the JSR223 Sampler and View Results Tree listener.
 Code the script in the sampler script pane, and test it by running the test.
-If there are any errors, these will show up in the Tree View and <code>jmeter.log</code> file.
+If there are any errors, these will show up in the View Results Tree and <code>jmeter.log</code> file.
 Also the result of running the script will show up as the response.
 </p>
 <p>
@@ -362,9 +362,9 @@ The appropriate property file can be passed in to JMeter using the <code>-q</cod
 <section name="&sect-num;.12 JSR223 Elements" anchor="jsr223">
 <p>
 For intensive load testing, the recommended scripting language is one whose ScriptingEngine implements the <code><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.scripting/javax/script/Compilable.html">Compilable</a></code> interface.
-Groovy scripting engine implements <code><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.scripting/javax/script/Compilable.html">Compilable</a></code>. However neither Beanshell nor Javascript do so as of release date of JMeter 3.1, so it is
+Groovy scripting engine implements <code><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.scripting/javax/script/Compilable.html">Compilable</a></code>. However neither BeanShell nor JavaScript do so as of release date of JMeter 3.1, so it is
 recommended to avoid them for intensive load testing.
-<note>Note: Beanshell implements the <code><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.scripting/javax/script/Compilable.html">Compilable</a></code> interface but it has not been coded - the method just throws an Exception.
+<note>Note: BeanShell implements the <code><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.scripting/javax/script/Compilable.html">Compilable</a></code> interface but it has not been coded - the method just throws an Exception.
 JMeter has an explicit workaround for this bug.</note>
 
 When using JSR 223 elements, it is advised to check <code>Cache compiled script if available</code> property to ensure the script compilation is cached if underlying language supports it.
