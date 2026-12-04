@@ -29,12 +29,15 @@ import org.apache.hc.core5.http.HttpException;
 import org.apache.hc.core5.http.HttpResponse;
 import org.apache.hc.core5.http.nio.AsyncDataConsumer;
 import org.apache.hc.core5.http.protocol.HttpContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * HttpClient hands over the response before it returns the connection to the pool.
  * Wait for that, so the next sample can reuse it.
  */
 final class AsyncConnectionRelease {
+    private static final Logger log = LoggerFactory.getLogger(AsyncConnectionRelease.class);
 
     private static final String CONTEXT_ATTRIBUTE = "__jmeter.CONNECTION_RELEASE__"; //$NON-NLS-1$
 
@@ -43,7 +46,8 @@ final class AsyncConnectionRelease {
     private static final AsyncExecChainHandler TRACK_RELEASE = (request, entityProducer, scope, chain, callback) -> {
         AsyncConnectionRelease release =
                 (AsyncConnectionRelease) scope.clientContext.getAttribute(CONTEXT_ATTRIBUTE);
-        chain.proceed(request, entityProducer, scope, release.new ReleaseTrackingCallback(callback));
+        chain.proceed(request, entityProducer, scope,
+                release == null ? callback : release.new ReleaseTrackingCallback(callback));
     };
 
     private final CountDownLatch released = new CountDownLatch(1);
@@ -63,7 +67,9 @@ final class AsyncConnectionRelease {
             return;
         }
         try {
-            release.released.await(MAX_WAIT_MILLIS, TimeUnit.MILLISECONDS);
+            if (!release.released.await(MAX_WAIT_MILLIS, TimeUnit.MILLISECONDS)) {
+                log.debug("HTTP/2 connection release callback did not arrive within {} ms", MAX_WAIT_MILLIS);
+            }
         } catch (InterruptedException e) {
             // The response is complete, so the sample keeps it
             Thread.currentThread().interrupt();

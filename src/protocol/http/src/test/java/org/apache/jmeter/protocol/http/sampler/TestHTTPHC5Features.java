@@ -1361,11 +1361,11 @@ class TestHTTPHC5Features {
             HTTPSampleResult second = sampler.sample(url, HTTPConstants.GET, false, 1);
 
             assertEquals("200", second.getResponseCode());
+            assertEquals(1, relay.getAcceptedConnections(),
+                    "the second sample should have reused the connection of the first one");
             assertTrue(second.getTime() < SlowConnectionRelease.DELAY_MILLIS,
                     () -> "the wait for the release should not count in the elapsed time: " + second.getTime());
             assertTrue(slowRelease.delayedReleases() > 0, "the release of the connection should have been delayed");
-            assertEquals(1, relay.getAcceptedConnections(),
-                    "the second sample should have reused the connection of the first one");
         } finally {
             server.stop();
         }
@@ -1401,6 +1401,8 @@ class TestHTTPHC5Features {
 
         @Override
         public void append(LogEvent event) {
+            // Intercept HttpClient's internal "{} releasing endpoint" message to block the single I/O reactor
+            // thread just before it returns the connection to the pool.
             if (event.getMessage().getFormattedMessage().endsWith("releasing endpoint")) {
                 delayedReleases.incrementAndGet();
                 try {
