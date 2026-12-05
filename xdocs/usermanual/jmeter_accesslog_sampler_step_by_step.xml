@@ -62,15 +62,10 @@ general cases where access logs might be inappropriate.
 
 <p>
 To take advantage of access logs, the first thing is the webserver needs to be configured to use extended
-log format. Links for configuring the popular containers are provided below.
+log format. For example, see the
+<a href="https://tomcat.apache.org/tomcat-10.1-doc/config/valve.html#Access_Log_Valve">Apache Tomcat Access Log Valve</a>
+documentation.
 </p>
-
-<ul>
-  <li><a href="http://e-docs.bea.com/wls/docs70/adminguide/web_server.html#113868">BEA Weblogic</a></li>
-  <li><a href="https://tomcat.apache.org/tomcat-10.1-doc/config/valve.html#Access_Log_Valve">Tomcat</a></li>
-  <li><a href="http://e-docs.bea.com/wls/docs61/adminguide/web_server.html#113868">Websphere</a></li>
-  <li><a href="http://www.caucho.com/resin-3.0/config/log.xtp#access-log">Resin</a></li>
-</ul>
 
 <p>
 In some cases, it may be desirable to write custom logging, so that sensitive information is not written

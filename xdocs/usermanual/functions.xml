@@ -594,7 +594,7 @@ it is advised to use <code>__jexl3</code> or <code>__groovy</code> functions.
 </note>
 
 For Nashorn Engine, please see <a href="https://docs.oracle.com/javase/8/docs/technotes/guides/scripting/nashorn/">Java Platform, Standard Edition Nashorn User's Guide</a>.<br/>
-For Rhino engine, please see <a href="http://www.mozilla.org/rhino/overview.html">Mozilla Rhino Overview</a>
+For Rhino engine, please see <a href="https://github.com/mozilla/rhino">Mozilla Rhino</a>
 </p>
 <p>
 The following variables are made available to the script:
