@@ -41,6 +41,7 @@ import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
 import javax.swing.tree.DefaultMutableTreeNode;
 
+import org.apache.jmeter.control.TestFragmentController;
 import org.apache.jmeter.control.gui.TestFragmentControllerGui;
 import org.apache.jmeter.engine.TreeCloner;
 import org.apache.jmeter.exceptions.IllegalUserActionException;
@@ -148,6 +149,7 @@ public class Save extends AbstractAction {
         else if (e.getActionCommand().equals(ActionNames.SAVE_AS_TEST_FRAGMENT)) {
             JMeterTreeNode[] nodes = GuiPackage.getInstance().getTreeListener().getSelectedNodes();
             if(checkAcceptableForTestFragment(nodes)) {
+                GuiPackage.getInstance().updateCurrentNode();
                 // Create Test Fragment node
                 subTree = createTestFragmentNode(nodes);
             } else {
@@ -187,7 +189,8 @@ public class Save extends AbstractAction {
      * @return {@link HashTree} new test plan
      */
     private static HashTree createTestFragmentNode(JMeterTreeNode[] nodes) {
-        TestElement element = GuiPackage.getInstance().createTestElement(TestFragmentControllerGui.class.getName());
+        TestElement element = new TestFragmentControllerGui().createTestElement();
+        setTestFragmentName(element, nodes);
         HashTree hashTree = new ListedHashTree();
         HashTree tfTree = hashTree.add(new JMeterTreeNode(element, null));
         for (JMeterTreeNode node : nodes) {
@@ -198,6 +201,12 @@ public class Save extends AbstractAction {
             tfTree.add(cloner.getClonedTree());
         }
         return hashTree;
+    }
+
+    static void setTestFragmentName(TestElement target, JMeterTreeNode[] nodes) {
+        if (nodes.length == 1 && nodes[0].getTestElement() instanceof TestFragmentController) {
+            target.setName(nodes[0].getName());
+        }
     }
 
     /**
