@@ -160,7 +160,7 @@ Summary
     <li><pr>6372</pr>Fix KeyManager logging when using CLI mode so keystore passwords are not incorrectly reported as missing. Contributed by Patrick Uiterwijk (patrick at puiterwijk.org)</li>
     <li><issue>5937</issue>Remove deprecated Log4j package scanning and configure plugin metadata processing to improve startup time and avoid deprecation warnings. Contributed by Piotr P. Karwasz (github.com/piotrgithub)</li>
     <li><pr>6620</pr>Fix report generation paths so dashboard output files are created in the correct location after internal refactoring.</li>
-    <li><bug>6456</bug>Handle malformed percent-encoded URLs gracefully when recording HTTP traffic, logging a warning instead of failing the recording.</li>
+    <li><issue>6456</issue>Handle malformed percent-encoded URLs gracefully when recording HTTP traffic, logging a warning instead of failing the recording.</li>
     <li><pr>6742</pr>Count single byte writes in <code>CountingOutputStream</code> as well, so the SMTP Sampler does not under-report the size of the messages it sends.</li>
     <li><pr>6742</pr>Present the client certificate of the JMeter key store also on TLS connections that perform the handshake with an <code>SSLEngine</code>, like those of asynchronous HTTP clients, which the HttpClient5 sampler implementation uses for HTTP/2. So far it was only presented on socket based connections.</li>
     <li><pr>6873</pr>Give equal <code>HashTree</code>s the same <code>hashCode</code>, so it no longer depends on keys that were added and later removed.</li>
@@ -208,6 +208,8 @@ Summary
   <li>Andreas Lind (github.com/andreaslind01)</li>
   <li>Ori Marko (github.com/orimarko)</li>
   <li>Sander Yazıcıoglu (github.com/SanderYaz)</li>
+  <li>Corneliu C (github.com/KingRabbid)</li>
+  <li>LeeJiWon (github.com/dlwldnjs1009)</li>
 </ul>
 <p>We also thank bug reporters who helped us improve JMeter.</p>
 <ul>
@@ -248,13 +250,13 @@ To allow you to perform your HTTPS request, you can downgrade the security of yo
 the Java <code>jdk.certpath.disabledAlgorithms</code> property. Remove the MD2 value or the constraint on size, depending on your case.
 <br></br>
 This property is in this file:
-<source>JAVA_HOME/jre/lib/security/java.security</source>
+<source>JAVA_HOME/conf/security/java.security</source>
 See  <bugzilla>56357</bugzilla> for details.
 </li>
 
 <li>
 With Java 15 the JavaScript implementation <a href="https://openjdk.java.net/jeps/372">Nashorn has been removed</a>.
-JMeter now ships with a JSR-223 compatible JavaScript engine by default (Mozilla Rhino 1.8.0),
+JMeter now ships with a JSR-223 compatible JavaScript engine by default (Mozilla Rhino 1.9.1),
 so you do not need to download Rhino separately anymore.<br></br>
 If you prefer to use Nashorn instead, you can still add it as a module. One way to download
 version 15.7 (or later) and its dependencies and set the module path is outlined below:
