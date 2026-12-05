@@ -160,7 +160,7 @@ It also has an SMTP(S) sampler.
 
 <subsection name="&sect-num;.2.4 SSL Encryption" anchor="opt_ssl">
 <p>To test a web server using SSL encryption (HTTPS), JMeter requires that an
-implementation of SSL be provided, as is the case with Sun Java 1.4 and above.
+implementation of SSL be provided, as is the case with all modern Java versions (17 and later).
 If your version of Java does not include SSL support, then it is possible to add an external implementation.
 Include the necessary encryption packages in JMeter's <a href="#classpath">classpath</a>.
 Also, update <a href="#configuring_jmeter"><code>system.properties</code></a> to register the SSL Provider.</p>
@@ -930,3 +930,4 @@ See also the comments in the <code>jmeter.properties</code>, <code>user.properti
 
 </body>
 </document>
+
