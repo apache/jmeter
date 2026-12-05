@@ -18,6 +18,7 @@
 
 <!DOCTYPE document[
 <!ENTITY sect-num '5'>
+<!ENTITY ndash "&#x02013;">
 ]>
 
 <document prev="build-web-test-plan.html" next="build-db-test-plan.html" id="$Id$">
@@ -67,6 +68,125 @@ should probably be added at the Thread Group level, unless for some reason you w
 specify different headers for the different <complink name="HTTP Request"/> objects in
 your test.</p>
 
+</section>
+
+<section name="&sect-num;.3 Testing HTTP/2 Services with HttpClient5" anchor="http2_testing">
+<p>Starting with JMeter 6.0, the <complink name="HTTP Request"/> sampler and
+<complink name="HTTP Request Defaults"/> support the <code>HttpClient5</code> implementation
+(based on Apache HttpComponents HttpClient 5.x), which adds native HTTP/2 support alongside
+existing HTTP/1.1 capabilities such as cookie, cache, header, and authorization management,
+proxies, client certificates, DNS Cache Manager, and connection reuse.</p>
+
+<subsection name="&sect-num;.3.1 Enabling HttpClient5 and Selecting the HTTP Version" anchor="http2_enabling">
+<p>To test an HTTP/2 endpoint, configure the sampler implementation and protocol version on the
+<b>Advanced</b> tab of an <complink name="HTTP Request"/> sampler or at the Thread Group level
+using <complink name="HTTP Request Defaults"/>:</p>
+<ol>
+  <li>Set <b>Implementation</b> to <code>HttpClient5</code>.</li>
+  <li>Set <b>HTTP Version</b> to one of the following:
+    <ul>
+      <li><code>HTTP/1.1</code> &ndash; forces HTTP/1.1.</li>
+      <li><code>HTTP/2 Negotiate</code> &ndash; negotiates HTTP/2 over TLS (ALPN) and falls back to
+          HTTP/1.1 if the server does not offer HTTP/2.</li>
+      <li><code>HTTP/2 Strict</code> &ndash; requires HTTP/2 and fails the sample if the server does
+          not support it.</li>
+    </ul>
+  </li>
+</ol>
+<p>Alternatively, you can enable <code>HttpClient5</code> and HTTP/2 globally in
+<code>user.properties</code> (or via <code>-J</code> on the command line) without editing each
+sampler:</p>
+<source>
+jmeter.httpsampler=HttpClient5
+httpclient.version=HTTP/2
+</source>
+<p>When a sampler's <b>HTTP Version</b> field is left empty, JMeter uses the
+<code>httpclient.version</code> property (valid values: <code>HTTP/1.1</code>,
+<code>HTTP/2</code>, or <code>HTTP/2 Strict</code>).</p>
+</subsection>
+
+<subsection name="&sect-num;.3.2 Multiplexing and Embedded Resources" anchor="http2_multiplexing">
+<p>With HTTP/2 enabled, each JMeter thread maintains its own connection(s) and multiplexes
+concurrent requests &ndash; such as parallel downloads of embedded resources &ndash; over a single
+HTTP/2 connection. Connections are never shared across different JMeter threads.</p>
+<p>Three properties control connection pooling and reuse behavior:</p>
+<ul>
+  <li><code>httpclient5.h2.multiplexing</code> (default: <code>true</code>) &ndash; multiplexes
+      concurrent exchanges over one HTTP/2 connection per host. Note that if one request times out
+      or is interrupted, the shared connection is closed and other in-flight requests on that
+      connection also fail. Set to <code>false</code> to give each concurrent request its own
+      HTTP/2 connection.</li>
+  <li><code>httpclient5.h2.max_connections_per_route</code> (default: <code>6</code>) &ndash;
+      limits connections per target host when HTTP/2 is selected. If the server falls back to
+      HTTP/1.1 or multiplexing is disabled, ensure this value is at least as large as your
+      embedded-resource parallel download pool size so requests do not queue waiting for a
+      connection.</li>
+  <li><code>httpclient5.validate_after_inactivity</code> (default: <code>2000</code> ms) &ndash;
+      re-validates idle pooled connections (using an HTTP/2 <code>PING</code> or HTTP/1.1 stale
+      check) before reuse so server-closed idle connections are replaced cleanly instead of failing
+      the next sample.</li>
+</ul>
+</subsection>
+
+<subsection name="&sect-num;.3.3 Cleartext HTTP/2 (h2c) and Protocol Tuning" anchor="http2_tuning">
+<p>Standard HTTP/2 negotiation requires TLS (<code>https://</code>). If you are testing an
+unencrypted <code>http://</code> endpoint that supports HTTP/2 over cleartext with prior knowledge
+(<code>h2c</code>), set <code>httpclient5.h2.prior_knowledge=true</code>. Only enable this when
+all plain HTTP targets in the test plan support <code>h2c</code>.</p>
+<p>Additional HTTP/2 protocol settings can be tuned via JMeter properties (see
+<a href="properties_reference.html#httpclient_common_properties">Apache HttpClient common properties</a>
+for full details):</p>
+<table>
+  <tr>
+    <th>Property</th>
+    <th>Default</th>
+    <th>Purpose</th>
+  </tr>
+  <tr>
+    <td><code>httpclient5.h2.max_concurrent_streams</code></td>
+    <td><code>250</code></td>
+    <td>Maximum concurrent streams accepted on a single HTTP/2 connection.</td>
+  </tr>
+  <tr>
+    <td><code>httpclient5.h2.initial_window_size</code></td>
+    <td><code>16777216</code></td>
+    <td>Per-stream HTTP/2 flow control window in bytes (larger than the 64 KiB RFC default to avoid throttling over high-latency links).</td>
+  </tr>
+  <tr>
+    <td><code>httpclient5.h2.max_frame_size</code></td>
+    <td><code>65536</code></td>
+    <td>Largest HTTP/2 frame payload in bytes the client will receive.</td>
+  </tr>
+  <tr>
+    <td><code>httpclient5.h2.header_table_size</code></td>
+    <td><code>8192</code></td>
+    <td>HPACK dynamic header table size in bytes (<code>0</code> disables indexing).</td>
+  </tr>
+  <tr>
+    <td><code>httpclient5.h2.header_compression</code></td>
+    <td><code>true</code></td>
+    <td>Enables HPACK compression of request headers.</td>
+  </tr>
+  <tr>
+    <td><code>httpclient5.h2.push_enabled</code></td>
+    <td><code>false</code></td>
+    <td>Disables HTTP/2 server push by default since JMeter cannot report pushed resources.</td>
+  </tr>
+</table>
+</subsection>
+
+<note>
+<b>Important notes when using HTTP/2 with HttpClient5:</b>
+<ul>
+  <li><code>NTLM</code> authentication authenticates the connection rather than individual requests,
+      which is incompatible with HTTP/2. Select <code>HTTP/1.1</code> for targets requiring NTLM.
+      Kerberos/SPNEGO authentication (including enterprise proxies) is supported with
+      <code>HttpClient5</code>.</li>
+  <li>Automatic retries are disabled in <code>HttpClient5</code> so load test results accurately
+      reflect server errors and connection failures.</li>
+  <li>The <code>QUERY</code> HTTP method is supported alongside standard HTTP and WebDAV methods.</li>
+</ul>
+</note>
 </section>
 
 </body>

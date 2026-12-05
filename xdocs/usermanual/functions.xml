@@ -970,7 +970,7 @@ Remember to include any necessary quotes for text strings and JMeter variables t
 <component index="&sect-num;.5.13" name="__groovy">
 <description>
     <p>
-    The <code>__groovy</code> function evaluates <a href="https://groovy-lang.org/">Apache Groovy</a> scripts passed to it, and returns the result.
+    The <code>__groovy</code> function evaluates <a href="https://groovy.apache.org/">Apache Groovy</a> scripts passed to it, and returns the result.
 </p>
 <p>
 If the property "<code>groovy.utilities</code>" is defined, it will be loaded by the ScriptEngine.

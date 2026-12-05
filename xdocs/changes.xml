@@ -169,6 +169,9 @@ Summary
     <li><pr>6880</pr>Do not ask to save a test plan loaded at startup with <code>-t</code> when nothing was changed.</li>
     <li><pr>6880</pr>Forget the previous file name when a template replaces the test plan, so Save asks for a new file instead of overwriting the plan that was open. Applying a template also no longer changes the folder which file dialogs open in.</li>
     <li><pr>6934</pr><issue>6170</issue>Keep the name of a Test Fragment when saving it with <code>Save as Test Fragment</code>. Contributed by Orimarko (github.com/orimarko)</li>
+    <li><pr>6933</pr><issue>6929</issue>Allow distributed testing with RMI over SSL when <code>client.rmi.localport</code> is set. The SSL socket factories
+      now implement <code>equals</code>, so RMI shares the listening socket between the remote listeners of the controller instead of
+      failing with <code>Address already in use</code>. Contributed by Sander Yazıcıoglu (github.com/SanderYaz)</li>
   </ul>
 
   <h3>Timers, Assertions, Config, Pre- &amp; Post-Processors</h3>
@@ -180,6 +183,7 @@ Summary
 
   <h3>HTTP Samplers and Test Script Recorder</h3>
   <ul>
+    <li><pr>6893</pr>Return HTTP/2 samples of the HttpClient5 implementation only once their connection is back in the pool, so the next sample reuses it instead of opening a second connection. The wait is not counted in the elapsed time and is capped at one second.</li>
     <li><pr>6912</pr><issue>6433</issue>Treat a backslash (<code>\</code>) in the path of an embedded resource URL as a slash, as browsers do, instead of encoding it to <code>%5C</code>, which made the download of the resource fail. Backslashes in the query string are left unchanged.</li>
     <li><pr>6866</pr>HTTP Request with the Java implementation keeps the URL, method and elapsed time in the result when the connection fails with a runtime exception, which could happen when a test was stopped.</li>
     <li><pr>6742</pr>Keep the HTTP clients of a thread from being used, and closed, by another thread when embedded resources are downloaded in parallel. The threads which perform those downloads are pooled and shared by all threads, so they used to keep the clients of whichever thread happened to create them, which made samples fail with errors such as <code>Non HTTP response code: java.io.IOException</code>, <code>Socket closed</code> or <code>Connection pool shut down</code> as soon as that thread finished or started a new iteration. The clients are now looked up by the context of the thread the download is performed for, in the HttpClient4 and HttpClient5 sampler implementations.</li>
@@ -203,6 +207,7 @@ Summary
   <li>Piotr P. Karwasz (github.com/piotrgithub)</li>
   <li>Andreas Lind (github.com/andreaslind01)</li>
   <li>Orimarko (github.com/orimarko)</li>
+  <li>Sander Yazıcıoglu (github.com/SanderYaz)</li>
 </ul>
 <p>We also thank bug reporters who helped us improve JMeter.</p>
 <ul>

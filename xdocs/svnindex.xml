@@ -34,7 +34,7 @@ href="download_jmeter.cgi">download page</a>.  </p>
 
 </section>
 
-<section name="Access the GIT Version Controlled Source Code">
+<section name="Access the Git Version Controlled Source Code">
 
 <note>With Apache JMeter 5.2 the sources have been
 <a href="https://www.apache.org/dev/writable-git">migrated to Git.</a>
@@ -42,13 +42,13 @@ href="download_jmeter.cgi">download page</a>.  </p>
 
 <subsection name="Git" anchor="git">
 
-<p>The sources for JMeter are accessible at the urls below.</p>
+<p>The sources for JMeter are accessible at the URLs below.</p>
 
 <table>
  <tr>
   <th>Project</th>
-  <th>GIT (read-only)</th>
-  <th>GITHUB (read-only)</th>
+  <th>Git (Apache GitBox)</th>
+  <th>GitHub</th>
  </tr>
  <tr>
   <td>Apache JMeter</td>

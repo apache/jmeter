@@ -187,8 +187,8 @@
   <xsl:template name="social-media-links">
     <div class="social-media">
       <ul class="social-media-links">
-        <li class="twitter"><a href="https://twitter.com/ApacheJMeter" title="Follow us on Twitter"><xsl:call-template name="icon-twitter" />Twitter</a></li>
-        <li class="github"><a href="https://github.com/apache/jmeter" title="Fork us on github"><xsl:call-template name="icon-github" />github</a></li>
+        <li class="x"><a href="https://x.com/ApacheJMeter" title="Follow us on X"><xsl:call-template name="icon-x" />X</a></li>
+        <li class="github"><a href="https://github.com/apache/jmeter" title="Fork us on GitHub"><xsl:call-template name="icon-github" />GitHub</a></li>
       </ul>
     </div>
   </xsl:template>
@@ -198,14 +198,14 @@
       Share this page:
       <ul>
         <li class="fb"><a data-social-url="https://facebook.com/sharer/sharer.php?u=" title="Share on facebook"><xsl:call-template name="icon-facebook" />share</a></li>
-        <li class="twitter"><a data-social-url="https://twitter.com/intent/tweet?url=" title="Tweet on twitter"><xsl:call-template name="icon-twitter" />tweet</a></li>
+        <li class="x"><a data-social-url="https://x.com/intent/post?url=" title="Share on X"><xsl:call-template name="icon-x" />X</a></li>
       </ul>
     </div>
   </xsl:template>
 
   <!-- Icons from Font Awesome Free 7.3.1, https://fontawesome.com/license/free (CC BY 4.0). -->
-  <xsl:template name="icon-twitter">
-    <svg xmlns="http://www.w3.org/2000/svg" class="icon" viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M459.4 151.7c.3 4.5 .3 9.1 .3 13.6 0 138.7-105.6 298.6-298.6 298.6-59.5 0-114.7-17.2-161.1-47.1 8.4 1 16.6 1.3 25.3 1.3 49.1 0 94.2-16.6 130.3-44.8-46.1-1-84.8-31.2-98.1-72.8 6.5 1 13 1.6 19.8 1.6 9.4 0 18.8-1.3 27.6-3.6-48.1-9.7-84.1-52-84.1-103l0-1.3c14 7.8 30.2 12.7 47.4 13.3-28.3-18.8-46.8-51-46.8-87.4 0-19.5 5.2-37.4 14.3-53 51.7 63.7 129.3 105.3 216.4 109.8-1.6-7.8-2.6-15.9-2.6-24 0-57.8 46.8-104.9 104.9-104.9 30.2 0 57.5 12.7 76.7 33.1 23.7-4.5 46.5-13.3 66.6-25.3-7.8 24.4-24.4 44.8-46.1 57.8 21.1-2.3 41.6-8.1 60.4-16.2-14.3 20.8-32.2 39.3-52.6 54.3z"/></svg>
+  <xsl:template name="icon-x">
+    <svg xmlns="http://www.w3.org/2000/svg" class="icon" viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="M357.2 48L427.8 48 273.6 224.2 455 464 313 464 201.7 318.6 74.5 464 3.8 464 168.7 275.5-5.2 48 140.4 48 240.9 180.9 357.2 48zM332.4 421.8l39.1 0-252.4-333.8-42 0 255.3 333.8z"/></svg>
   </xsl:template>
 
   <xsl:template name="icon-github">

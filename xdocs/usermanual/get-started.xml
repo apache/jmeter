@@ -77,7 +77,7 @@ Once your Load Test is finished, you can use the HTML report to analyze your loa
 
 <subsection name="&sect-num;.0.4 Let's start" anchor="lets_start">
 <p>The easiest way to begin using JMeter is to first
-<a href="http://jmeter.apache.org/download_jmeter.cgi">download the latest production release</a> and install it.
+<a href="https://jmeter.apache.org/download_jmeter.cgi">download the latest production release</a> and install it.
 The release contains all of the files you need to build and run most types of tests,
 e.g. Web (HTTP/HTTPS), FTP, JDBC, LDAP, Java, JUnit and more.</p>
 <p>If you want to perform JDBC testing,
@@ -198,7 +198,7 @@ There may also be some information on the <a href="https://cwiki.apache.org/conf
 You will need to add the jar <code>activemq-all-X.X.X.jar</code> to your classpath, e.g. by storing it in the <code>lib/</code> directory.
 </p>
 <p>
-See <a href="http://activemq.apache.org/initial-configuration.html">ActiveMQ initial configuration page</a>
+See <a href="https://activemq.apache.org/components/classic/documentation/initial-configuration">ActiveMQ initial configuration page</a>
 for details.
 </p>
 </subsection>
@@ -210,7 +210,7 @@ See the <a href="#classpath">JMeter Classpath</a> section for more details on in
 
 <section name="&sect-num;.3 Installation" anchor="install">
 
-<p>We recommend that most users run the <a href="http://jmeter.apache.org/download_jmeter.cgi">latest release</a>.</p>
+<p>We recommend that most users run the <a href="https://jmeter.apache.org/download_jmeter.cgi">latest release</a>.</p>
 <p>To install a release build, simply unzip the zip/tar file into the directory
 where you want JMeter to be installed.  Provided that you have a JRE/JDK correctly installed
 and the <code>JAVA_HOME</code> environment variable set, there is nothing more for you to do.</p>
