@@ -150,6 +150,7 @@
      <ul>
         <li><a href="build-adv-web-test-plan.html#session_url_rewriting">Handling User Sessions With URL Rewriting</a></li>
         <li><a href="build-adv-web-test-plan.html#header_manager">Using a Header Manager</a></li>
+        <li><a href="build-adv-web-test-plan.html#http2_testing">Testing HTTP/2 Services with HttpClient5</a></li>
      </ul>
  </li>
  <li><a name="build-db-test-plan"/><a href="build-db-test-plan.html">Building a Database Test Plan</a>

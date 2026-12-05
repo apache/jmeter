@@ -78,8 +78,8 @@
   margin-right: 0.2rem;
 }
 
-.twitter {
-  background-color: #1574b8 !important;
+.x {
+  background-color: #000000 !important;
 }
 
 .section li {
@@ -612,11 +612,11 @@ table {
     padding: 0.3rem;
     margin: 0.1rem;
   }
-  .header > .twitter {
+  .header > .x {
    width: 100%;
    text-align: center;
   }
-  .header > .twitter > div {
+  .header > .x > div {
     display: inline;
     width: 50%;
   }

@@ -157,7 +157,7 @@ In this document we will present the configuration setup to graph and historize 
 <p>InfluxDB is an open-source, distributed, time-series database that allows to
 easily store metrics.
 Installation and configuration is very easy, read this for more details <a href="https://docs.influxdata.com/influxdb/latest/introduction/installation/" target="_blank" >InfluxDB documentation</a>.<br/>
-InfluxDB data can be easily viewed in a browser through <a href="http://grafana.org/"  target="_blank">Grafana</a>.
+InfluxDB data can be easily viewed in a browser through <a href="https://grafana.com/" target="_blank">Grafana</a>.
 </p>
 </subsection>
 <subsection name="&sect-num;.3.2 InfluxDB 2 setup for InfluxDBBackendListenerClient" anchor="influxdb_v2">
