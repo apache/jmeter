@@ -135,6 +135,7 @@ public abstract class JSR223TestElement extends ScriptingTestElement
      * @param bindings Bindings
      */
     protected void populateBindings(Bindings bindings) {
+        // Keep these common bindings in sync with JSR223Completion; subclasses may add their own bindings.
         final String label = getName();
         final String fileName = getFilename();
         final String scriptParameters = getParameters();
@@ -156,7 +157,6 @@ public abstract class JSR223TestElement extends ScriptingTestElement
         // For use in debugging:
         bindings.put("OUT", System.out); // NOSONAR $NON-NLS-1$ (this name is fixed)
 
-        // Most subclasses will need these:
         Sampler sampler = jmctx.getCurrentSampler();
         bindings.put("sampler", sampler); // $NON-NLS-1$ (this name is fixed)
         SampleResult prev = jmctx.getPreviousResult();

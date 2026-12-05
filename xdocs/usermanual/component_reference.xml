@@ -1223,6 +1223,10 @@ To benefit from this feature:
     </note>
     </li>
 </ul>
+<p>In JSR223 script editors, press <code>Ctrl+Space</code> to complete JMeter bindings and selected methods on those
+bindings, for example <code>vars.get</code>. Completion is not activated automatically. On macOS, if
+<code>Ctrl+Space</code> is assigned to switching input sources, change that system shortcut so the key press can reach
+JMeter.</p>
 Cache size is controlled by the following JMeter property (<code>jmeter.properties</code>):
 <source>jsr223.compiled_scripts_cache_size=100</source>
 <note>Unlike the <complink name="BeanShell Sampler" />, the interpreter is not saved between invocations.</note>

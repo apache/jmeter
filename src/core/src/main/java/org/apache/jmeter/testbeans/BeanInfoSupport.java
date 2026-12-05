@@ -28,6 +28,7 @@ import java.beans.PropertyDescriptor;
 import java.beans.SimpleBeanInfo;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
+import java.util.function.Supplier;
 
 import org.apache.jmeter.testbeans.gui.GenericTestBeanCustomizer;
 import org.apache.jmeter.testbeans.gui.TypeEditor;
@@ -104,6 +105,11 @@ public abstract class BeanInfoSupport extends SimpleBeanInfo {
     private final Class<?> beanClass;
 
     /**
+     * Cache for subclasses that customize property descriptors while this class is being constructed.
+     */
+    private PropertyDescriptor[] cachedPropertyDescriptors = null;
+
+    /**
      * Construct a BeanInfo for the given class.
      *
      * @param beanClass
@@ -175,6 +181,20 @@ public abstract class BeanInfoSupport extends SimpleBeanInfo {
         }
         log.error("Cannot find property: {} in class {}", name, beanClass);
         return null;
+    }
+
+    /**
+     * Cache descriptors created by a subclass override. This field is initialized before this class's constructor
+     * invokes {@link #getPropertyDescriptors()} through dynamic dispatch.
+     *
+     * @param descriptorFactory creates the descriptors on first use
+     * @return the cached descriptors
+     */
+    protected final PropertyDescriptor[] getCachedPropertyDescriptors(Supplier<PropertyDescriptor[]> descriptorFactory) {
+        if (cachedPropertyDescriptors == null) {
+            cachedPropertyDescriptors = descriptorFactory.get();
+        }
+        return cachedPropertyDescriptors;
     }
 
     /**

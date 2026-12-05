@@ -53,6 +53,12 @@ public enum TypeEditor {
         PropertyEditor getInstance(PropertyDescriptor descriptor) {
             return new ComboStringEditor(descriptor);
         }
+    },
+    JSR223TextAreaEditor {
+        @Override
+        PropertyEditor getInstance(PropertyDescriptor descriptor) {
+            return new JSR223TextAreaEditor(descriptor);
+        }
     };
 
     // Some editors may need the descriptor
