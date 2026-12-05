@@ -66,8 +66,7 @@ publishing {
                             continue
                         }
                         if ((dependency["version"] as NodeList).isEmpty()) {
-                            throw IllegalStateException(
-                                "Generated pom.xml contains a dependency without <version> for dependency ${dependency}. " +
+                            throw IllegalStateException("Generated pom.xml contains a dependency without <version> for dependency $dependency. " +
                                 "Technically speaking, the version is not mandatory, however, having explicit versions would make it easier to review the dependencies in pom")
                         }
                     }
