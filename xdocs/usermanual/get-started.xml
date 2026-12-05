@@ -138,11 +138,11 @@ on JMeter wiki.</p>
 
 
 <subsection name="&sect-num;.2.1 Java Compiler" anchor="opt_compiler">
-<p>If you want to build the JMeter source or develop JMeter plugins, then you will need a fully compliant JDK 8 or higher.</p>
+<p>If you want to build the JMeter source or develop JMeter plugins, then you will need a fully compliant JDK 17 or higher.</p>
 </subsection>
 
 <subsection name="&sect-num;.2.2 SAX XML Parser" anchor="opt_sax">
-<p>JMeter comes with Apache's <a href="http://xml.apache.org/">Xerces XML parser</a>. You have the option of telling JMeter
+<p>JMeter comes with Apache's <a href="https://xerces.apache.org/">Xerces XML parser</a>. You have the option of telling JMeter
 to use a different XML parser. To do so, include the classes for the third-party parser in JMeter's <a href="#classpath">classpath</a>,
 and update the <a href="#configuring_jmeter">jmeter.properties</a> file with the full classname of the parser
 implementation.</p>
@@ -157,7 +157,7 @@ It also has an SMTP(S) sampler.
 
 <subsection name="&sect-num;.2.4 SSL Encryption" anchor="opt_ssl">
 <p>To test a web server using SSL encryption (HTTPS), JMeter requires that an
-implementation of SSL be provided, as is the case with Sun Java 1.4 and above.
+implementation of SSL be provided, as is the case with all modern Java versions (17 and later).
 If your version of Java does not include SSL support, then it is possible to add an external implementation.
 Include the necessary encryption packages in JMeter's <a href="#classpath">classpath</a>.
 Also, update <a href="#configuring_jmeter"><code>system.properties</code></a> to register the SSL Provider.</p>
@@ -195,7 +195,7 @@ There may also be some information on the <a href="https://cwiki.apache.org/conf
 You will need to add the jar <code>activemq-all-X.X.X.jar</code> to your classpath, e.g. by storing it in the <code>lib/</code> directory.
 </p>
 <p>
-See <a href="http://activemq.apache.org/initial-configuration.html">ActiveMQ initial configuration page</a>
+See <a href="https://activemq.apache.org/components/classic/documentation/initial-configuration">ActiveMQ initial configuration page</a>
 for details.
 </p>
 </subsection>
@@ -919,3 +919,4 @@ See also the comments in the <code>jmeter.properties</code>, <code>user.properti
 
 </body>
 </document>
+
