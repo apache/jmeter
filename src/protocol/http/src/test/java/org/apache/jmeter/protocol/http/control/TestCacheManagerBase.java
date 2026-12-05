@@ -25,8 +25,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
 import java.net.URL;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
@@ -46,6 +48,7 @@ public abstract class TestCacheManagerBase extends JMeterTestCase {
     protected static final String EXPECTED_ETAG = "0xCAFEBABEDEADBEEF";
     protected static final ZoneId GMT = ZoneId.of("GMT");
     protected CacheManager cacheManager;
+    protected MutableClock clock;
     protected String currentTimeInGMT;
     protected String vary = null;
     protected URL url;
@@ -59,8 +62,10 @@ public abstract class TestCacheManagerBase extends JMeterTestCase {
     }
 
     public void setUp() throws Exception {
-        this.cacheManager = new CacheManager();
-        this.currentTimeInGMT = makeDate(Instant.now());
+        // Away from the system time, so that CacheManager reading that instead of the clock fails the tests
+        this.clock = new MutableClock(Instant.parse("2026-11-30T00:00:00Z"));
+        this.cacheManager = new CacheManager(clock);
+        this.currentTimeInGMT = makeDate(clock.instant());
         this.url = new URL(LOCAL_HOST);
 
         this.sampleResultOK = getSampleResultWithSpecifiedResponseCode("200");
@@ -69,6 +74,7 @@ public abstract class TestCacheManagerBase extends JMeterTestCase {
     public void tearDown() throws Exception {
         this.url = null;
         this.cacheManager = null;
+        this.clock = null;
         this.currentTimeInGMT = null;
         this.sampleResultOK = null;
     }
@@ -89,16 +95,30 @@ public abstract class TestCacheManagerBase extends JMeterTestCase {
 
     protected abstract void setRequestHeaders();
 
-    protected void sleepTill(long deadline) {
-        long roundedToUpperSecond = Math.round(Math.ceil(deadline / 1000.0)) * 1000;
-        while (System.currentTimeMillis() < roundedToUpperSecond) {
-            try {
-                Thread.sleep(100);
-            } catch (InterruptedException e) {
-                // FIXME Doing this can lead to sleep not sleeping expected time and random errors
-                Thread.currentThread().interrupt();
-                return;
-            }
+    protected static final class MutableClock extends Clock {
+        private Instant now;
+
+        private MutableClock(Instant now) {
+            this.now = now;
+        }
+
+        void setMillis(long millis) {
+            now = Instant.ofEpochMilli(millis);
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            throw new UnsupportedOperationException();
         }
     }
 
@@ -107,11 +127,11 @@ public abstract class TestCacheManagerBase extends JMeterTestCase {
         this.cacheManager.setUseExpires(true);
         this.cacheManager.testIterationStart(null);
         assertNoSuchEntry();
-        long start = System.currentTimeMillis();
+        long start = clock.millis();
         setExpires(makeDate(Instant.ofEpochMilli(start + 2000)));
         cacheResultWithGivenCode("304");
         assertValidEntry();
-        sleepTill(start + 2010);
+        clock.setMillis(start + 2010);
         assertInvalidEntry();
     }
 
@@ -120,11 +140,11 @@ public abstract class TestCacheManagerBase extends JMeterTestCase {
         this.cacheManager.setUseExpires(true);
         this.cacheManager.testIterationStart(null);
         assertNoSuchEntry();
-        long start = System.currentTimeMillis();
+        long start = clock.millis();
         setExpires(makeDate(Instant.ofEpochMilli(start + 2000)));
         cacheResult(sampleResultOK);
         assertValidEntry();
-        sleepTill(start + 2010);
+        clock.setMillis(start + 2010);
         assertInvalidEntry();
     }
 
@@ -133,7 +153,7 @@ public abstract class TestCacheManagerBase extends JMeterTestCase {
         this.cacheManager.setUseExpires(false);
         this.cacheManager.testIterationStart(null);
         assertNoSuchEntry();
-        setExpires(makeDate(Instant.ofEpochMilli(System.currentTimeMillis() + 2000)));
+        setExpires(makeDate(Instant.ofEpochMilli(clock.millis() + 2000)));
         cacheResult(sampleResultOK);
         assertInvalidEntry();
     }
@@ -143,12 +163,12 @@ public abstract class TestCacheManagerBase extends JMeterTestCase {
         this.cacheManager.setUseExpires(true);
         this.cacheManager.testIterationStart(null);
         assertNoSuchEntry();
-        long start = System.currentTimeMillis();
+        long start = clock.millis();
         setExpires(makeDate(Instant.ofEpochMilli(start)));
         setCacheControl("public, max-age=1");
         cacheResult(sampleResultOK);
         assertValidEntry();
-        sleepTill(start + 2010);
+        clock.setMillis(start + 2010);
         assertInvalidEntry();
     }
 
@@ -215,7 +235,7 @@ public abstract class TestCacheManagerBase extends JMeterTestCase {
         this.cacheManager.testIterationStart(null);
         assertNull(getThreadCacheEntry(LOCAL_HOST), "Should not find entry");
         assertFalse(this.cacheManager.inCache(url, origHeaders), "Should not find valid entry");
-        setExpires(makeDate(Instant.ofEpochMilli(System.currentTimeMillis())));
+        setExpires(makeDate(clock.instant()));
         setCacheControl("public, max-age=5");
         sampleResultOK.setRequestHeaders(asString(origHeaders));
         this.vary = vary;
@@ -232,7 +252,7 @@ public abstract class TestCacheManagerBase extends JMeterTestCase {
         this.cacheManager.setUseExpires(true);
         this.cacheManager.testIterationStart(null);
         assertNoSuchEntry();
-        setExpires(makeDate(Instant.ofEpochMilli(System.currentTimeMillis())));
+        setExpires(makeDate(clock.instant()));
         setCacheControl("public, max-age=5");
         HTTPSampleResult sampleResultHEAD = getSampleResultWithSpecifiedResponseCode("200");
         sampleResultHEAD.setHTTPMethod("HEAD");
@@ -245,12 +265,12 @@ public abstract class TestCacheManagerBase extends JMeterTestCase {
         this.cacheManager.setUseExpires(true);
         this.cacheManager.testIterationStart(null);
         assertNoSuchEntry();
-        long start = System.currentTimeMillis();
+        long start = clock.millis();
         setExpires(makeDate(Instant.ofEpochMilli(start)));
         setCacheControl("private, max-age=1");
         cacheResult(sampleResultOK);
         assertValidEntry();
-        sleepTill(start + 2020);
+        clock.setMillis(start + 2020);
         assertInvalidEntry();
     }
 
@@ -264,12 +284,12 @@ public abstract class TestCacheManagerBase extends JMeterTestCase {
         // response_is_fresh = (freshness_lifetime > current_age)
         // We set "currentAge == X seconds", thus response will considered to
         // be fresh for the next 10% of X seconds == 0.1*X seconds
-        long start = System.currentTimeMillis();
+        long start = clock.millis();
         long age = 30 * 1000; // 30 seconds
         setLastModified(makeDate(Instant.ofEpochMilli(start - age)));
         cacheResult(sampleResultOK);
         assertValidEntry();
-        sleepTill(start + age / 10 + 1010);
+        clock.setMillis(start + age / 10 + 1010);
         assertInvalidEntry();
     }
 
@@ -283,12 +303,12 @@ public abstract class TestCacheManagerBase extends JMeterTestCase {
         // response_is_fresh = (freshness_lifetime > current_age)
         // We set "currentAge == X seconds", thus response will considered to
         // be fresh for the next 10% of X seconds == 0.1*X seconds
-        long start = System.currentTimeMillis();
+        long start = clock.millis();
         long age = 30 * 1000; // 30 seconds
         setLastModified(makeDate(Instant.ofEpochMilli(start - age)));
         cacheResult(sampleResultOK);
         assertValidEntry();
-        sleepTill(start + age / 10 + 1010);
+        clock.setMillis(start + age / 10 + 1010);
         assertInvalidEntry();
     }
 
@@ -297,12 +317,12 @@ public abstract class TestCacheManagerBase extends JMeterTestCase {
         this.cacheManager.setUseExpires(true);
         this.cacheManager.testIterationStart(null);
         assertNoSuchEntry();
-        long start = System.currentTimeMillis();
+        long start = clock.millis();
         setExpires(makeDate(Instant.ofEpochMilli(start + 2000)));
         setCacheControl("private");
         cacheResult(sampleResultOK);
         assertValidEntry();
-        sleepTill(start + 2010);
+        clock.setMillis(start + 2010);
         assertInvalidEntry();
     }
 
@@ -341,12 +361,12 @@ public abstract class TestCacheManagerBase extends JMeterTestCase {
         this.cacheManager.setUseExpires(true);
         this.cacheManager.testIterationStart(null);
         assertNoSuchEntry();
-        long start = System.currentTimeMillis();
+        long start = clock.millis();
         setExpires(makeDate(Instant.ofEpochMilli(start)));
         setCacheControl("public, max-age=1, no-transform");
         cacheResult(sampleResultOK);
         assertValidEntry();
-        sleepTill(start + 2010);
+        clock.setMillis(start + 2010);
         assertInvalidEntry();
     }
 
@@ -355,7 +375,7 @@ public abstract class TestCacheManagerBase extends JMeterTestCase {
         CacheEntry cachedEntry = getThreadCacheEntry(LOCAL_HOST);
         assertNotNull(getThreadCacheEntry(LOCAL_HOST), "Should find entry");
         assertFalse(this.cacheManager.inCache(url),
-                () -> "Should not find valid entry. Found: " + cachedEntry + " at " + System.currentTimeMillis());
+                () -> "Should not find valid entry. Found: " + cachedEntry + " at " + clock.millis());
     }
 
     @SuppressWarnings("deprecation")
