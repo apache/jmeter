@@ -167,6 +167,9 @@ Summary
     <li><pr>6873</pr>Handle a <code>charset</code> with a missing closing quote in the <code>Content-Type</code> header, instead of dropping the last letter of the charset name, or throwing an exception when the value is only a quote.</li>
     <li><pr>6879</pr>Show <code>File → Exit</code> again on Linux and Windows. It was hidden because Darklaf sets <code>apple.laf.useScreenMenuBar</code> on every platform; it is now hidden only on macOS, where the application menu provides Quit.</li>
     <li><pr>6880</pr>Do not ask to save a test plan loaded at startup with <code>-t</code> when nothing was changed.</li>
+    <li><issue>6929</issue>Allow distributed testing with RMI over SSL when <code>client.rmi.localport</code> is set. The SSL socket factories
+      now implement <code>equals</code>, so RMI shares the listening socket between the remote listeners of the controller instead of
+      failing with <code>Address already in use</code>.</li>
     <li><pr>6880</pr>Forget the previous file name when a template replaces the test plan, so Save asks for a new file instead of overwriting the plan that was open. Applying a template also no longer changes the folder which file dialogs open in.</li>
   </ul>
 
