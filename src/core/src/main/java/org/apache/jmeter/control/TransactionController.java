@@ -91,6 +91,11 @@ public class TransactionController extends GenericController implements SampleLi
     private transient long prevEndTime;
 
     /**
+     * Only used in NON parent Mode
+     */
+    private transient boolean hasChildSamples;
+
+    /**
      * Creates a Transaction Controller
      */
     public TransactionController() {
@@ -197,6 +202,7 @@ public class TransactionController extends GenericController implements SampleLi
         {
             calls = 0;
             noFailingSamples = 0;
+            hasChildSamples = false;
             res = new SampleResult();
             res.setSampleLabel(getName());
             // Assume success
@@ -221,7 +227,7 @@ public class TransactionController extends GenericController implements SampleLi
                         TransactionController.NUMBER_OF_SAMPLES_IN_TRANSACTION_PREFIX
                                 + calls + ", number of failing samples : "
                                 + noFailingSamples);
-                if(res.isSuccessful()) {
+                if (res.isSuccessful()) {
                     res.setResponseCodeOK();
                 }
                 notifyListeners();
@@ -233,6 +239,11 @@ public class TransactionController extends GenericController implements SampleLi
         }
 
         return returnValue;
+    }
+
+    private boolean isThreadStopping() {
+        JMeterThread thread = getThreadContext().getThread();
+        return thread != null && !thread.isRunning();
     }
 
     /**
@@ -282,6 +293,11 @@ public class TransactionController extends GenericController implements SampleLi
      * Create additional SampleEvent in NON Parent Mode
      */
     protected void notifyListeners() {
+        // No sampler in the transaction produced a sample before the thread stopped, so report no transaction sample
+        if (!hasChildSamples && isThreadStopping()) {
+            res = null;
+            return;
+        }
         // TODO could these be done earlier (or just once?)
         JMeterContext threadContext = getThreadContext();
         JMeterVariables threadVars = threadContext.getVariables();
@@ -306,6 +322,7 @@ public class TransactionController extends GenericController implements SampleLi
             // Check if we are still sampling our children
             if(res != null && !se.isTransactionSampleEvent()) {
                 SampleResult sampleResult = se.getResult();
+                hasChildSamples = true;
                 res.setThreadName(sampleResult.getThreadName());
                 res.setBytes(res.getBytesAsLong() + sampleResult.getBytesAsLong());
                 res.setSentBytes(res.getSentBytes() + sampleResult.getSentBytes());
