@@ -22,6 +22,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import org.apache.jmeter.junit.JMeterTestCase;
 import org.apache.jmeter.services.FileServer;
@@ -33,6 +36,7 @@ import org.apache.jorphan.util.JMeterStopThreadException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 public class TestCVSDataSet extends JMeterTestCase implements JMeterSerialTest {
 
@@ -238,5 +242,48 @@ public class TestCVSDataSet extends JMeterTestCase implements JMeterSerialTest {
         assertEquals("a1", threadVars.get("a"));
         csv1.iterationStart(null);
         assertEquals("a4", threadVars.get("a"));
+    }
+
+    @Test
+    public void testHeaderWithUtf8BomAndEncoding(@TempDir Path tempDir) throws IOException {
+        Path csvFile = writeUtf8BomCsv(tempDir, "bom-header.csv", "user,pass\nalice,secret\n");
+        CSVDataSet csv = new CSVDataSet();
+        csv.setFilename(csvFile.toString());
+        csv.setFileEncoding("UTF-8");
+        csv.setDelimiter(",");
+        csv.setRecycle(true);
+
+        csv.iterationStart(null);
+        assertEquals("alice", threadVars.get("user"));
+        assertEquals("secret", threadVars.get("pass"));
+
+        csv.iterationStart(null);
+        assertEquals("alice", threadVars.get("user"));
+        assertEquals("secret", threadVars.get("pass"));
+    }
+
+    @Test
+    public void testVariableNamesWithUtf8BomAndEncoding(@TempDir Path tempDir) throws IOException {
+        Path csvFile = writeUtf8BomCsv(tempDir, "bom-values.csv", "alice,secret\nbob,hunter2\n");
+        CSVDataSet csv = new CSVDataSet();
+        csv.setFilename(csvFile.toString());
+        csv.setFileEncoding("UTF-8");
+        csv.setVariableNames("user,pass");
+        csv.setDelimiter(",");
+
+        csv.iterationStart(null);
+        assertEquals("alice", threadVars.get("user"));
+        assertEquals("secret", threadVars.get("pass"));
+    }
+
+    private static Path writeUtf8BomCsv(Path tempDir, String name, String body) throws IOException {
+        Path csvFile = tempDir.resolve(name);
+        byte[] bom = new byte[] { (byte) 0xEF, (byte) 0xBB, (byte) 0xBF };
+        byte[] bodyBytes = body.getBytes(StandardCharsets.UTF_8);
+        byte[] content = new byte[bom.length + bodyBytes.length];
+        System.arraycopy(bom, 0, content, 0, bom.length);
+        System.arraycopy(bodyBytes, 0, content, bom.length, bodyBytes.length);
+        Files.write(csvFile, content);
+        return csvFile;
     }
 }

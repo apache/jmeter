@@ -27,11 +27,13 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.fail
+import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import java.io.EOFException
 import java.io.File
 import java.io.IOException
+import java.nio.file.Path
 
 class FileServerTest : JMeterTestCase() {
     val sut = FileServer()
@@ -252,6 +254,31 @@ class FileServerTest : JMeterTestCase() {
         sut.reserveFile(bomFile)
         val header = sut.readLine(bomFile)
         assertEquals("\"äöü\"", header)
+    }
+
+    @Test
+    fun `skip utf8 bom when file encoding is explicitly UTF-8`(@TempDir tempDir: Path) {
+        sut.reserveFile(bomFile, "UTF-8")
+        assertEquals("\"äöü\"", sut.readLine(bomFile))
+
+        val csv = tempDir.resolve("bom-header.csv").toFile()
+        csv.writeBytes(
+            byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) +
+                "user,pass\nalice,secret\n".toByteArray(Charsets.UTF_8)
+        )
+        val header = sut.reserveFile(csv.absolutePath, "UTF-8", "bom-header", true)
+        assertEquals("user,pass", header)
+        assertEquals("alice,secret", sut.readLine("bom-header", true, true))
+        assertEquals("alice,secret", sut.readLine("bom-header", true, true))
+    }
+
+    @Test
+    fun `preserve ISO-8859-1 prefix bytes that resemble another BOM`(@TempDir tempDir: Path) {
+        val file = tempDir.resolve("latin1.csv").toFile()
+        file.writeBytes("ÿþcol\nval\n".toByteArray(Charsets.ISO_8859_1))
+        val header = sut.reserveFile(file.absolutePath, "ISO-8859-1", "latin1", true)
+        assertEquals("ÿþcol", header)
+        assertEquals("val", sut.readLine("latin1"))
     }
 
     @Test

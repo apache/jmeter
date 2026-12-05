@@ -429,14 +429,23 @@ public class FileServer {
         // If file encoding is specified, read using that encoding, otherwise use default platform encoding
         String charsetName = fileEntry.charSetEncoding;
         Path filePath = fileEntry.file.toPath();
-        if (StringUtilities.isNotBlank(charsetName)) {
-            return Files.newBufferedReader(filePath, Charset.forName(charsetName));
-        }
+        Charset charset = StringUtilities.isNotBlank(charsetName) ? Charset.forName(charsetName) : null;
         // InputStreamReader does not buffer reads, so we need to buffer file reads
         BufferedInputStream fis = new BufferedInputStream(Files.newInputStream(filePath));
-        // Detect BOM
-        Reader reader = BomInputStream.reader(fis);
-        return new BufferedReader(reader);
+        try {
+            // Detect and skip BOM
+            Reader reader = charset != null
+                    ? BomInputStream.reader(fis, charset)
+                    : BomInputStream.reader(fis);
+            return new BufferedReader(reader);
+        } catch (Exception e) {
+            try {
+                fis.close();
+            } catch (IOException suppressed) {
+                e.addSuppressed(suppressed);
+            }
+            throw e;
+        }
     }
 
     public synchronized void write(String filename, String value) throws IOException {
