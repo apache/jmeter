@@ -885,7 +885,7 @@ JMETER-SERVER</source>
     Defaults to: <code>HttpClient4</code>
 </property>
 <property name="jmeter.httpclient.strict_rfc2616">
-    By default JMeter tries to be more lenient with <a href="http://tools.ietf.org/html/rfc2616">RFC 2616</a>
+    By default JMeter tries to be more lenient with <rfc link="2616">RFC 2616</rfc>
     redirects and allows relative paths.<br/>
     If you want to test strict conformance, set this value to <code>true</code>.<br/>
     When the property is <code>true</code>, JMeter follows
