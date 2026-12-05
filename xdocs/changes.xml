@@ -179,6 +179,7 @@ Summary
     <li><pr>6873</pr>Show the test type, such as <code>text expected to contain</code>, in Response Assertion failure messages when the <code>Or</code> option is on.</li>
     <li><pr>6873</pr>Use the default value in the Boundary Extractor with variable scope when a boundary is empty and Match No. is above 1, as sample scope already did. An empty boundary gives at most one match.</li>
     <li><pr>6759</pr><issue>6240</issue>Regular Expression Extractor created a <code>NumberFormatException</code> (caught and discarded) on every failed extraction. Failed extractions no longer create exceptions when cleaning up the group variables.</li>
+    <li><issue>5745</issue>Name the JSON types in JSON Assertion failure messages when the expected and the actual value have different types, so <code>"8"</code> and <code>8</code> no longer fail with <code>expected to be '8', but found '8'</code>.</li>
   </ul>
 
   <h3>HTTP Samplers and Test Script Recorder</h3>
