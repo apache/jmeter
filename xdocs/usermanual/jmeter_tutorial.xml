@@ -111,15 +111,10 @@ The folders inside of <code>src</code>
 </p>
 
 <dl>
-<!--
-  <dt><code>bom</code></dt><dd></dd>
--->
+  <dt><code>bom</code></dt><dd>Bill of Materials (BOM) platform that aligns versions of all JMeter components</dd>
   <dt><code>bshclient</code></dt><dd>code for the BeanShell based client</dd>
-  <dt><code>bolt</code></dt><dd>code for the Bolt protocol</dd>
   <dt><code>components</code></dt><dd>contains non-protocol-specific components like visualizers, assertions, etc.</dd>
-<!--
-  <dt><code>config</code></dt><dd>XXX</dd>
--->
+  <dt><code>config</code></dt><dd>packages default JMeter configuration files, templates, and report templates</dd>
   <dt><code>core</code></dt><dd>the core code of JMeter including all core interfaces and abstract classes.</dd>
   <dt><code>dist</code></dt><dd>builds script that creates a distribution</dd>
   <dt><code>dist-check</code></dt><dd>code related to testing the distribution. It is the place to look for
@@ -129,7 +124,7 @@ The folders inside of <code>src</code>
   <dt><code>generator</code></dt><dd>code to generate a test plan with all elements. Used for testing the distribution</dd>
   <dt><code>jorphan</code></dt><dd>utility classes providing common utility functions</dd>
   <dt><code>launcher</code></dt><dd>code to help start and stop JMeter through API</dd>
-  <dt><code>licenses</code></dt><dd>contains information about the licenses used in JMeters dependencies</dd>
+  <dt><code>licenses</code></dt><dd>contains information about the licenses used in JMeter's dependencies</dd>
   <dt><code>protocol</code></dt><dd>contains the different protocols JMeter supports</dd>
   <dt><code>release</code></dt><dd>code related to releasing JMeter distribution</dd>
   <dt><code>testkit</code></dt><dd>utility code for testing</dd>
@@ -145,6 +140,7 @@ The folders inside of <code>protocol</code>
 </p>
 
 <dl>
+  <dt><code>bolt</code></dt><dd>components for load testing Bolt protocol servers (e.g. Neo4j)</dd>
   <dt><code>ftp</code></dt><dd>components for load testing ftp servers</dd>
   <dt><code>http</code></dt><dd>components for load testing web servers</dd>
   <dt><code>java</code></dt><dd>components for load testing java components</dd>
@@ -160,11 +156,8 @@ The folders inside of <code>protocol</code>
 
 
 <p>
-As a general rule, all samplers related to HTTP will reside in <code>http</code> directory. The exception to the
-rule is the Tomcat5 monitor. It is separate, because the functionality of the monitor is slightly
-different than stress or functional testing. It may eventually be reorganized, but for now it is in its
-own directory. In terms of difficulty, writing visualizers is probably one of the harder plugins to
-write.
+As a general rule, all samplers related to HTTP will reside in the <code>http</code> directory.
+In terms of difficulty, writing visualizers is probably one of the harder plugins to write.
 </p>
 
 </subsection>
