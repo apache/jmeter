@@ -27,6 +27,7 @@ import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
 import java.security.cert.CertificateException;
+import java.util.Objects;
 
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
@@ -129,6 +130,34 @@ public class SSLRMIClientSocketFactory
                 | KeyStoreException e) {
             throw new IOException("Can't load " + location + " as type " + type, e);
         }
+    }
+
+    /**
+     * RMI reuses an endpoint (and its listening socket) for objects exported
+     * on the same port only if their socket factories are equal.
+     */
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) {
+            return true;
+        }
+        if (obj == null || getClass() != obj.getClass()) {
+            return false;
+        }
+        SSLRMIClientSocketFactory other = (SSLRMIClientSocketFactory) obj;
+        return Objects.equals(alias, other.alias)
+                && Objects.equals(keyStoreLocation, other.keyStoreLocation)
+                && Objects.equals(keyStorePassword, other.keyStorePassword)
+                && Objects.equals(keyStoreType, other.keyStoreType)
+                && Objects.equals(trustStoreLocation, other.trustStoreLocation)
+                && Objects.equals(trustStorePassword, other.trustStorePassword)
+                && Objects.equals(trustStoreType, other.trustStoreType);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(alias, keyStoreLocation, keyStoreType,
+                trustStoreLocation, trustStoreType);
     }
 
     @Override

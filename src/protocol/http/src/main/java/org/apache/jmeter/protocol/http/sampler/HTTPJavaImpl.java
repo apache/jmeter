@@ -85,7 +85,7 @@ public class HTTPJavaImpl extends HTTPAbstractImpl {
      *
      * @param conn
      *            <code>URLConnection</code> to set headers on
-     * @exception IOException
+     * @throws IOException
      *                if an I/O exception occurs
      */
     protected void setPostHeaders(URLConnection conn) throws IOException {
@@ -105,7 +105,7 @@ public class HTTPJavaImpl extends HTTPAbstractImpl {
      * @param connection
      *            <code>URLConnection</code> where POST data should be sent
      * @return a String show what was posted. Will not contain actual file upload content
-     * @exception IOException
+     * @throws IOException
      *                if an I/O exception occurs
      */
     protected String sendPostData(URLConnection connection) throws IOException {
@@ -130,7 +130,7 @@ public class HTTPJavaImpl extends HTTPAbstractImpl {
      * @param res
      *            sample result to save request infos to
      * @return <code>HttpURLConnection</code> ready for .connect
-     * @exception IOException
+     * @throws IOException
      *                if an I/O Exception occurs
      */
     protected HttpURLConnection setupConnection(URL u, String method, HTTPSampleResult res) throws IOException {
@@ -224,7 +224,7 @@ public class HTTPJavaImpl extends HTTPAbstractImpl {
      * @param res
      *            {@link SampleResult} to read response into
      * @return response content
-     * @exception IOException
+     * @throws IOException
      *                if an I/O exception occurs
      */
     protected byte[] readResponse(HttpURLConnection conn, SampleResult res) throws IOException {
@@ -648,14 +648,21 @@ public class HTTPJavaImpl extends HTTPAbstractImpl {
 
             log.debug("End : sample");
             return res;
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
+            // HttpURLConnection can throw runtime exceptions, for instance if interrupt() disconnects it
+            // while it is in use. Handle them here so the result keeps its URL and timing.
             if (res.getEndTime() == 0) {
                 res.sampleEnd();
             }
             savedConn = null; // we don't want interrupt to try disconnection again
             // We don't want to continue using this connection, even if KeepAlive is set
             if (conn != null) { // May not exist
-                conn.disconnect();
+                try {
+                    conn.disconnect();
+                } catch (RuntimeException disconnectError) {
+                    // A broken connection can fail to disconnect too; keep the original error as the result
+                    e.addSuppressed(disconnectError);
+                }
             }
             conn=null; // Don't process again
             return errorResult(e, res);

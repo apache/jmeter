@@ -53,8 +53,9 @@ However, it might be useful to perform a "clean" build:
       # Expected checksums are stored in /checksum.properties file
       # Actual checksums are stored in /build/checksum/computed.checksum.properties
 
-      # Update expected dependencies after updating a dependency version
-      gw -PupdateExpectedJars check
+      # Update src/dist/src/dist/expected_release_artifacts.txt after adding or removing a dependency,
+      # or when the release outgrows total-size-limit. A version update that keeps the same modules needs no change
+      gw :src:dist:verifyReleaseDependencies -PupdateExpectedJars
 
 ## Static checks
 
@@ -65,10 +66,10 @@ However, it might be useful to perform a "clean" build:
 
 ### Code Formatting
 
-      # Run spotlessApply and checkstyleAll
+      # Run autostyleApply and checkstyleAll
       gw style
 
-      # Run checkstlye for all
+      # Run checkstyle for all
       gw checkstyleAll
 
 #### Fine Grained Formatting Commands
@@ -79,11 +80,11 @@ However, it might be useful to perform a "clean" build:
       # Run checkstyle for test code
       gw checkstyleTest
 
-      # Run Spotless checks
-      gw spotlessCheck
+      # Run Autostyle checks
+      gw autostyleCheck
 
-      # Fix any issues found by Spotless
-      gw spotlessApply
+      # Fix any issues found by Autostyle
+      gw autostyleApply
 
 ## Compiling Code
 
@@ -138,7 +139,10 @@ build only the required jars and files.
 
 ## Site
 
-      # Creates preview of a site to src/dist/build/site
+      # Creates a quick preview of the site to src/dist/build/site (with CSS, fonts, and screenshots, without Javadocs)
+      gw :src:dist:previewSite -x :src:dist:javadocAggregate
+
+      # Creates full preview of the site (including Javadocs) to src/dist/build/site
       gw :src:dist:previewSite
 
       # Builds and publishes site preview to a Git repository

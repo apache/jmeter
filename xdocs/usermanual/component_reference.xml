@@ -46,7 +46,9 @@
 <section name="&sect-num; Introduction" anchor="introduction">
 <description>
 <p>
-
+Every test element also has a <code>Name</code> and a <code>Comments</code> field in its GUI.
+The name is shown in the test plan tree; the comments field holds free text for additional details and does not change how the test runs.
+Most element descriptions below do not list the <code>Comments</code> field again.
 </p>
  <note>
  Several test elements use JMeter properties to control their behaviour.
@@ -141,7 +143,8 @@ Latency is set to the time it takes to login.
           <dl>
             <dt><code>Java</code></dt><dd>uses the HTTP implementation provided by the JVM.
             This has some limitations in comparison with the HttpClient implementations - see below.</dd>
-            <dt><code>HTTPClient4</code></dt><dd>uses Apache HttpComponents HttpClient 4.x.</dd>
+            <dt><code>HttpClient4</code></dt><dd>uses Apache HttpComponents HttpClient 4.x.</dd>
+            <dt><code>HttpClient5</code></dt><dd>uses Apache HttpComponents HttpClient 5.x.</dd>
             <dt>Blank Value</dt><dd>does not set implementation on HTTP Samplers, so relies on HTTP Request Defaults if present or on <code>jmeter.httpsampler</code> property defined in <code>jmeter.properties</code></dd>
           </dl>
         </dd>
@@ -213,7 +216,7 @@ https.default.protocol=SSLv3
         <a href="build-adv-web-test-plan.html#session_url_rewriting">6.1 Handling User Sessions With URL Rewriting</a>
         for additional configuration steps.</p>
 </description>
-<figure width="951" height="548" image="http-request-advanced-tab.png">HTTP Request Advanced config fields</figure>
+<figure width="950" height="391" image="http-request-advanced-tab.png">HTTP Request Advanced config fields</figure>
 <figure width="950" height="618" image="graphql-http-request.png">Screenshot of Control-Panel of GraphQL HTTP Request</figure>
 <figure width="950" height="618" image="graphql-http-request-vars.png">Variables field for GraphQL HTTP Request</figure>
 
@@ -241,17 +244,39 @@ https.default.protocol=SSLv3
         <property name="Port" required="No, unless proxy hostname is specified">Port the proxy server is listening to.</property>
         <property name="Username" required="No">(Optional) username for proxy server.</property>
         <property name="Password" required="No">(Optional) password for proxy server. (N.B. this is stored unencrypted in the test plan)</property>
-        <property name="Implementation" required="No"><code>Java</code>, <code>HttpClient4</code>.
+        <property name="Implementation" required="No"><code>Java</code>, <code>HttpClient4</code>, <code>HttpClient5</code>.
         If not specified (and not defined by HTTP Request Defaults), the default depends on the value of the JMeter property
         <code>jmeter.httpsampler</code>, failing that, the HttpClient4 implementation is used.</property>
+        <property name="HTTP Version" required="No">The HTTP versions offered depend on the selected implementation:
+        <code>HttpClient5</code> supports <code>HTTP/1.1</code>, <code>HTTP/2 Negotiate</code> (stored as <code>HTTP/2</code>,
+        falls back to HTTP/1.1 when the server does not offer HTTP/2) and <code>HTTP/2 Strict</code> (stored as
+        <code>HTTP/2 Strict</code>, requires HTTP/2, so the request fails when the server does not support it),
+        while <code>HttpClient4</code> and <code>Java</code> support <code>HTTP/1.1</code> only.
+        An empty value uses the <code>httpclient.version</code> property, which defaults to <code>HTTP/1.1</code>.
+        <p>With HTTP/2 a thread multiplexes its concurrent requests, for example the parallel downloads of
+        embedded resources, over a single connection per host, but the connections are not shared between
+        threads, so a test with <code>N</code> threads still opens <code>N</code> connections like
+        <code>N</code> real users would.</p>
+        <p>The HTTP/2 client of a thread serves all of its requests with a single I/O thread. While HttpClient
+        works on that thread, for example on the TLS handshake of a new connection, on the answer to an
+        authentication challenge such as SPNEGO or NTLM, or on applying the Cookie and Authorization Manager to
+        a redirect it follows by itself, the other requests the thread has in flight, like the remaining
+        parallel downloads, wait. This is negligible in normal use, but a slow Kerberos KDC, for example,
+        delays them all.</p>
+        <p>When a request over such a shared connection exceeds the <b>Response Timeout</b> or is interrupted,
+        HttpClient closes the whole connection, so the other requests the thread has in flight over it, like
+        the remaining parallel downloads, fail as well. Over HTTP/1.1 only the request concerned fails. Set the
+        property <code>httpclient5.h2.multiplexing</code> to <code>false</code> to give each concurrent request
+        an HTTP/2 connection of its own, up to <code>httpclient5.h2.max_connections_per_route</code> per host.</p></property>
         <property name="Protocol" required="No"><code>HTTP</code>, <code>HTTPS</code> or <code>FILE</code>. Default: <code>HTTP</code></property>
         <property name="Method" required="Yes"><code>GET</code>, <code>POST</code>, <code>HEAD</code>, <code>TRACE</code>,
           <code>OPTIONS</code>, <code>PUT</code>, <code>DELETE</code>, <code>PATCH</code> (not supported for
-          <code>JAVA</code> implementation). With <code>HttpClient4</code>, the following methods related to WebDav are
+          <code>JAVA</code> implementation). With <code>HttpClient4</code> or <code>HttpClient5</code>, the following methods related to WebDav are
           also allowed: <code>COPY</code>, <code>LOCK</code>, <code>MKCOL</code>, <code>MOVE</code>,
           <code>PROPFIND</code>, <code>PROPPATCH</code>, <code>UNLOCK</code>, <code>REPORT</code>, <code>MKCALENDAR</code>,
-          <code>SEARCH</code>.
-          <p>More methods can be pre-defined for the HttpClient4 by using the JMeter property
+          <code>SEARCH</code>. The <code>QUERY</code> method (safe and idempotent request with a body) is also
+          available with <code>HttpClient4</code> or <code>HttpClient5</code>; it is not supported by the <code>JAVA</code> implementation.
+          <p>More methods can be pre-defined for HttpClient4 and HttpClient5 by using the JMeter property
             <code>httpsampler.user_defined_methods</code>.</p>
         </property>
         <property name="Content Encoding" required="No">
@@ -359,7 +384,14 @@ and send HTTP/HTTPS requests for all images, Java applets, JavaScript files, CSS
         <code>.*\.(?i:svg|png)</code>
         </property>
         <property name="Use concurrent pool" required="No">Use a pool of concurrent connections to get embedded resources.</property>
-        <property name="Size" required="No">Pool size for concurrent connections used to get embedded resources.</property>
+        <property name="Size" required="No">Pool size for concurrent connections used to get embedded resources.
+        <p>With the <code>HttpClient5</code> implementation and HTTP/2 selected as <b>HTTP Version</b>, at most
+        <code>httpclient5.h2.max_connections_per_route</code> (default <code>6</code>) connections are opened per host.
+        Downloads beyond that limit wait for a connection, and the wait counts in their elapsed time, unless they are
+        multiplexed over an HTTP/2 connection to that host which is already open. So when the server negotiates
+        HTTP/1.1 instead of HTTP/2, or when <code>httpclient5.h2.multiplexing</code> is <code>false</code>, set the
+        property to at least the pool size. With <code>HTTP/1.1</code> selected, <code>HttpClient5</code> allows as many
+        connections per host as the pool size by itself.</p></property>
         <property name="Source address type" required="No">
         <i>[Only for HTTP Request with HTTPClient implementation]</i> <br></br>
         To distinguish the source address value, select the type of these:
@@ -403,6 +435,13 @@ rather than <code>www.example.co.uk</code>, it will not get the correct cookies.
 Likewise, Headers are sent for the initial request, and won't be sent for the redirect.
 This is generally only a problem for manually created test plans,
 as a test plan created using a recorder would continue from the redirected URL.
+<br/>
+The <code>HttpClient5</code> implementation sends each redirect with the cookies the
+<complink name="HTTP Cookie Manager"/> holds for the URL of the redirect, and keeps the cookies the redirects set,
+like the samples of "<code>Follow Redirects</code>" are handled. The credentials of the
+<complink name="HTTP Authorization Manager"/> are likewise the ones for the URL of the redirect, and a
+<code>Cookie</code> or <code>Authorization</code> header of the <complink name="HTTP Header Manager"/> is only sent
+to the host of the initial URL.
 </note>
 <p>
 <b>Parameter Handling:</b><br></br>
@@ -484,7 +523,7 @@ so the value may be greater than the number of bytes in the response content.
 </p>
 <p>
 <b>Retry handling</b><br></br>
-By default retry has been set to 0 for both HttpClient4 and Java implementations, meaning no retry is attempted.<br/>
+By default retry has been set to 0 for HttpClient4, HttpClient5 and Java implementations, meaning no retry is attempted.<br/>
 For HttpClient4, the retry count can be overridden by setting the relevant JMeter property, for example:
 
 <source>
@@ -505,13 +544,13 @@ You may encounter the following error: <code>java.security.cert.CertificateExcep
  if you run a HTTPS request on a web site with a SSL certificate (itself or one of SSL certificates in its chain of trust) with a signature
  algorithm using MD2 (like <code>md2WithRSAEncryption</code>) or with a SSL certificate with a size lower than 1024 bits.
 </p><p>
-This error is related to increased security in Java 8.
+This error is related to increased security in Java 8 and later.
 </p><p>
 To allow you to perform your HTTPS request, you can downgrade the security of your Java installation by editing
 the Java <code>jdk.certpath.disabledAlgorithms</code> property. Remove the MD2 value or the constraint on size, depending on your case.
 </p><p>
 This property is in this file:</p>
-<source>JAVA_HOME/jre/lib/security/java.security</source>
+<source>JAVA_HOME/conf/security/java.security</source>
 <p>See  <bugzilla>56357</bugzilla> for details.
 </p>
 <links>
@@ -602,16 +641,21 @@ the additional variables for rows four, five and six will be removed.
         Comma-separated list of parameter values. Use <code>]NULL[</code> to indicate a <code>NULL</code> parameter.
         (If required, the null string can be changed by defining the property "<code>jdbcsampler.nullmarker</code>".)
         <br></br>
-        The list must be enclosed in double-quotes if any of the values contain a comma or double-quote,
+        Any individual value that contains a comma or double-quote must be enclosed in double-quotes,
         and any embedded double-quotes must be doubled-up, for example:
         <source>"Dbl-Quote: "" and Comma: ,"</source>
+        If a value comes from a JMeter variable that may contain commas or double-quotes, quote it beforehand
+        (for example, in a Groovy <complink name="JSR223 PreProcessor"/>):
+        <source>def nickname = vars.get('nickName')
+vars.put('nicknameCsv', '"' + nickname.replace('"', '""') + '"')</source>
+        and then reference it in Parameter values, e.g. <code>${nicknameCsv},${id}</code>.
         <note>There must be as many values as there are placeholders in the statement even if your parameters are <code>OUT</code> ones.
         Be sure to set a value even if the value will not be used (for example in a CallableStatement).</note>
         </property>
         <property name="Parameter types" required="Yes, if a prepared or callable statement has parameters">
         Comma-separated list of SQL parameter types (e.g. <code>INTEGER</code>, <code>DATE</code>, <code>VARCHAR</code>, <code>DOUBLE</code>) or integer values of Constants. Those integer values can be used, when you use custom database types proposed by driver (For example <code>OracleTypes.CURSOR</code> could be represented by its integer value <code>-10</code>).<br/>
         These are defined as fields in the class <code>java.sql.Types</code>, see for example:<br/>
-        <a href="http://docs.oracle.com/javase/8/docs/api/java/sql/Types.html">Javadoc for java.sql.Types</a>.<br/>
+        <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.sql/java/sql/Types.html">Javadoc for java.sql.Types</a>.<br/>
         <note>Note: JMeter will use whatever types are defined by the runtime JVM,
         so if you are running on a different JVM, be sure to check the appropriate documentation</note>
         <b>If the callable statement has <code>INOUT</code> or <code>OUT</code> parameters, then these must be indicated by prefixing the
@@ -634,7 +678,8 @@ the additional variables for rows four, five and six will be removed.
         </property>
         <property name="Query timeout(s)" required="No">Set a timeout in seconds for query, empty value means 0 which is infinite. <code>-1</code> means don't set any query timeout
 which might be needed for use case or when certain drivers don't support timeout. Defaults to 0.</property>
-        <property name="Limit ResultSet" required="No">Limits the number of rows to iterate through the ResultSet. Empty value means <code>-1</code>, e.g. no limitation, which is also the default. This can help to reduce the amount of data to be fetched from the database via the JDBC driver, but affects all possible options of <code>Handle ResultSet</code> respectively – e.g. incomplete ResultSet and a record count ≤ the limit.</property>
+        <property name="Limit ResultSet" required="No">Limits the number of rows JMeter reads and processes from the ResultSet. Empty value means <code>-1</code>, e.g. no limitation, which is also the default. This limits client-side result handling; the JDBC driver and database may still process the complete query result. It affects all <code>Handle ResultSet</code> options, e.g. an incomplete ResultSet and a record count &le; the limit.</property>
+        <property name="Statement Max Rows" required="No">Sets the maximum number of rows on the JDBC statement using <code>Statement.setMaxRows()</code>. Empty value means no limit, which is the default. The JDBC driver or database may use this limit to stop query processing early. This is independent of <code>Limit ResultSet</code>; configure both to limit rows returned by the database and rows processed by JMeter.</property>
         <property name="Handle ResultSet" required="No">Defines how ResultSet returned from callable statements be handled:
             <ul>
                 <li><code>Store As String</code> (default) - All variables on Variable Names list are stored as strings, will not iterate through a <code>ResultSet</code> when present on the list. <code>CLOB</code>s will be converted to Strings. <code>BLOB</code>s will be converted to Strings as if they were an UTF-8 encoded byte-array. Both <code>CLOB</code>s and <code>BLOB</code>s will be cut off after <code>jdbcsampler.max_retain_result_size</code> bytes.</li>
@@ -1104,7 +1149,7 @@ BeanShell does not currently support Java 5 syntax such as generics and the enha
 vars.put("VAR2","value");
 vars.remove("VAR3");
 vars.putObject("OBJ1",new Object());</source></li>
-            <li><code>props</code> - JMeterProperties (class <a href="https://docs.oracle.com/javase/8/docs/api/java/util/Properties.html"><code>java.util.Properties</code></a>) - e.g.
+            <li><code>props</code> - JMeterProperties (class <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Properties.html"><code>java.util.Properties</code></a>) - e.g.
                 <source>props.get("START.HMS");
 props.put("PROP1","1234");</source></li>
         </ul>
@@ -1173,7 +1218,7 @@ To benefit from this feature:
     <li>Use Script files instead of inlining them. This will make JMeter compile them if this feature is available on ScriptEngine and cache them.</li>
     <li>Or Use Script Text and check <code>Cache compiled script if available</code> property.
     <note>When using this feature, ensure your script code does not use JMeter variables or JMeter function calls directly in script code as caching would only cache first replacement. Instead use script parameters.</note>
-    <note>To benefit from caching and compilation, the language engine used for scripting must implement JSR223 <code><a href="https://docs.oracle.com/javase/8/docs/api/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, beanshell and javascript are not)</note>
+    <note>To benefit from caching and compilation, the language engine used for scripting must implement JSR223 <code><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.scripting/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, beanshell and javascript are not)</note>
     <note>When using Groovy as scripting language and not checking <code>Cache compiled script if available</code> (while caching is recommended), you should set this JVM Property <code>-Dgroovy.use.classvalue=true</code>
         due to a Groovy Memory leak as of version 2.4.6, see:
         <ul>
@@ -1211,7 +1256,7 @@ props.put("PROP1","1234");</source>
     </property>
     <property name="Script File" required="No">Name of a file to be used as a JSR223 script, if a relative file path is used, then it will be relative to directory referenced by "<code>user.dir</code>" System property</property>
     <property name="Parameters" required="No">List of parameters to be passed to the script file or the script.</property>
-    <property name="Cache compiled script if available" required="No">If checked (advised) and the language used supports <code><a href="https://docs.oracle.com/javase/8/docs/api/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, beanshell and javascript are not), JMeter will compile the Script and cache it using its MD5 hash as unique cache key</property>
+    <property name="Cache compiled script if available" required="No">If checked (advised) and the language used supports <code><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.scripting/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, beanshell and javascript are not), JMeter will compile the Script and cache it using its MD5 hash as unique cache key</property>
     <property name="Script" required="Yes (unless script file is provided)">Script to be passed to JSR223 language</property>
 </properties>
 <p>
@@ -1235,7 +1280,7 @@ Note that these are JSR223 variables - i.e. they can be used directly in the scr
 vars.put("VAR2","value");
 vars.remove("VAR3");
 vars.putObject("OBJ1",new Object());</source></li>
-<li><code>props</code> - JMeterProperties  (class <a href="https://docs.oracle.com/javase/8/docs/api/java/util/Properties.html"><code>java.util.Properties</code></a>) - e.g.
+<li><code>props</code> - JMeterProperties  (class <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Properties.html"><code>java.util.Properties</code></a>) - e.g.
   <source>props.get("START.HMS");
 props.put("PROP1","1234");</source></li>
 <li><code>OUT</code> - System.out - e.g. <code>OUT.println("message")</code></li>
@@ -1458,7 +1503,7 @@ The following table shows some values which may be useful when configuring JMS:
 <table>
 <tr>
 <!-- Anakia does not like th cell without any text -->
-<th>Apache <a href="http://activemq.apache.org/">ActiveMQ</a></th>
+<th>Apache <a href="https://activemq.apache.org/">ActiveMQ</a></th>
 <th>Value(s)</th>
 <th>Comment</th>
 </tr>
@@ -1466,9 +1511,9 @@ The following table shows some values which may be useful when configuring JMS:
 <tr><td>Provider URL</td><td><code>vm://localhost</code></td><td></td></tr>
 <tr><td>Provider URL</td><td><code>vm:(broker:(vm://localhost)?persistent=false)</code></td><td>Disable persistence</td></tr>
 <tr><td>Queue Reference</td><td><code>dynamicQueues/QUEUENAME</code></td>
-<td><a href="http://activemq.apache.org/jndi-support.html#JNDISupport-Dynamicallycreatingdestinations">Dynamically define</a> the QUEUENAME to JNDI</td></tr>
+<td><a href="https://activemq.apache.org/components/classic/documentation/jndi-support">Dynamically define</a> the QUEUENAME to JNDI</td></tr>
 <tr><td>Topic Reference</td><td><code>dynamicTopics/TOPICNAME</code></td>
-<td><a href="http://activemq.apache.org/jndi-support.html#JNDISupport-Dynamicallycreatingdestinations">Dynamically define</a> the TOPICNAME to JNDI</td></tr>
+<td><a href="https://activemq.apache.org/components/classic/documentation/jndi-support">Dynamically define</a> the TOPICNAME to JNDI</td></tr>
 </table>
 </component>
 
@@ -2828,8 +2873,8 @@ Match[9]=#__counter
 <td>The <i>Document view</i> will show the extract text from various type of documents like Microsoft Office
 (Word, Excel, PowerPoint 97-2003, 2007-2010 (openxml), Apache OpenOffice (writer, calc, impress), HTML,
 gzip, jar/zip files (list of content), and some meta-data on "multimedia" files like mp3, mp4, flv, etc. The complete list of
-support format is available on <a href="http://tika.apache.org/1.2/formats.html">Apache Tika format page.</a>
-<note>A requirement to the <code>Document view</code> is to download the <a href="http://tika.apache.org/download.html">
+support format is available on <a href="https://tika.apache.org/formats.html">Apache Tika format page.</a>
+<note>A requirement to the <code>Document view</code> is to download the <a href="https://tika.apache.org/download.html">
 Apache Tika binary package</a> (<code>tika-app-x.x.jar</code>) and put this in <code>JMETER_HOME/lib</code> directory.
 </note>
 If the document is larger than 10 MB, then it won't be displayed.
@@ -2856,7 +2901,7 @@ may download images, style-sheets, etc. referenced by the HTML code.
 <td>The <i>JSON Path Tester view</i> will let you test your JSON-PATH expressions and see the extracted data from a particular response.
 <br/></td></tr>
 <tr><td><code>JSON JMESPath Tester</code></td>
-<td>The <i>JSON JMESPath Tester view</i> will let you test your <a href="http://jmespath.org/">JMESPath</a> expressions and see the extracted data from a particular response.
+<td>The <i>JSON JMESPath Tester view</i> will let you test your <a href="https://jmespath.org/">JMESPath</a> expressions and see the extracted data from a particular response.
 <br/></td></tr>
 <tr><td><code>Regexp Tester</code></td>
 <td>The <i>Regexp Tester view</i> only works for text responses. It shows the plain text in the upper panel.
@@ -3099,7 +3144,7 @@ If many samples exist for the same timestamp, the mean value is displayed.
         <property name="Graph size" required="No">Compute the graph size by  the width and height depending of the current JMeter's window size.
         Use <code>Width</code> and <code>Height</code> fields to define a custom size. The unit is pixel. </property>
         <property name="X Axis settings" required="No">Customize the date format of  X axis label.
-        The syntax is the Java <a href="http://docs.oracle.com/javase/8/docs/api/java/text/SimpleDateFormat.html">SimpleDateFormat API</a>.</property>
+        The syntax is the Java <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/text/SimpleDateFormat.html">SimpleDateFormat API</a>.</property>
         <property name="Y Axis settings" required="No">Define a custom maximum value for Y Axis in milli-seconds. Define the increment for the scale (in ms) Show or not the number grouping in Y Axis labels.</property>
         <property name="Legend" required="Yes">Define the placement and font settings for chart legend</property>
 </properties>
@@ -3174,7 +3219,7 @@ See the file <code>BeanShellListeners.bshrc</code> for example definitions.
 vars.put(key,val);
 vars.putObject("OBJ1",new Object());
 </source></li>
-<li><code>props</code> - (JMeterProperties - class <a href="https://docs.oracle.com/javase/8/docs/api/java/util/Properties.html"><code>java.util.Properties</code></a>) - e.g. <code>props.get("START.HMS");</code> <code>props.put("PROP1","1234");</code></li>
+<li><code>props</code> - (JMeterProperties - class <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Properties.html"><code>java.util.Properties</code></a>) - e.g. <code>props.get("START.HMS");</code> <code>props.put("PROP1","1234");</code></li>
 <li><code>sampleResult</code>, <code>prev</code> - (<apilink href="org/apache/jmeter/samplers/SampleResult.html">SampleResult</apilink>) - gives access to the previous <apilink href="org/apache/jmeter/samplers/SampleResult.html">SampleResult</apilink></li>
 <li><code>sampleEvent</code> (<apilink href="org/apache/jmeter/samplers/SampleEvent.html">SampleEvent</apilink>) gives access to the current sample event</li>
 </ul>
@@ -3289,7 +3334,7 @@ The JSR223 Listener allows JSR223 script code to be applied to sample results.
         <dt><code>args</code></dt><dd>String array containing parameters, split on white-space</dd>
     </dl></property>
     <property name="Script file" required="No">A file containing the script to run, if a relative file path is used, then it will be relative to directory referenced by "<code>user.dir</code>" System property</property>
-    <property name="Script compilation caching" required="No">Unique String across Test Plan that JMeter will use to cache result of Script compilation if language used supports <code><a href="https://docs.oracle.com/javase/8/docs/api/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, beanshell and javascript are not).
+    <property name="Script compilation caching" required="No">Unique String across Test Plan that JMeter will use to cache result of Script compilation if language used supports <code><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.scripting/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, beanshell and javascript are not).
     <note>See note in JSR223 Sampler Java System property if you're using Groovy without checking this option</note>
     </property>
     <property name="Script" required="Yes (unless script file is provided)">The script to run.</property>
@@ -3310,7 +3355,7 @@ Note that these are JSR223 variables - i.e. they can be used directly in the scr
 vars.put(key,val);
 vars.putObject("OBJ1",new Object());
 vars.getObject("OBJ2");</source></dd>
-<dt><code>props</code></dt><dd>(JMeterProperties - class <a href="https://docs.oracle.com/javase/8/docs/api/java/util/Properties.html"><code>java.util.Properties</code></a>) - e.g. <code>props.get("START.HMS");</code> <code>props.put("PROP1","1234");</code></dd>
+<dt><code>props</code></dt><dd>(JMeterProperties - class <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Properties.html"><code>java.util.Properties</code></a>) - e.g. <code>props.get("START.HMS");</code> <code>props.put("PROP1","1234");</code></dd>
 <dt><code>sampleResult</code>, <code>prev</code></dt><dd>(<apilink href="org/apache/jmeter/samplers/SampleResult.html">SampleResult</apilink>) - gives access to the SampleResult</dd>
 <dt><code>sampleEvent</code></dt><dd>(<apilink href="org/apache/jmeter/samplers/SampleEvent.html">SampleEvent</apilink>) - gives access to the SampleEvent</dd>
 <dt><code>sampler</code></dt><dd>(<apilink href="org/apache/jmeter/samplers/Sampler.html">Sampler</apilink>)- gives access to the last sampler</dd>
@@ -3623,7 +3668,7 @@ By default, a Graphite implementation is provided.
 <component name="DNS Cache Manager" index="&sect-num;.4.3"  width="712" height="387" screenshot="dns-cache-manager.png">
     <note>DNS Cache Manager is designed for using in the root of Thread Group or Test Plan. Do not place it as child element of particular HTTP Sampler
     </note>
-    <note>DNS Cache Manager works only with HTTP requests using HTTPClient4 implementation.</note>
+    <note>DNS Cache Manager works only with HTTP requests using HttpClient4 or HttpClient5 implementation.</note>
     <description><p>The DNS Cache Manager element allows to test applications, which have several servers behind load balancers (CDN, etc.),
     when user receives content from different IP's. By default JMeter uses JVM DNS cache. That's why
     only one server from the cluster receives load. DNS Cache Manager resolves names for each thread separately each iteration and
@@ -3649,7 +3694,7 @@ By default, a Graphite implementation is provided.
     <p>The IP address for the test server will be looked up by using the custom DNS resolver. When none is given, the
     system DNS resolver will be used.
     </p>
-    <p>Now you can use <code>www.example.com</code> in your HTTPClient4 samplers and the requests will be made against
+    <p>Now you can use <code>www.example.com</code> in your HttpClient4 or HttpClient5 samplers and the requests will be made against
     <code>a123.another.example.org</code> with all headers set to <code>www.example.com</code>.
     </p>
     </example>
@@ -3658,7 +3703,7 @@ By default, a Graphite implementation is provided.
     <property name="Name" required="No">Descriptive name for this element that is shown in the tree. </property>
     <property name="Clear cache each Iteration" required="No">If selected, DNS cache of every  Thread is cleared each time new iteration is started.</property>
     <property name="Use system DNS resolver" required="N/A">System DNS resolver will be used. For correct work edit
-       <code>$JAVA_HOME/jre/lib/security/java.security</code> and add <code>networkaddress.cache.ttl=0</code>
+       <code>$JAVA_HOME/conf/security/java.security</code> and add <code>networkaddress.cache.ttl=0</code>
     </property>
     <property name="Use custom DNS resolver" required="N/A">Custom DNS resolver (from dnsjava library) will be used.</property>
     <property name="Hostname or IP address" required="No">List of DNS servers to use. If empty, network configuration DNS will used.</property>
@@ -3683,14 +3728,14 @@ transmits the login information when it encounters this type of page.</p>
 The Authorization headers may not be shown in the Tree View Listener "<code>Request</code>" tab.
 The Java implementation does pre-emptive authentication, but it does not
 return the Authorization header when JMeter fetches the headers.
-The HttpComponents (HC 4.5.X) implementation defaults to pre-emptive since 3.2 and the header will be shown.
-To disable this, set the values as below, in which case authentication will only be performed in response to a challenge.
+The HttpComponents HC 4.5.X and HC 5.X implementations use pre-emptive Basic authentication and the header will be shown.
+To disable this for HttpClient4, set the value below, in which case authentication will only be performed in response to a challenge.
 </p>
 <p>
 In the file <code>jmeter.properties</code> set <code>httpclient4.auth.preemptive=false</code>
 </p>
 <note>
-Note: the above settings only apply to the HttpClient sampler.
+Note: the above setting applies only to HttpClient4.
 </note>
 <note>
 When looking for a match against a URL, JMeter checks each entry in turn, and stops when it finds the first match.
@@ -3719,11 +3764,21 @@ information for the user named, "<code>jmeter</code>".</property>
 <dl>
 <dt>Java</dt><dd><code>BASIC</code></dd>
 <dt>HttpClient 4</dt><dd><code>BASIC</code>, <code>DIGEST</code> and <code>Kerberos</code></dd>
+<dt>HttpClient 5</dt><dd><code>BASIC</code>, <code>DIGEST</code> and <code>Kerberos</code></dd>
 </dl>
 </property>
 </properties>
 <note>
 The Realm only applies to the HttpClient sampler.
+</note>
+<note>
+With the HttpClient 4 and HttpClient 5 implementations, a server that asks for <code>NTLM</code> is answered with the
+<code>Username</code>, <code>Password</code> and <code>Domain</code> of the entry, whatever its <code>Mechanism</code>,
+unless it is <code>Kerberos</code>. A proxy that asks for <code>NTLM</code> is answered with the proxy user of the sampler
+and the domain of the <code>http.proxyDomain</code> property. The <code>BASIC</code> mechanism sends the credentials
+pre-emptively, and a challenge for another scheme, like <code>NTLM</code> or <code>DIGEST</code>, is still answered.
+<code>NTLM</code> authenticates the connection rather than the request, which HTTP/2 does not allow, so select
+<code>HTTP/1.1</code> as HTTP version of the HttpClient 5 implementation for a server that asks for it.
 </note>
 <br></br>
 <b>Kerberos Configuration:</b>
@@ -3847,6 +3902,12 @@ This means that cross-domain cookies are not stored.
 If you have bugged behaviour or want Cross-Domain cookies to be used, define the JMeter property "<code>CookieManager.check.cookies=false</code>".
 </p>
 <p>
+Cookies that reached their expiry time are no longer sent with requests.
+Be aware that long-running tests, such as endurance tests that outlive a cookie's expiry time,
+will no longer send the cookie once it has expired. This can lead to authentication or session
+errors, so such test plans must handle re-authentication or session refresh.
+</p>
+<p>
 Received Cookies can be stored as JMeter thread variables.
 To save cookies as variables, define the property "<code>CookieManager.save.cookies=true</code>".
 Also, cookies names are prefixed with "<code>COOKIE_</code>" before they are stored (this avoids accidental corruption of local variables)
@@ -3869,8 +3930,8 @@ Note also that the cookie name must be unique - if a second cookie is defined wi
   Any cookie defined in the GUI are not cleared.</property>
   <property name="Cookie Policy" required="Yes">The cookie policy that will be used to manage the cookies.
   "<code>standard</code>" is the default since 3.0, and should work in most cases.
-  See <a href="https://hc.apache.org/httpcomponents-client-ga/tutorial/html/statemgmt.html#d5e515">Cookie specifications</a> and
-  <a href="http://hc.apache.org/httpcomponents-client-ga/httpclient/apidocs/org/apache/http/cookie/CookieSpec.html">CookieSpec implementations</a>
+  See <a href="https://hc.apache.org/httpcomponents-client-4.5.x/current/tutorial/html/statemgmt.html">Cookie specifications</a> and
+  <a href="https://hc.apache.org/httpcomponents-client-4.5.x/current/httpclient/apidocs/org/apache/http/cookie/CookieSpec.html">CookieSpec implementations</a>
   [Note: "<code>ignoreCookies</code>" is equivalent to omitting the CookieManager.]
  </property>
  <property name="Implementation" required="Yes"><code>HC4CookieHandler</code> (HttpClient 4.5.X API).
@@ -3904,17 +3965,38 @@ this field value from the HTTP Request Defaults element.</p>
 All port values are treated equally; a sampler that does not specify a port will use the HTTP Request Defaults port, if one is provided.
 </note>
 </description>
-<figure width="881" height="256" image="http-config/http-request-defaults-advanced-tab.png">HTTP Request Advanced config fields</figure>
+<figure width="950" height="391" image="http-config/http-request-defaults-advanced-tab.png">HTTP Request Advanced config fields</figure>
 
 <properties>
         <property name="Name" required="No">Descriptive name for this element that is shown in the tree.</property>
-        <property name="Server" required="No">Domain name or IP address of the web server. E.g. <code>www.example.com</code>. [Do not include the <code>http://</code> prefix.</property>
+        <property name="Server" required="No">Domain name or IP address of the web server. E.g. <code>www.example.com</code>. [Do not include the <code>http://</code> prefix.]</property>
         <property name="Port" required="No">Port the web server is listening to.</property>
         <property name="Connect Timeout" required="No">Connection Timeout. Number of milliseconds to wait for a connection to open.</property>
         <property name="Response Timeout" required="No">Response Timeout. Number of milliseconds to wait for a response.</property>
-        <property name="Implementation" required="No"><code>Java</code>, <code>HttpClient4</code>.
+        <property name="Implementation" required="No"><code>Java</code>, <code>HttpClient4</code>, <code>HttpClient5</code>.
         If not specified the default depends on the value of the JMeter property
-        <code>jmeter.httpsampler</code>, failing that, the <code>Java</code> implementation is used.</property>
+        <code>jmeter.httpsampler</code>, failing that, the <code>HttpClient4</code> implementation is used.</property>
+        <property name="HTTP Version" required="No">The HTTP versions offered depend on the selected implementation:
+        <code>HttpClient5</code> supports <code>HTTP/1.1</code>, <code>HTTP/2 Negotiate</code> (stored as <code>HTTP/2</code>,
+        falls back to HTTP/1.1 when the server does not offer HTTP/2) and <code>HTTP/2 Strict</code> (stored as
+        <code>HTTP/2 Strict</code>, requires HTTP/2, so the request fails when the server does not support it),
+        while <code>HttpClient4</code> and <code>Java</code> support <code>HTTP/1.1</code> only.
+        An empty value uses the <code>httpclient.version</code> property, which defaults to <code>HTTP/1.1</code>.
+        <p>With HTTP/2 a thread multiplexes its concurrent requests, for example the parallel downloads of
+        embedded resources, over a single connection per host, but the connections are not shared between
+        threads, so a test with <code>N</code> threads still opens <code>N</code> connections like
+        <code>N</code> real users would.</p>
+        <p>The HTTP/2 client of a thread serves all of its requests with a single I/O thread. While HttpClient
+        works on that thread, for example on the TLS handshake of a new connection, on the answer to an
+        authentication challenge such as SPNEGO or NTLM, or on applying the Cookie and Authorization Manager to
+        a redirect it follows by itself, the other requests the thread has in flight, like the remaining
+        parallel downloads, wait. This is negligible in normal use, but a slow Kerberos KDC, for example,
+        delays them all.</p>
+        <p>When a request over such a shared connection exceeds the <b>Response Timeout</b> or is interrupted,
+        HttpClient closes the whole connection, so the other requests the thread has in flight over it, like
+        the remaining parallel downloads, fail as well. Over HTTP/1.1 only the request concerned fails. Set the
+        property <code>httpclient5.h2.multiplexing</code> to <code>false</code> to give each concurrent request
+        an HTTP/2 connection of its own, up to <code>httpclient5.h2.max_connections_per_route</code> per host.</p></property>
         <property name="Protocol" required="No"><code>HTTP</code> or <code>HTTPS</code>.</property>
         <property name="Content encoding" required="No">The encoding to be used for the request.</property>
         <property name="Path" required="No">The path to resource (for example, <code>/servlets/myServlet</code>). If the
@@ -3937,7 +4019,14 @@ All port values are treated equally; a sampler that does not specify a port will
 and send HTTP/HTTPS requests for all images, Java applets, JavaScript files, CSSs, etc. referenced in the file.
         </property>
         <property name="Use concurrent pool" required="No">Use a pool of concurrent connections to get embedded resources.</property>
-        <property name="Size" required="No">Pool size for concurrent connections used to get embedded resources.</property>
+        <property name="Size" required="No">Pool size for concurrent connections used to get embedded resources.
+        <p>With the <code>HttpClient5</code> implementation and HTTP/2 selected as <b>HTTP Version</b>, at most
+        <code>httpclient5.h2.max_connections_per_route</code> (default <code>6</code>) connections are opened per host.
+        Downloads beyond that limit wait for a connection, and the wait counts in their elapsed time, unless they are
+        multiplexed over an HTTP/2 connection to that host which is already open. So when the server negotiates
+        HTTP/1.1 instead of HTTP/2, or when <code>httpclient5.h2.multiplexing</code> is <code>false</code>, set the
+        property to at least the pool size. With <code>HTTP/1.1</code> selected, <code>HttpClient5</code> allows as many
+        connections per host as the pool size by itself.</p></property>
         <property name="URLs must match:" required="No">
         If present, this must be a regular expression that is used to match against any embedded URLs found.
         So if you only want to download embedded resources from <code>http://example.invalid/</code>, use the expression:
@@ -4352,7 +4441,7 @@ to use a variable other than a property as a value for the minimum or maximum. I
   <property name="Maximum Value" required="Yes">The maximum value (<code>long</code>) of the generated random number.</property>
   <property name="Random Seed" required="No">The seed for the random number generator.
   If you use the same seed value with Per Thread set to <code>true</code>, you will get the same value for each Thread as per
-  <a href="http://docs.oracle.com/javase/8/docs/api/java/util/Random.html" >Random</a> class.
+  <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Random.html">Random</a> class.
   If no seed is set, Default constructor of Random will be used.
   </property>
   <property name="Per Thread(User)?" required="Yes">If <code>False</code>, the generator is shared between all threads in the thread group.
@@ -4475,7 +4564,7 @@ GUI that they can use while developing new JMeter components.</p>
     <li><code>Equals</code>, <code>Substring</code>: plain text, case-sensitive</li>
     </ul>
     <p>
-    A summary of the pattern matching characters can be found at <a href="http://jakarta.apache.org/oro/api/org/apache/oro/text/regex/package-summary.html">ORO Perl5 regular expressions.</a>
+    A summary of the pattern matching characters can be found in <a href="regular_expressions.html">Regular Expressions</a>.
     </p>
     <p>You can also choose whether the strings will be expected
 to <b>match</b> the entire response, or if the response is only expected to <b>contain</b> the
@@ -4694,7 +4783,7 @@ These are strings unless otherwise noted:
     <source>vars.get("VAR1");
 vars.put("VAR2","value");
 vars.putObject("OBJ1",new Object());</source></li>
-  <li><code>props</code> - JMeterProperties (class <a href="https://docs.oracle.com/javase/8/docs/api/java/util/Properties.html"><code>java.util.Properties</code></a>) - e.g.
+  <li><code>props</code> - JMeterProperties (class <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Properties.html"><code>java.util.Properties</code></a>) - e.g.
     <source>props.get("START.HMS");
 props.put("PROP1","1234");</source></li>
 </ul>
@@ -4737,7 +4826,7 @@ of validating against a DTD, or putting the document through JTidy and testing f
 XPath.  If that XPath exists, the Assertion is true.  Using "<code>/</code>" will match any well-formed
 document, and is the default XPath Expression.
 The assertion also supports boolean expressions, such as "<code>count(//*error)=2</code>".
-See <a href="http://www.w3.org/TR/xpath">http://www.w3.org/TR/xpath</a> for more information
+See <a href="https://www.w3.org/TR/xpath/">https://www.w3.org/TR/xpath/</a> for more information
 on XPath.
 </p>
 Some sample expressions:
@@ -4828,7 +4917,7 @@ The JSR223 Assertion allows JSR223 script code to be used to check the status of
         <li><code>args</code> - String array containing parameters, split on white-space</li>
     </ul></property>
     <property name="Script file" required="No">A file containing the script to run, if a relative file path is used, then it will be relative to directory referenced by "<code>user.dir</code>" System property</property>
-    <property name="Script compilation caching" required="No">Unique String across Test Plan that JMeter will use to cache result of Script compilation if language used supports <code><a href="https://docs.oracle.com/javase/8/docs/api/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, BeanShell and JavaScript are not)
+    <property name="Script compilation caching" required="No">Unique String across Test Plan that JMeter will use to cache result of Script compilation if language used supports <code><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.scripting/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, BeanShell and JavaScript are not)
     <note>See note in JSR223 Sampler Java System property if you're using Groovy without checking this option</note>
     </property>
     <property name="Script" required="Yes (unless script file is provided)">The script to run.</property>
@@ -4848,7 +4937,7 @@ vars.put(key,val);
 vars.putObject("OBJ1",new Object());
 vars.getObject("OBJ2");
 </source></li>
-<li><code>props</code> - (JMeterProperties - class <a href="https://docs.oracle.com/javase/8/docs/api/java/util/Properties.html"><code>java.util.Properties</code></a>) - e.g.
+<li><code>props</code> - (JMeterProperties - class <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Properties.html"><code>java.util.Properties</code></a>) - e.g.
 <source>
 props.get("START.HMS");
 props.put("PROP1","1234");
@@ -4942,7 +5031,7 @@ please ensure that you select "<code>Store the message using MIME (raw)</code>" 
 <component name="JSON JMESPath Assertion" index="&sect-num;.5.15" anchor="JSON_JMESPath_Assertion" width="903" height="305" screenshot="assertion/jmespath_assertion.png">
     <description>
         <p>
-            This component allows you to perform assertion on JSON documents content using <a href="http://jmespath.org/" target="blank">JMESPath</a>.
+            This component allows you to perform assertion on JSON documents content using <a href="https://jmespath.org/" target="blank">JMESPath</a>.
             First, it will parse the JSON and fail if the data is not JSON. <br/>
             Second, it will search for specified path, using JMESPath syntax. <br/>
             If the path is not found, it will fail. <br/>
@@ -5306,7 +5395,7 @@ The JSR223 Timer can be used to generate a delay using a JSR223 scripting langua
     A file containing the script to run, if a relative file path is used, then it will be relative to directory referenced by "<code>user.dir</code>" System property
      The return value is converted to a long integer and used as the number of milliseconds to wait.
      </property>
-    <property name="Script compilation caching" required="No">Unique String across Test Plan that JMeter will use to cache result of Script compilation if language used supports <code><a href="https://docs.oracle.com/javase/8/docs/api/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, beanshell and javascript are not)
+    <property name="Script compilation caching" required="No">Unique String across Test Plan that JMeter will use to cache result of Script compilation if language used supports <code><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.scripting/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, beanshell and javascript are not)
     <note>See note in JSR223 Sampler Java System property if you're using Groovy without checking this option</note>
     </property>
     <property name="Script" required="Yes (unless script file is provided)">
@@ -5538,7 +5627,7 @@ The JSR223 PreProcessor allows JSR223 script code to be applied before taking a 
         <li><code>args</code> - String array containing parameters, split on white-space</li>
     </ul></property>
     <property name="Script file" required="No">A file containing the script to run, if a relative file path is used, then it will be relative to directory referenced by "<code>user.dir</code>" System property</property>
-    <property name="Script compilation caching" required="No">Unique String across Test Plan that JMeter will use to cache result of Script compilation if language used supports <code><a href="https://docs.oracle.com/javase/8/docs/api/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, beanshell and javascript are not)
+    <property name="Script compilation caching" required="No">Unique String across Test Plan that JMeter will use to cache result of Script compilation if language used supports <code><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.scripting/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, beanshell and javascript are not)
     <note>See note in JSR223 Sampler Java System property if you're using Groovy without checking this option</note>
     </property>
     <property name="Script" required="Yes (unless script file is provided)">The script to run.</property>
@@ -5819,7 +5908,7 @@ extracting the node as text or attribute value and store the result into the giv
         <property name="CSS Selector Implementation" required="False">
         2 Implementations for CSS/JQuery based syntax are supported:
         <ul>
-                <li><a href="http://jsoup.org/" >JSoup</a></li>
+                <li><a href="https://jsoup.org/" >JSoup</a></li>
                 <li><a href="http://jodd.org/doc/lagarto/index.html" >Jodd-Lagarto (CSSelly)</a></li>
         </ul>
         If selector is set to empty, default implementation(JSoup) will be used.
@@ -5836,15 +5925,15 @@ extracting the node as text or attribute value and store the result into the giv
         </ul>
         For more details on syntax, see:
             <ul>
-                <li><a href="http://jsoup.org/cookbook/extracting-data/selector-syntax" >JSoup</a></li>
+                <li><a href="https://jsoup.org/cookbook/extracting-data/selector-syntax" >JSoup</a></li>
                 <li><a href="http://jodd.org/doc/csselly/" >Jodd-Lagarto (CSSelly)</a></li>
             </ul>
         </property>
         <property name="Attribute" required="false">
             Name of attribute (as per HTML syntax) to extract from nodes that matched the selector. If empty, then the combined text of this element and all its children will be returned.<br/>
-            This is the equivalent <a href="http://jsoup.org/apidocs/org/jsoup/nodes/Node.html#attr%28java.lang.String%29">Element#attr(name)</a> function for JSoup if an attribute is set.<br/>
+            This is the equivalent <a href="https://jsoup.org/apidocs/org/jsoup/nodes/Node.html#attr%28java.lang.String%29">Element#attr(name)</a> function for JSoup if an attribute is set.<br/>
             <figure width="826" height="275" image="css_extractor_attr.png">CSS Extractor with attribute value set</figure><br/>
-            If empty this is the equivalent of <a href="http://jsoup.org/apidocs/org/jsoup/nodes/Element.html#text%28%29">Element#text()</a> function for JSoup if not value is set for attribute.
+            If empty this is the equivalent of <a href="https://jsoup.org/apidocs/org/jsoup/nodes/Element.html#text%28%29">Element#text()</a> function for JSoup if not value is set for attribute.
             <figure width="825" height="275" image="css_extractor_noattr.png">CSS Extractor with no attribute set</figure>
         </property>
         <property name="Match No. (0 for Random)" required="Yes">Indicates which match to use.  The CSS/JQuery selector may match multiple times.
@@ -6010,7 +6099,7 @@ extracting the node as text or attribute value and store the result into the giv
    and if there are no matches, then <code>refName_1</code> is set to <code>null</code>.
    </note>
    <p>XPath is query language targeted primarily for XSLT transformations. However it is useful as generic query language for structured data too. See
-       <a href="http://www.topxml.com/xsl/xpathref.asp">XPath Reference</a> or <a href="http://www.w3.org/TR/xpath">XPath specification</a> for more information. Here are few examples:
+       <a href="http://www.topxml.com/xsl/xpathref.asp">XPath Reference</a> or <a href="https://www.w3.org/TR/xpath/">XPath specification</a> for more information. Here are few examples:
    </p>
   <dl>
    <dt><code>/html/head/title</code></dt>
@@ -6087,7 +6176,7 @@ where "<code>uri-for-namespace</code>" is the uri for the "<code>mynamespace</co
     It is also returned if the node has no value and the fragment option is not selected.</property>
    </properties>
       <p>JMESPath is a query language for JSON. It is described in an ABNF grammar with a complete specification. This ensures that the language syntax is precisely defined.
-    See <a href="http://jmespath.org/">JMESPath Reference</a> for more information. Here are also some examples <a href="http://jmespath.org/tutorial.html">JMESPath Example</a>.
+    See <a href="https://jmespath.org/">JMESPath Reference</a> for more information. Here are also some examples <a href="https://jmespath.org/tutorial.html">JMESPath Example</a>.
    </p>
 </component>
 
@@ -6175,7 +6264,7 @@ The JSR223 PostProcessor allows JSR223 script code to be applied after taking a 
         <li><code>args</code> - String array containing parameters, split on white-space</li>
     </ul></property>
     <property name="Script file" required="No">A file containing the script to run, if a relative file path is used, then it will be relative to directory referenced by "<code>user.dir</code>" System property</property>
-    <property name="Script compilation caching" required="No">Unique String across Test Plan that JMeter will use to cache result of Script compilation if language used supports <code><a href="https://docs.oracle.com/javase/8/docs/api/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, beanshell and javascript are not)
+    <property name="Script compilation caching" required="No">Unique String across Test Plan that JMeter will use to cache result of Script compilation if language used supports <code><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.scripting/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, beanshell and javascript are not)
     <note>See note in JSR223 Sampler Java System property if you're using Groovy without checking this option</note>
     </property>
     <property name="Script" required="Yes (unless script file is provided)">The script to run.</property>
@@ -6686,7 +6775,7 @@ the browser. Effectively JMeter has to pretend to be the target server.
 <p>
 JMeter will generate its own certificate(s).
 These are generated with a validity period defined by the property <code>proxy.cert.validity</code>, default 7 days, and random passwords.
-If JMeter detects that it is running under Java 8 or later, it will generate certificates for each target server as necessary (dynamic mode)
+By default, JMeter generates certificates for each target server as necessary (dynamic mode)
 unless the following property is defined: <code>proxy.cert.dynamic_keys=false</code>.
 When using dynamic mode, the certificate will be for the correct host name, and will be signed by a JMeter-generated CA certificate.
 By default, this CA certificate won't be trusted by the browser, however it can be installed as a trusted certificate.
@@ -6758,7 +6847,7 @@ This setting will also be needed when running the generated test plan.
 <a name="install_cert"/>
 <h4>Installing the JMeter CA certificate for HTTPS recording</h4>
 <p>
-As mentioned above, when run under Java 8, JMeter can generate certificates for each server.
+As mentioned above, JMeter can generate certificates for each server.
 For this to work smoothly, the root CA signing certificate used by JMeter needs to be trusted by the browser.
 The first time that the recorder is started, it will generate the certificates if necessary.
 The root CA certificate is exported into a file with the name <code>ApacheJMeterTemporaryRootCA</code> in the current launch directory.
@@ -7102,7 +7191,7 @@ Note that you can get more control over the responses by adding an HTTP Header M
 <properties>
         <property name="X-Sleep" required="No">Time to sleep in ms before sending response</property>
         <property name="X-SetCookie" required="No">Cookies to be set on response</property>
-        <property name="X-ResponseStatus" required="No">Response status, see <a href="http://www.w3.org/Protocols/rfc2616/rfc2616-sec10.html">HTTP Status responses</a>, example 200 OK, 500 Internal Server Error, &hellip;.</property>
+        <property name="X-ResponseStatus" required="No">Response status, see <a href="https://www.w3.org/Protocols/rfc2616/rfc2616-sec10.html">HTTP Status responses</a>, example 200 OK, 500 Internal Server Error, &hellip;.</property>
         <property name="X-ResponseLength" required="No">Size of response, this trims the response to the requested size if that is less than the total size</property>
         <property name="X-SetHeaders" required="No">Pipe separated list of headers, example:<br/>
         <code>headerA: valueA|headerB: valueB</code> would set <code>headerA</code> to <code>valueA</code> and <code>headerB</code> to <code>valueB</code>.

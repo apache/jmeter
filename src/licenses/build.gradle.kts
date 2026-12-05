@@ -79,6 +79,7 @@ val gatherSourceLicenses by tasks.registering(GatherLicenseTask::class) {
     addDependency(":flot.tooltip:0.8.4", SpdxLicense.MIT)
     addDependency(":font-awesome-code:4.2.0", SpdxLicense.MIT)
     addDependency(":font-awesome-font:4.2.0", SpdxLicense.OFL_1_1)
+    addDependency(":font-awesome-free-icons:7.3.1", SpdxLicense.CC_BY_4_0)
     addDependency(":jquery:2.1.3", SpdxLicense.MIT)
     addDependency(":metisMenu:1.1.3", SpdxLicense.MIT)
     addDependency(":start-bootstrap-admin2:1.0.7", SpdxLicense.Apache_2_0)
@@ -104,7 +105,7 @@ val gatherBinaryLicenses by tasks.registering(GatherLicenseTask::class) {
     // That enables to have "version-independent" MIT license in licenses/slf4j-api, and
     // it would be copied provided the detected license for slf4j-api is MIT.
 
-    overrideLicense("dnsjava:dnsjava:3.6.4") {
+    overrideLicense("dnsjava:dnsjava:3.6.5") {
         expectedLicense = SpdxLicense.BSD_2_Clause
     }
 

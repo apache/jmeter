@@ -29,7 +29,8 @@ import org.junit.jupiter.api.Test;
 public class SamplerMetricTimedModeTest {
 
     private static final int DEFAULT_ELAPSED_TIME = 1_000;
-    private static final double ALLOWED_DELTA = 25.0;
+    // Shared by parents and sub results, so elapsed times don't depend on how fast the test runs
+    private static final long TIMESTAMP = System.currentTimeMillis();
 
     @BeforeEach
     @SuppressWarnings("deprecation")
@@ -43,19 +44,19 @@ public class SamplerMetricTimedModeTest {
         SamplerMetric metric = new SamplerMetric();
 
         metric.add(createSampleResult(true));
-        assertEquals(DEFAULT_ELAPSED_TIME, metric.getOkMaxTime(), 0.001, "Before reset  ok.max");
-        assertEquals(DEFAULT_ELAPSED_TIME, metric.getAllMaxTime(), 0.001, "Before reset all.max");
-        assertEquals(1, metric.getHits(), 0.0, "Before reset hits");
-        assertEquals(1000, metric.getSentBytes(), 0.0, "Before reset sent bytes");
-        assertEquals(2000, metric.getReceivedBytes(), 0.0, "Before reset received bytes");
+        assertEquals(DEFAULT_ELAPSED_TIME, metric.getOkMaxTime(), "Before reset  ok.max");
+        assertEquals(DEFAULT_ELAPSED_TIME, metric.getAllMaxTime(), "Before reset all.max");
+        assertEquals(1, metric.getHits(), "Before reset hits");
+        assertEquals(1000, metric.getSentBytes(), "Before reset sent bytes");
+        assertEquals(2000, metric.getReceivedBytes(), "Before reset received bytes");
 
         metric.resetForTimeInterval();
 
-        assertEquals(Double.NaN, metric.getOkMaxTime(), 0.0, "After reset in TIMED mode ok.max");
-        assertEquals(Double.NaN, metric.getAllMaxTime(), 0.0, "After reset in TIMED mode all.max");
-        assertEquals(0, metric.getHits(), 0.0, "After reset hits");
-        assertEquals(0, metric.getSentBytes(), 0.0, "After reset sent bytes");
-        assertEquals(0, metric.getReceivedBytes(), 0.0, "After reset received bytes");
+        assertEquals(Double.NaN, metric.getOkMaxTime(), "After reset in TIMED mode ok.max");
+        assertEquals(Double.NaN, metric.getAllMaxTime(), "After reset in TIMED mode all.max");
+        assertEquals(0, metric.getHits(), "After reset hits");
+        assertEquals(0, metric.getSentBytes(), "After reset sent bytes");
+        assertEquals(0, metric.getReceivedBytes(), "After reset received bytes");
     }
 
     @Test
@@ -63,36 +64,33 @@ public class SamplerMetricTimedModeTest {
 
         SamplerMetric metric = new SamplerMetric();
         metric.add(createSampleResult(false));
-        assertEquals(DEFAULT_ELAPSED_TIME, metric.getKoMaxTime(), 0.001, "Before reset  ko.max");
-        assertEquals(DEFAULT_ELAPSED_TIME, metric.getAllMaxTime(), 0.001, "Before reset all.max");
-        assertEquals(1, metric.getFailures(), 0.0, "Before reset failure");
-        assertEquals(1000, metric.getSentBytes(), 0.0, "Before reset sent bytes");
-        assertEquals(2000, metric.getReceivedBytes(), 0.0, "Before reset received bytes");
+        assertEquals(DEFAULT_ELAPSED_TIME, metric.getKoMaxTime(), "Before reset  ko.max");
+        assertEquals(DEFAULT_ELAPSED_TIME, metric.getAllMaxTime(), "Before reset all.max");
+        assertEquals(1, metric.getFailures(), "Before reset failure");
+        assertEquals(1000, metric.getSentBytes(), "Before reset sent bytes");
+        assertEquals(2000, metric.getReceivedBytes(), "Before reset received bytes");
 
         metric.resetForTimeInterval();
 
-        assertEquals(Double.NaN, metric.getKoMaxTime(), 0.0, "After reset in TIMED mode  ko.max");
-        assertEquals(Double.NaN, metric.getAllMaxTime(), 0.0, "After reset in TIMED mode all.max");
-        assertEquals(0, metric.getFailures(), 0.001, "After reset failure");
-        assertEquals(0, metric.getSentBytes(), 0.0, "After reset sent bytes");
-        assertEquals(0, metric.getReceivedBytes(), 0.0, "After reset received bytes");
+        assertEquals(Double.NaN, metric.getKoMaxTime(), "After reset in TIMED mode  ko.max");
+        assertEquals(Double.NaN, metric.getAllMaxTime(), "After reset in TIMED mode all.max");
+        assertEquals(0, metric.getFailures(), "After reset failure");
+        assertEquals(0, metric.getSentBytes(), "After reset sent bytes");
+        assertEquals(0, metric.getReceivedBytes(), "After reset received bytes");
     }
 
     private static SampleResult createSampleResult(boolean success) {
-        SampleResult result = new SampleResult();
+        SampleResult result = new SampleResult(TIMESTAMP, DEFAULT_ELAPSED_TIME);
         result.setSuccessful(success);
         result.setSampleCount(1);
         result.setErrorCount(success ? 0 : 1);
-        result.sampleStart();
         result.setSentBytes(1000);
         result.setBytes(2000L);
-        result.setEndTime(result.getStartTime() + DEFAULT_ELAPSED_TIME);
         return result;
     }
 
     private static SampleResult createSampleResultWithSubresults(boolean success) {
-        SampleResult result = new SampleResult();
-        result.sampleStart();
+        SampleResult result = new SampleResult(TIMESTAMP, DEFAULT_ELAPSED_TIME);
         result.setSampleCount(1);
         result.setErrorCount(success ? 0 : 1);
         result.setSuccessful(success);
@@ -111,19 +109,19 @@ public class SamplerMetricTimedModeTest {
         SampleResult sample = createSampleResultWithSubresults(true);
         assertEquals(true, TransactionController.isFromTransactionController(sample), "We are recognized as a TransactionController made sample");
         metric.addCumulated(sample);
-        assertEquals(DEFAULT_ELAPSED_TIME, metric.getOkMaxTime(), ALLOWED_DELTA, "Before reset  ok.max");
-        assertEquals(DEFAULT_ELAPSED_TIME, metric.getAllMaxTime(), ALLOWED_DELTA, "Before reset all.max");
-        assertEquals(2, metric.getHits(), 0.0, "Before reset hits");
-        assertEquals(2000, metric.getSentBytes(), 0.0, "Before reset sent bytes");
-        assertEquals(4000, metric.getReceivedBytes(), 0.0, "Before reset received bytes");
+        assertEquals(DEFAULT_ELAPSED_TIME, metric.getOkMaxTime(), "Before reset  ok.max");
+        assertEquals(DEFAULT_ELAPSED_TIME, metric.getAllMaxTime(), "Before reset all.max");
+        assertEquals(2, metric.getHits(), "Before reset hits");
+        assertEquals(2000, metric.getSentBytes(), "Before reset sent bytes");
+        assertEquals(4000, metric.getReceivedBytes(), "Before reset received bytes");
 
         metric.resetForTimeInterval();
 
-        assertEquals(Double.NaN, metric.getOkMaxTime(), 0.0, "After reset in TIMED mode ok.max");
-        assertEquals(Double.NaN, metric.getAllMaxTime(), 0.0, "After reset in TIMED mode all.max");
-        assertEquals(0, metric.getHits(), 0.0, "After reset hits");
-        assertEquals(0, metric.getSentBytes(), 0.0, "After reset sent bytes");
-        assertEquals(0, metric.getReceivedBytes(), 0.0, "After reset received bytes");
+        assertEquals(Double.NaN, metric.getOkMaxTime(), "After reset in TIMED mode ok.max");
+        assertEquals(Double.NaN, metric.getAllMaxTime(), "After reset in TIMED mode all.max");
+        assertEquals(0, metric.getHits(), "After reset hits");
+        assertEquals(0, metric.getSentBytes(), "After reset sent bytes");
+        assertEquals(0, metric.getReceivedBytes(), "After reset received bytes");
     }
 
     @Test
@@ -132,19 +130,19 @@ public class SamplerMetricTimedModeTest {
         SampleResult sample = createSampleResultWithSubresults(false);
         assertEquals(true, TransactionController.isFromTransactionController(sample), "We are recognized as a TransactionController made sample");
         metric.addCumulated(sample);
-        assertEquals(DEFAULT_ELAPSED_TIME, metric.getKoMaxTime(), ALLOWED_DELTA, "Before reset  ko.max");
-        assertEquals(DEFAULT_ELAPSED_TIME, metric.getAllMaxTime(), ALLOWED_DELTA, "Before reset all.max");
-        assertEquals(1, metric.getFailures(), 0.0, "Before reset failures");
-        assertEquals(2000, metric.getSentBytes(), 0.0, "Before reset sent bytes");
-        assertEquals(4000, metric.getReceivedBytes(), 0.0, "Before reset received bytes");
+        assertEquals(DEFAULT_ELAPSED_TIME, metric.getKoMaxTime(), "Before reset  ko.max");
+        assertEquals(DEFAULT_ELAPSED_TIME, metric.getAllMaxTime(), "Before reset all.max");
+        assertEquals(1, metric.getFailures(), "Before reset failures");
+        assertEquals(2000, metric.getSentBytes(), "Before reset sent bytes");
+        assertEquals(4000, metric.getReceivedBytes(), "Before reset received bytes");
 
         metric.resetForTimeInterval();
 
-        assertEquals(Double.NaN, metric.getKoMaxTime(), 0.0, "After reset in TIMED mode ko.max");
-        assertEquals(Double.NaN, metric.getAllMaxTime(), 0.0, "After reset in TIMED mode all.max");
-        assertEquals(0, metric.getFailures(), 0.0, "After reset failures");
-        assertEquals(0, metric.getSentBytes(), 0.0, "After reset sent bytes");
-        assertEquals(0, metric.getReceivedBytes(), 0.0, "After reset received bytes");
+        assertEquals(Double.NaN, metric.getKoMaxTime(), "After reset in TIMED mode ko.max");
+        assertEquals(Double.NaN, metric.getAllMaxTime(), "After reset in TIMED mode all.max");
+        assertEquals(0, metric.getFailures(), "After reset failures");
+        assertEquals(0, metric.getSentBytes(), "After reset sent bytes");
+        assertEquals(0, metric.getReceivedBytes(), "After reset received bytes");
     }
 
 }

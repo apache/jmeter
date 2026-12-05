@@ -199,8 +199,8 @@ JMeter/RMI requires a connection from the client to the server. This will use th
 JMeter/RMI also requires a reverse connection in order to return sample results from the server to the client.<br/>
 These will use high-numbered ports. <br/>
 These ports can be controlled by jmeter property called <code>client.rmi.localport</code> in <code>jmeter.properties</code>.<br/>
-If this is non-zero, it will be used as the base for local port numbers for the client engine. At the moment JMeter will open
-up to three ports beginning with the port defined in <code>client.rmi.localport</code>.
+If this is non-zero, it will be used as the base for local port numbers for the client engine. At the moment JMeter will use
+two ports: the port defined in <code>client.rmi.localport</code> plus 1, and plus 2. The port defined in the property itself is not used.
 If there are any firewalls or other network filters between JMeter client and server,
 you will need to make sure that they are set up to allow the connections through.
 If necessary, use monitoring software to show what traffic is being generated.

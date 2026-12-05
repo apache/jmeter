@@ -36,6 +36,7 @@ import org.apache.jmeter.threads.JMeterContext;
 import org.apache.jmeter.threads.JMeterContextService;
 import org.apache.jmeter.threads.JMeterVariables;
 import org.apache.jmeter.util.JMeterUtils;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -131,6 +132,8 @@ public class TestStringtoFile extends JMeterTestCase {
         File file = new File(tempDir.toAbsolutePath() + "/output_ro.txt");
         try {
             assertTrue(file.createNewFile() && file.setWritable(false), file + " should be set read-only");
+            // Root ignores file permissions, so the write cannot fail
+            Assumptions.assumeFalse(file.canWrite(), "File is still writable, running as root?");
             String tempAbsolutePath = file.getAbsolutePath();
             function.setParameters(functionParams(tempAbsolutePath, STRING_TO_WRITE, "true", ENCODING));
             String returnValue = function.execute(result, null);

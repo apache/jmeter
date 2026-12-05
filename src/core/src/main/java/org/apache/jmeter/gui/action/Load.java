@@ -129,13 +129,17 @@ public class Load extends AbstractActionWithNoRunningTest {
                     }
                 }
                 final HashTree tree = SaveService.loadTree(f);
-                final boolean isTestPlan = insertLoadedTree(e.getID(), tree, merging);
+                final boolean isTestPlan = insertLoadedTree(e.getID(), tree, merging, setDetails);
 
                 // don't change name if merging
                 if (!merging && isTestPlan && setDetails) {
                     // TODO should setBaseForScript be called here rather than
                     // above?
                     guiPackage.setTestPlanFile(f.getAbsolutePath());
+                }
+                if (!merging && isTestPlan && !setDetails) {
+                    // Otherwise Save would write the new plan over the previously open file
+                    guiPackage.setTestPlanFile(null);
                 }
             } catch (NoClassDefFoundError ex) {// Allow for missing optional jars
                 reportError("Missing jar file. {}", ex, true);
@@ -155,7 +159,10 @@ public class Load extends AbstractActionWithNoRunningTest {
             } catch (Exception ex) {
                 reportError("Unexpected error. {}", ex, true);
             }
-            FileDialoger.setLastJFCDirectory(f.getParentFile().getAbsolutePath());
+            // Templates live in the JMeter installation or a temporary folder, where users don't keep plans
+            if (setDetails) {
+                FileDialoger.setLastJFCDirectory(f.getParentFile().getAbsolutePath());
+            }
             guiPackage.updateCurrentGui();
             guiPackage.getMainFrame().repaint();
         }
@@ -173,6 +180,11 @@ public class Load extends AbstractActionWithNoRunningTest {
      */
     // Does not appear to be used externally; called by #loadProjectFile()
     public static boolean insertLoadedTree(final int id, final HashTree tree, final boolean merging) throws IllegalUserActionException {
+        return insertLoadedTree(id, tree, merging, true);
+    }
+
+    private static boolean insertLoadedTree(final int id, final HashTree tree, final boolean merging,
+            final boolean fileBacked) throws IllegalUserActionException {
         if (tree == null) {
             throw new IllegalUserActionException("Empty TestPlan or error reading test plan - see log file");
         }
@@ -180,9 +192,8 @@ public class Load extends AbstractActionWithNoRunningTest {
 
         // If we are loading a new test plan, initialize the tree with the testplan node we are loading
         final GuiPackage guiInstance = GuiPackage.getInstance();
-        if(isTestPlan && !merging) {
-            // Why does this not call guiInstance.clearTestPlan() ?
-            // Is there a reason for not clearing everything?
+        final boolean replacingTestPlan = isTestPlan && !merging;
+        if (replacingTestPlan) {
             guiInstance.clearTestPlan((TestElement)tree.getArray()[0]);
         }
 
@@ -202,12 +213,16 @@ public class Load extends AbstractActionWithNoRunningTest {
         guiInstance.updateCurrentGui();
         guiInstance.getMainFrame().getTree().setSelectionPath(
                 new TreePath(((JMeterTreeNode) newTree.getArray()[0]).getPath()));
-        final HashTree subTree = guiInstance.getCurrentSubTree();
-        // Send different event whether we are merging a test plan into another test plan,
-        // or loading a testplan from scratch
-        ActionEvent actionEvent =
-            new ActionEvent(subTree.get(subTree.getArray()[subTree.size() - 1]), id,
+        final ActionEvent actionEvent;
+        // A plan without a file of its own has unsaved content, so it is not recorded as saved
+        if (replacingTestPlan && fileBacked) {
+            // Record the complete loaded plan, including its replacement root.
+            actionEvent = new ActionEvent(guiInstance, id, ActionNames.ADD_ALL);
+        } else {
+            final HashTree subTree = guiInstance.getCurrentSubTree();
+            actionEvent = new ActionEvent(subTree.get(subTree.getArray()[subTree.size() - 1]), id,
                     merging ? ActionNames.SUB_TREE_MERGED : ActionNames.SUB_TREE_LOADED);
+        }
 
         ActionRouter.getInstance().actionPerformed(actionEvent);
         final JTree jTree = guiInstance.getMainFrame().getTree();

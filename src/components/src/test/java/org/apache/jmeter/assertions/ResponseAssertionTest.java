@@ -216,6 +216,8 @@ public class ResponseAssertionTest {
         assertion.addTestString("NOTINSAMPLEDATA2");
         result = assertion.getResult(sample);
         assertFailed();
+        assertEquals("Test failed: text expected to contain /NOTINSAMPLEDATA/\t"
+                + "Test failed: text expected to contain /NOTINSAMPLEDATA2/\t", result.getFailureMessage());
         assertion.unsetOrType();
 
         assertion.clearTestStrings();
@@ -308,7 +310,122 @@ public class ResponseAssertionTest {
 
     }
 
-//TODO - need a lot more tests
+    @Test
+    public void testEqualsMatchAndContainsDiffer() throws Exception {
+        assertion.setTestFieldResponseCode();
+        assertion.addTestString("40");
+        assertion.setToEqualsType();
+        result = assertion.getResult(sample);
+        assertFailed();
+        assertion.setToMatchType();
+        result = assertion.getResult(sample);
+        assertFailed();
+        assertion.setToContainsType();
+        result = assertion.getResult(sample);
+        assertPassed();
+    }
+
+    @Test
+    public void testSubstringIsLiteralButContainsIsRegex() throws Exception {
+        assertion.setTestFieldResponseCode();
+        assertion.addTestString("4.1");
+        assertion.setToSubstringType();
+        result = assertion.getResult(sample);
+        assertFailed();
+        assertion.setToContainsType();
+        result = assertion.getResult(sample);
+        assertPassed();
+    }
+
+    @Test
+    public void testFailureMessageForCode() throws Exception {
+        assertion.setTestFieldResponseCode();
+        assertion.setToContainsType();
+        assertion.addTestString("200");
+        result = assertion.getResult(sample);
+        assertEquals("Test failed: code expected to contain /200/", result.getFailureMessage());
+    }
+
+    @Test
+    public void testFailureMessageForMessageNotMatch() throws Exception {
+        sample.setResponseMessage("OK");
+        assertion.setTestFieldResponseMessage();
+        assertion.setToMatchType();
+        assertion.setToNotType();
+        assertion.addTestString("O.");
+        result = assertion.getResult(sample);
+        assertEquals("Test failed: message expected not to match /O./", result.getFailureMessage());
+    }
+
+    @Test
+    public void testFailureMessageForRequestData() throws Exception {
+        sample.setSamplerData("a=1");
+        assertion.setTestFieldRequestData();
+        assertion.setToSubstringType();
+        assertion.addTestString("b=2");
+        result = assertion.getResult(sample);
+        assertEquals("Test failed: request data expected to contain /b=2/", result.getFailureMessage());
+    }
+
+    @Test
+    public void testFailureMessageForHeadersAndUrl() throws Exception {
+        assertion.setTestFieldResponseHeaders();
+        assertion.setToContainsType();
+        assertion.addTestString("nope");
+        result = assertion.getResult(sample);
+        assertEquals("Test failed: headers expected to contain /nope/", result.getFailureMessage());
+
+        assertion.setTestFieldRequestHeaders();
+        result = assertion.getResult(sample);
+        assertEquals("Test failed: request headers expected to contain /nope/", result.getFailureMessage());
+
+        assertion.setTestFieldURL();
+        assertion.setToNotType();
+        assertion.clearTestStrings();
+        assertion.addTestString("localhost");
+        result = assertion.getResult(sample);
+        assertEquals("Test failed: URL expected not to contain /localhost/", result.getFailureMessage());
+    }
+
+    @Test
+    public void testFailureMessageForEqualsShowsDiff() throws Exception {
+        assertion.setTestFieldResponseCode();
+        assertion.setToEqualsType();
+        assertion.addTestString("411");
+        result = assertion.getResult(sample);
+        assertEquals("Test failed: code expected to equal /\n\n"
+                + "****** received  : 4[[[0]]]1\n\n"
+                + "****** comparison: 4[[[1]]]1\n\n/", result.getFailureMessage());
+    }
+
+    @Test
+    public void testAssumeSuccessMarksSampleSuccessful() throws Exception {
+        sample.setSuccessful(false);
+        assertion.setTestFieldResponseCode();
+        assertion.addTestString("401");
+        result = assertion.getResult(sample);
+        assertFalse(sample.isSuccessful());
+
+        assertion.setAssumeSuccess(true);
+        assertTrue(assertion.getAssumeSuccess());
+        result = assertion.getResult(sample);
+        assertTrue(sample.isSuccessful());
+        assertPassed();
+    }
+
+    @Test
+    public void testUnsetOrType() throws Exception {
+        assertion.setToOrType();
+        assertTrue(assertion.isOrType());
+        assertion.unsetOrType();
+        assertFalse(assertion.isOrType());
+        // Without OR, one failing pattern fails the assertion.
+        assertion.setTestFieldResponseCode();
+        assertion.addTestString("401");
+        assertion.addTestString("200");
+        result = assertion.getResult(sample);
+        assertFailed();
+    }
 
     private void assertPassed() throws Exception{
         assertNull(result.getFailureMessage(), result.getFailureMessage());

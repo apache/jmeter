@@ -19,6 +19,7 @@ package org.apache.jmeter.extractor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.nio.charset.StandardCharsets;
@@ -356,6 +357,75 @@ class TestJSONPostProcessor {
         assertEquals("", vars.get("var1"), "Variable var1 should get the first (empty) default value");
         assertEquals("", vars.get("var2"), "Variable var2 should get the second (empty) default value");
         assertEquals("", vars.get("var3"), "Variable var3 should get the third (empty) default value");
+    }
+
+    private static JMeterVariables runOnVariable(String json, String path, String matchNumbers,
+            boolean computeConcatenation) {
+        JMeterContext context = JMeterContextService.getContext();
+        JSONPostProcessor processor = setupProcessor(context, matchNumbers, computeConcatenation);
+        JMeterVariables vars = new JMeterVariables();
+        processor.setDefaultValues("NONE");
+        processor.setJsonPathExpressions(path);
+        processor.setScopeVariable("contentvar");
+        context.setVariables(vars);
+        vars.put("contentvar", json);
+        processor.process();
+        return vars;
+    }
+
+    @Test
+    void testSingleMatchAllModeConcatenation() {
+        JMeterVariables vars = runOnVariable("[\"one\"]", "$[*]", "-1", true);
+        assertEquals("one", vars.get(VAR_NAME + "_1"));
+        assertEquals("one", vars.get(VAR_NAME + "_ALL"));
+        vars = runOnVariable("[\"one\"]", "$[*]", "-1", false);
+        assertEquals("one", vars.get(VAR_NAME + "_1"));
+        assertNull(vars.get(VAR_NAME + "_ALL"));
+    }
+
+    @Test
+    void testSingleMatchWithMatchNumberOneHasNoSuffix() {
+        JMeterVariables vars = runOnVariable("[\"one\"]", "$[*]", "1", true);
+        assertEquals("one", vars.get(VAR_NAME));
+        assertNull(vars.get(VAR_NAME + "_1"));
+        assertNull(vars.get(VAR_NAME + "_ALL"));
+        assertEquals("1", vars.get(VAR_NAME + "_matchNr"));
+    }
+
+    @Test
+    void testNoMatchConcatenationIsEmptyOnlyInAllMode() {
+        JMeterVariables vars = runOnVariable("[\"one\"]", "$.missing", "-1", true);
+        assertEquals("NONE", vars.get(VAR_NAME));
+        assertEquals("0", vars.get(VAR_NAME + "_matchNr"));
+        assertEquals("", vars.get(VAR_NAME + "_ALL"));
+        vars = runOnVariable("[\"one\"]", "$.missing", "0", true);
+        assertNull(vars.get(VAR_NAME + "_ALL"));
+    }
+
+    @Test
+    void testMatchNumberPicksItemOrDefault() {
+        JMeterVariables vars = runOnVariable("[\"one\", \"two\"]", "$[*]", "2", false);
+        assertEquals("two", vars.get(VAR_NAME));
+        vars = runOnVariable("[\"one\", \"two\"]", "$[*]", "3", false);
+        assertEquals("NONE", vars.get(VAR_NAME));
+        assertEquals("2", vars.get(VAR_NAME + "_matchNr"));
+    }
+
+    @Test
+    void testMismatchedArgumentCountsAreRejected() {
+        assertThrows(IllegalArgumentException.class, () -> runWithArguments("a;b", "$.a", "x;y"));
+        assertThrows(IllegalArgumentException.class, () -> runWithArguments("a;b", "$.a;$.b", "x"));
+    }
+
+    private static void runWithArguments(String refNames, String paths, String defaults) {
+        JMeterContext context = JMeterContextService.getContext();
+        JSONPostProcessor processor = setupProcessor(context, "1", false);
+        processor.setRefNames(refNames);
+        processor.setJsonPathExpressions(paths);
+        processor.setDefaultValues(defaults);
+        context.setVariables(new JMeterVariables());
+        context.setPreviousResult(createSampleResult("{\"a\":1,\"b\":2}"));
+        processor.process();
     }
 
     private static JSONPostProcessor setupProcessor(JMeterContext context, String matchNumbers) {

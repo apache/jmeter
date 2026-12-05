@@ -20,12 +20,16 @@ package org.apache.jmeter.extractor;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.net.URL;
+
 import org.apache.jmeter.samplers.SampleResult;
 import org.apache.jmeter.threads.JMeterContext;
 import org.apache.jmeter.threads.JMeterContextService;
 import org.apache.jmeter.threads.JMeterVariables;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 public class TestBoundaryExtractor {
 
@@ -52,6 +56,47 @@ public class TestBoundaryExtractor {
         vars = new JMeterVariables();
         jmctx.setVariables(vars);
         jmctx.setPreviousResult(result);
+    }
+
+    private String extractFrom(String field, String left, String right) {
+        extractor.setUseField(field);
+        extractor.setLeftBoundary(left);
+        extractor.setRightBoundary(right);
+        extractor.setMatchNumber(1);
+        extractor.setDefaultValue("NONE");
+        extractor.process();
+        return vars.get("regVal");
+    }
+
+    @Test
+    public void testEachFieldIsReadFromTheRightPlace() throws Exception {
+        result.setURL(new URL("http://example.com/path?id=42"));
+        result.setRequestHeaders("ReqH: rv");
+        assertEquals("Value1", extractFrom(RegexExtractor.USE_HDRS, "Header1: ", "\n"));
+        assertEquals("rv", extractFrom(RegexExtractor.USE_REQUEST_HDRS, "ReqH: ", ""));
+        assertEquals("bc", extractFrom(RegexExtractor.USE_CODE, "a", "d"));
+        assertEquals("quick", extractFrom(RegexExtractor.USE_MESSAGE, "The ", " brown"));
+        assertEquals("42", extractFrom(RegexExtractor.USE_URL, "id=", ""));
+        assertEquals("xmlext", extractFrom(RegexExtractor.USE_BODY, "<company-", "-query"));
+        // Body text is not searched when another field is chosen.
+        assertEquals("NONE", extractFrom(RegexExtractor.USE_CODE, "<company-", "-query"));
+    }
+
+    @Test
+    public void testUnescapedBodyIsUnescaped() {
+        result.setResponseData("x=&lt;v&gt;", null);
+        assertEquals("v", extractFrom(RegexExtractor.USE_BODY_UNESCAPED, "<", ">"));
+        assertEquals("NONE", extractFrom(RegexExtractor.USE_BODY, "<", ">"));
+    }
+
+    @Test
+    public void testRandomMatchWithNoMatchGivesDefault() {
+        extractor.setLeftBoundary("[");
+        extractor.setRightBoundary("]");
+        extractor.setMatchNumber(0);
+        extractor.setDefaultValue("NONE");
+        extractor.process();
+        assertEquals("NONE", vars.get("regVal"));
     }
 
     @Test
@@ -107,5 +152,25 @@ public class TestBoundaryExtractor {
         assertNull(vars.get("varname"), "Non indexed variable name should be null");
         assertEquals("on", vars.get("varname_1"), "First match is incorrect");
         assertEquals("1", vars.get("varname_matchNr"), "MatchNumber is incorrect");
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = {"'',''", "o,''", "'',e"})
+    public void testEmptyBoundaryMatchNumberTwoGivesDefaultInEveryScope(String left, String right) {
+        // An empty boundary gives at most one match, so Match No. 2 must fall back to the default
+        result.setResponseData("one", null);
+        vars.put("content", "one");
+        extractor.setLeftBoundary(left);
+        extractor.setRightBoundary(right);
+        extractor.setMatchNumber(2);
+        extractor.setDefaultValue("NOT_FOUND");
+        extractor.setRefName("varname");
+
+        extractor.process();
+        assertEquals("NOT_FOUND", vars.get("varname"), "sample scope");
+
+        extractor.setScopeVariable("content");
+        extractor.process();
+        assertEquals("NOT_FOUND", vars.get("varname"), "variable scope");
     }
 }

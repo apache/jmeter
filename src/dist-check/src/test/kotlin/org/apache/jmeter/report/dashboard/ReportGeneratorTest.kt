@@ -21,6 +21,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import org.apache.jmeter.junit.JMeterTestCase
 import org.apache.jmeter.util.JMeterUtils
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
@@ -37,6 +38,14 @@ class ReportGeneratorTest : JMeterTestCase() {
     @TempDir
     lateinit var testDirectory: File
 
+    @TempDir
+    lateinit var reportTempDirectory: File
+
+    @BeforeEach
+    fun useTempDirectoryForReportFiles() {
+        JMeterUtils.setProperty("jmeter.reportgenerator.temp_dir", File(reportTempDirectory, "temp").absolutePath)
+    }
+
     /**
      * Combine the given path parts to one path with the correct path separator of the current platform.
      * The current JMeter bin directory will be prepended to the path.
@@ -50,26 +59,25 @@ class ReportGeneratorTest : JMeterTestCase() {
     @Test
     @OptIn(ExperimentalPathApi::class)
     fun `check that report generation succeeds from read-only templates`() {
-        val roTemplate = Files.createTempDirectory("report-template-ro")
+        val roTemplate = Files.createTempDirectory(reportTempDirectory.toPath(), "report-template-ro")
         Path.of(combine("report-template")).copyToRecursively(
             roTemplate,
             followLinks = false,
             overwrite = true,
         )
-        Files.walk(roTemplate).forEach { p -> p.toFile().setReadOnly() }
+        Files.walk(roTemplate).use { it.forEach { p -> p.toFile().setReadOnly() } }
         JMeterUtils.setProperty("jmeter.reportgenerator.exporter.html.property.template_dir", roTemplate.absolutePathString())
-        val roReport = Files.createTempDirectory("report-from-ro-template")
 
         val mapper = ObjectMapper()
         val expected = ReportGenerator::class.java.getResource("/org/apache/jmeter/gui/report/HTMLReportExpect.json")
         val expectedRoot = mapper.readTree(expected)
 
-        JMeterUtils.setProperty("jmeter.reportgenerator.outputdir", roReport.absolutePathString())
+        JMeterUtils.setProperty("jmeter.reportgenerator.outputdir", testDirectory.absolutePath)
         val reportGenerator = ReportGenerator(
             combine("testfiles", "HTMLReportTestFile.csv"), null
         )
         reportGenerator.generate()
-        val statistics = File(roReport.toFile(), "statistics.json")
+        val statistics = File(testDirectory, "statistics.json")
         val actualRoot = mapper.readTree(statistics)
 
         assertEquals(expectedRoot, actualRoot, "test report json file")

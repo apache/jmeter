@@ -33,7 +33,10 @@
 When using JMeter you will usually follow this process:
 <subsection name="&sect-num;.0.1 Test plan building" anchor="test_plan_building">
 <p>To do that, you will <a href="get-started.html#running">run JMeter in GUI Mode.</a><br/>
-Then you can either choose to record the application from a browser, or native application.
+You can record HTTP/HTTPS traffic from a browser or a native application that is configured to use JMeter's proxy
+(see <a href="jmeter_proxy_step_by_step.html">Recording with the HTTP(S) Test Script Recorder</a>).
+When the test runs, JMeter replays these requests at protocol level; it does not launch the application or simulate its user interface.
+See also <a href="../index.html">JMeter is not a browser</a>.
 You can use for that the menu <menuchoice><guimenuitem>File</guimenuitem><guimenuitem>Templates...</guimenuitem><guimenuitem>Recording</guimenuitem></menuchoice><br/>
 </p>
 <p>
@@ -74,7 +77,7 @@ Once your Load Test is finished, you can use the HTML report to analyze your loa
 
 <subsection name="&sect-num;.0.4 Let's start" anchor="lets_start">
 <p>The easiest way to begin using JMeter is to first
-<a href="http://jmeter.apache.org/download_jmeter.cgi">download the latest production release</a> and install it.
+<a href="https://jmeter.apache.org/download_jmeter.cgi">download the latest production release</a> and install it.
 The release contains all of the files you need to build and run most types of tests,
 e.g. Web (HTTP/HTTPS), FTP, JDBC, LDAP, Java, JUnit and more.</p>
 <p>If you want to perform JDBC testing,
@@ -142,7 +145,7 @@ on JMeter wiki.</p>
 </subsection>
 
 <subsection name="&sect-num;.2.2 SAX XML Parser" anchor="opt_sax">
-<p>JMeter comes with Apache's <a href="https://xerces.apache.org/">Xerces XML parser</a>. You have the option of telling JMeter
+<p>JMeter comes with Apache's <a href="https://xerces.apache.org/xerces2-j/">Xerces XML parser</a>. You have the option of telling JMeter
 to use a different XML parser. To do so, include the classes for the third-party parser in JMeter's <a href="#classpath">classpath</a>,
 and update the <a href="#configuring_jmeter">jmeter.properties</a> file with the full classname of the parser
 implementation.</p>
@@ -207,7 +210,7 @@ See the <a href="#classpath">JMeter Classpath</a> section for more details on in
 
 <section name="&sect-num;.3 Installation" anchor="install">
 
-<p>We recommend that most users run the <a href="http://jmeter.apache.org/download_jmeter.cgi">latest release</a>.</p>
+<p>We recommend that most users run the <a href="https://jmeter.apache.org/download_jmeter.cgi">latest release</a>.</p>
 <p>To install a release build, simply unzip the zip/tar file into the directory
 where you want JMeter to be installed.  Provided that you have a JRE/JDK correctly installed
 and the <code>JAVA_HOME</code> environment variable set, there is nothing more for you to do.</p>
@@ -225,7 +228,6 @@ apache-jmeter-X.Y/lib/
 apache-jmeter-X.Y/lib/ext
 apache-jmeter-X.Y/lib/junit
 apache-jmeter-X.Y/licenses
-apache-jmeter-X.Y/docs
 </source>
 You can rename the parent directory (i.e. <code>apache-jmeter-X.Y</code>) if you want, but do not change any of the sub-directory names.
 </p>
@@ -279,7 +281,7 @@ jmeter -t test.jmx &hellip;
 <p>The following environment variables can be defined:</p>
 <dl>
 <dt><code>DDRAW</code></dt><dd>JVM options to influence usage of direct draw, e.g. <code>-Dsun.java2d.ddscale=true</code>. Default is empty.</dd>
-<dt><code>GC_ALGO</code></dt><dd>JVM garbage collector options. Defaults to <code>-XX:+UseG1GC -XX:MaxGCPauseMillis=250 -XX:G1ReservePercent=20</code></dd>
+<dt><code>GC_ALGO</code></dt><dd>JVM garbage collector options. Defaults to <code>-XX:+UseG1GC -XX:MaxGCPauseMillis=100 -XX:G1ReservePercent=20</code></dd>
 <dt><code>HEAP</code></dt><dd>JVM memory settings used when starting JMeter. Defaults to <code>-Xms1g -Xmx1g -XX:MaxMetaspaceSize=256m</code></dd>
 <dt><code>JMETER_BIN</code></dt><dd>JMeter bin directory (must end in <code>\</code>). Value will have been guessed, when <code>setenv.bat</code> is called.</dd>
 <dt><code>JMETER_COMPLETE_ARGS</code></dt><dd>If set indicates, that <code>JVM_ARGS</code> and <code>JMETER_OPTS</code> are to be used, only. All other options like <code>HEAP</code> and <code>GC_ALGO</code> will be ignored. Default is empty.</dd>
@@ -325,8 +327,8 @@ export JMETER_LANGUAGE=" "
 
 <p>The following environment variables can be defined:</p>
 <dl>
-<dt><code>GC_ALGO</code></dt><dd>Java runtime options to specify JVM garbage collection algorithm. Defaults to <code>-XX:+UseG1GC -XX:MaxGCPauseMillis=250 -XX:G1ReservePercent=20</code></dd>
-<dt><code>HEAP</code></dt><dd>Java runtime options for memory management used when JMeter is started. Defaults to <code>-Xms1g -Xmx1g -X:MaxMetaspaceSize=256m</code></dd>
+<dt><code>GC_ALGO</code></dt><dd>Java runtime options to specify JVM garbage collection algorithm. Defaults to <code>-XX:+UseG1GC -XX:MaxGCPauseMillis=100 -XX:G1ReservePercent=20</code></dd>
+<dt><code>HEAP</code></dt><dd>Java runtime options for memory management used when JMeter is started. Defaults to <code>-Xms1g -Xmx1g -XX:MaxMetaspaceSize=256m</code></dd>
 <dt><code>JAVA_HOME</code></dt><dd>Must point at your Java Development Kit installation. Required to run the with the "<code>debug</code>" argument. On some OSes it JMeter will try its best to guess the location of the JVM.</dd>
 <dt><code>JMETER_COMPLETE_ARGS</code></dt><dd>If set indicates, that <code>JVM_ARGS</code> and <code>JMETER_OPTS</code> are to be used, only. All other options like <code>HEAP</code> and <code>GC_ALGO</code> will be ignored. Default is empty.</dd>
 <dt><code>JMETER_HOME</code></dt><dd>May point to your JMeter install dir. If empty it will be set relative to the <code>jmeter</code> script.</dd>
@@ -361,8 +363,7 @@ Other jars (such as JDBC, JMS implementations and any other support libraries ne
 should be placed in the <code>lib</code> directory - not the <code>lib/ext</code> directory,
 or added to <code>user.classpath</code>.</p>
 <note>JMeter will only find <code>.jar</code> files, not <code>.zip</code>.</note>
-<p>You can also install utility Jar files in <code>$JAVA_HOME/jre/lib/ext</code>, or you can set the
-property <code>user.classpath</code> in <code>jmeter.properties</code></p>
+<p>You can also set the property <code>user.classpath</code> in <code>jmeter.properties</code></p>
 <p>Note that setting the <code>CLASSPATH</code> environment variable will have no effect.
 This is because JMeter is started with "<code>java -jar</code>",
 and the java command silently ignores the <code>CLASSPATH</code> variable, and the <code>-classpath</code>/<code>-cp</code>
@@ -428,7 +429,7 @@ If the proxy host and port are provided, then JMeter sets the following System p
 </ul>
 <p>
 The user and password used for a proxy can be given by the System properties <code>http.proxyUser</code>
-and <code>http.proxyUser</code>. They will get overridden by the above arguments or values set in the
+and <code>http.proxyPass</code>. They will get overridden by the above arguments or values set in the
 HTTP Samplers.
 </p>
 <p>
@@ -537,7 +538,7 @@ jmeter -Duser.dir=/home/mstover/jmeter_stuff \
 <subsection name="&sect-num;.4.7 Logging and error messages" anchor="logging">
     <note>
     Since 3.2, JMeter logging is not configured through properties file(s) such as <code>jmeter.properties</code> any more,
-    but it is configured through a <a href="http://logging.apache.org/log4j/2.x/" target="_blank">Apache Log4j 2</a> configuration file
+    but it is configured through a <a href="https://logging.apache.org/log4j/2.x/" target="_blank">Apache Log4j 2</a> configuration file
     (<code>log4j2.xml</code> in the directory from which JMeter was launched, by default) instead.
     Also, every code including JMeter and plugins MUST use <a href="https://www.slf4j.org/" target="_blank">SLF4J</a> library
     to leave logs since 3.2.
@@ -600,7 +601,7 @@ jmeter -Duser.dir=/home/mstover/jmeter_stuff \
   </Loggers>]]></source>
     <p>
         For more detail on how to configure <code>log4j2.xml</code> file,
-        please see <a href="http://logging.apache.org/log4j/2.x/manual/configuration.html" target="_blank">Apache Log4j 2 Configuration</a> page.
+        please see <a href="https://logging.apache.org/log4j/2.x/manual/configuration.html" target="_blank">Apache Log4j 2 Configuration</a> page.
     </p>
     <p>
         Log level for specific categories or root logger can be overridden directly on the command line (instead of modifying <code>log4j2.xml</code>) as well.
@@ -723,6 +724,14 @@ LoggerFactory.getLogger(Foo.class);</source>
         to define the log file using the test plan name,
         e.g. for the test plan <code>Test27.jmx</code> the log file is set to <code>Test27.log</code>.
         </p>
+        <p>
+        The default <code>log4j2.xml</code> reads the log file name from the <code>jmeter.logfile</code> system property.
+        Logging is initialised before <code>system.properties</code> (or a file given with <code>-S</code>) is loaded,
+        so setting <code>jmeter.logfile</code> in those files has no effect.
+        Use the <code>-j</code> option, or pass <code>-Djmeter.logfile=/path/to/file.log</code> to the JVM through
+        <code>JVM_ARGS</code>, for example in <code>setenv.sh</code> or <code>setenv.bat</code>.
+        A <code>-D</code> option given to JMeter itself (after the <code>jmeter</code> command) is also applied too late.
+        </p>
         <p>When running on Windows, the file may appear as just <b>jmeter</b> unless you have set Windows to show file extensions.
         [Which you should do anyway, to make it easier to detect viruses and other nasties that pretend to be text files &hellip;]
         </p>
@@ -766,6 +775,8 @@ These are shown below.</p>
         run JMeter in nongui mode
     -s, --server
         run the JMeter server
+    -E, --proxyScheme &lt;argument&gt;
+        Set a proxy scheme to use for the proxy server
     -H, --proxyHost &lt;argument&gt;
         Set a proxy server for JMeter to use
     -P, --proxyPort &lt;argument&gt;
