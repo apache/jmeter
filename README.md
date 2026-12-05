@@ -10,7 +10,7 @@ By The Apache Software Foundation
 [![Stack Overflow](https://img.shields.io/:stack%20overflow-jmeter-brightgreen.svg)](https://stackoverflow.com/questions/tagged/jmeter)
 [![Maven Central](https://img.shields.io/maven-central/v/org.apache.jmeter/ApacheJMeter.svg?label=Maven%20Central)](https://search.maven.org/artifact/org.apache.jmeter/ApacheJMeter)
 [![Javadocs](https://www.javadoc.io/badge/org.apache.jmeter/ApacheJMeter_core.svg)](https://www.javadoc.io/doc/org.apache.jmeter/ApacheJMeter_core)
-[![Twitter](https://img.shields.io/twitter/url/https/github.com/apache/jmeter.svg?style=social)](https://twitter.com/intent/tweet?text=Powerful%20load%20testing%20with%20Apache%20JMeter:&url=https://jmeter.apache.org)
+[![X](https://img.shields.io/badge/X-Follow%20%40ApacheJMeter-000000?logo=x)](https://x.com/ApacheJMeter)
 
 ## What Is It?
 
@@ -32,7 +32,7 @@ simultaneous sampling of different functions by separate thread groups.
 
 Ability to load and performance test many applications/server/protocol types:
 
-- Web - HTTP, HTTPS (Java, NodeJS, PHP, ASP.NET,...)
+- Web - HTTP, HTTPS (HTTP/1.1, HTTP/2) (Java, NodeJS, PHP, ASP.NET, ...)
 - SOAP / REST Webservices
 - FTP
 - Database via JDBC
@@ -51,7 +51,7 @@ Fully featured Test IDE that allows fast Test Plan **recording**
 ### Command Line
 
 [Command-line mode (Non GUI / headless mode)](https://jmeter.apache.org/usermanual/get-started.html#non_gui)
-to load test from any Java compatible OS (Linux, Windows, Mac OSX, ...)
+to load test from any Java compatible OS (Linux, Windows, macOS, ...)
 
 ### Reporting
 
@@ -67,7 +67,7 @@ into 3rd party databases like InfluxDB or Graphite
 ### Correlation
 
 Easy correlation through ability to extract data from most popular response formats,
-[HTML](https://jmeter.apache.org/usermanual/component_reference.html#CSS/JQuery_Extractor),
+[HTML](https://jmeter.apache.org/usermanual/component_reference.html#CSS_Selector_Extractor),
 [JSON](https://jmeter.apache.org/usermanual/component_reference.html#JSON_Extractor),
 [XML](https://jmeter.apache.org/usermanual/component_reference.html#XPath_Extractor) or
 [any textual format](https://jmeter.apache.org/usermanual/component_reference.html#Regular_Expression_Extractor)
@@ -76,7 +76,7 @@ Easy correlation through ability to extract data from most popular response form
 
 - Pluggable Samplers allow unlimited testing capabilities.
 - **Scriptable Samplers** (JSR223-compatible languages like Groovy).
-- Several load statistics can be chosen with **pluggable tiers**.
+- Several load statistics can be chosen with **pluggable timers**.
 - Data analysis and **visualization plugins** allow great extensibility and personalization.
 - Functions can be used to provide dynamic input to a test or provide data manipulation.
 - Easy Continuous Integration via 3rd party Open Source libraries for Maven, Gradle and Jenkins.
@@ -92,8 +92,8 @@ The following requirements exist for running Apache JMeter:
 
 - Java Interpreter:
 
-  A fully compliant Java 17 Runtime Environment is required
-  for Apache JMeter to execute. A JDK with `keytool` utility is better suited
+  Java 17 or later is required for Apache JMeter 6.0 to execute
+  (Java 21 or later is recommended). A JDK with `keytool` utility is better suited
   for Recording HTTPS websites.
 
 - Optional jars:
@@ -224,7 +224,7 @@ Alternatively, you could get Gradle to start the GUI:
 
 ## Developer Information
 
-Building and contributing is explained in details at
+Building and contributing is explained in detail at
 [building JMeter](https://jmeter.apache.org/building.html)
 and [CONTRIBUTING.md](CONTRIBUTING.md). More information on the tasks available for
 building JMeter with Gradle is available in [gradle.md](gradle.md).
