@@ -39,7 +39,7 @@ To construct the Test Plan, you will use the following elements:
 <complink name="JDBC Request"/>, <complink name="Summary Report"/>.</p>
 
 <note>This example uses the MySQL database driver.
-To use this driver, its containing <code>.jar</code> file (ex. <code>mysql-connector-java-X.X.X-bin.jar</code>) must be copied to the JMeter
+To use this driver, its containing <code>.jar</code> file (e.g., <code>mysql-connector-j-X.X.X.jar</code>) must be copied to the JMeter
 <code>./lib</code> directory (see <a href="get-started.html#classpath">JMeter's Classpath</a>
 for more details).</note>
 
@@ -51,11 +51,12 @@ for more details).</note>
 tells JMeter the number of users you want to simulate, how often the users should
 send requests, and how many requests they should send.</p>
 
-<p>Go ahead and add the ThreadGroup element by first selecting the Test Plan,
+<p>Go ahead and add the Thread Group element by first selecting the Test Plan,
 clicking your right mouse button to get the <code>Add</code> menu, and then select
 <menuchoice>
   <guimenuitem>Add</guimenuitem>
-  <guimenuitem>ThreadGroup</guimenuitem>
+  <guimenuitem>Threads (Users)</guimenuitem>
+  <guimenuitem>Thread Group</guimenuitem>
 </menuchoice>.</p>
 
 <p>You should now see the Thread Group element under Test Plan. If you do not
@@ -136,7 +137,7 @@ More than one JDBC Request can refer to the same pool.
 <figure image="jdbctest/jdbc-config.png">
 Figure &sect-num;.3. JDBC Configuration</figure>
 
-<p>Selecting the JDBC Users element again. Click your right mouse button
+<p>Select the JDBC Users element again. Click your right mouse button
 to get the <b>Add</b> menu, and then select <menuchoice>
   <guimenuitem>Add</guimenuitem>
   <guimenuitem>Sampler</guimenuitem>
@@ -147,8 +148,8 @@ Then, select this new element to view its Control Panel (see Figure &sect-num;.4
 <figure image="jdbctest/JDBCRequest.png">
 Figure &sect-num;.4. JDBC Request</figure>
 
-<p>In our Test Plan, we will make two JDBC requests. The first one is for
-select all 'Running' VM instances, and the second is to select 'Expunging' VM instance (obviously you should
+<p>In our Test Plan, we will make two JDBC requests. The first one is to
+select all 'Running' VM instances, and the second is to select 'Expunging' VM instances (obviously you should
 change these to examples appropriate for your particular database). These
 are illustrated below.</p>
 
@@ -177,6 +178,11 @@ Figure &sect-num;.6):
 
 <figure image="jdbctest/JDBCRequest3.png">
 Figure &sect-num;.6. JDBC Request for the second request</figure>
+
+<note>When testing queries that return large result sets, note that <b>Limit ResultSet</b>
+only limits the number of rows JMeter reads and processes client-side. To also cap the number of
+rows returned by the database (via <code>Statement.setMaxRows()</code>), set the
+<b>Statement Max Rows</b> field (introduced in JMeter 6.0).</note>
 
 </section>
 
