@@ -560,6 +560,8 @@ public class HTTPHC5Impl extends HTTPHCAbstractImpl {
             }
             result.sampleEnd();
             currentRequest = null;
+            // After sampleEnd, so the wait does not count in the elapsed time
+            AsyncConnectionRelease.await(context);
 
             updateResult(response, request, result);
             HC5SentRequest.report(request, context, result);
@@ -1245,6 +1247,7 @@ public class HTTPHC5Impl extends HTTPHCAbstractImpl {
                 .setIOReactorConfig(IOReactorConfig.custom().setIoThreadCount(1).build())
                 .setThreadFactory(threadsSharingContext(jmeterContext));
         AsyncResponseTimeout.install(builder);
+        AsyncConnectionRelease.install(builder);
         if (HTTP_2_MULTIPLEXING) {
             // A connection bound to a user token cannot be shared, and HTTP/2 has no connection scoped state anyway
             builder.disableConnectionState();
@@ -1305,6 +1308,7 @@ public class HTTPHC5Impl extends HTTPHCAbstractImpl {
             org.apache.hc.client5.http.classic.methods.HttpUriRequestBase request, HttpClientContext context)
             throws IOException {
         AsyncResponseTimeout responseTimeout = AsyncResponseTimeout.attach(request.getConfig(), context);
+        AsyncConnectionRelease.attach(context);
         RequestBody requestBody = createRequestBody(request);
         try {
             Future<ClassicHttpResponse> responseFuture = client.execute(requestBody.producer,
