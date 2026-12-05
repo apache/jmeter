@@ -31,7 +31,7 @@
     <section name="Download Apache JMeter">
       <p>
         We recommend you use a mirror to download our release
-        builds, but you <strong>must</strong> <a href="http://www.apache.org/info/verification.html">verify the integrity</a> of
+        builds, but you <strong>must</strong> <a href="https://www.apache.org/info/verification.html">verify the integrity</a> of
         the downloaded files using signatures downloaded from our main
         distribution directories. Recent releases (48 hours) may not yet
         be available from all the mirrors.
@@ -69,11 +69,11 @@
         The <code>KEYS</code> link links to the code signing keys used to sign the product.
         The <code>PGP</code> link downloads the OpenPGP compatible signature from our main site.
         The <code>SHA-512</code> link downloads the sha512 checksum from the main site.
-        Please <a href="http://www.apache.org/info/verification.html">verify the integrity</a>
+        Please <a href="https://www.apache.org/info/verification.html">verify the integrity</a>
         of the downloaded file.
       </p>
       <p>
-      For more information concerning Apache JMeter, see the <a href="http://jmeter.apache.org/">Apache JMeter</a> site.
+      For more information concerning Apache JMeter, see the <a href="https://jmeter.apache.org/">Apache JMeter</a> site.
       </p>
       <p>
       <a href="https://www.apache.org/dist/jmeter/KEYS">KEYS</a>
@@ -122,7 +122,7 @@
     <section name="Verification of downloads">
     <p>
     It is essential that you verify the integrity of the downloaded files using the PGP signature.
-    Please read <a href="http://www.apache.org/info/verification.html">Verifying Apache Software Foundation Releases</a> for more information on why you should verify our releases.
+    Please read <a href="https://www.apache.org/info/verification.html">Verifying Apache Software Foundation Releases</a> for more information on why you should verify our releases.
     </p>
     </section>
 </body>
