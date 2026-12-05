@@ -1065,11 +1065,15 @@ Remember to include any necessary quotes for text strings and JMeter variables t
 </description>
 
 <properties>
-        <property name="String to split" required="Yes">A delimited string, e.g. "<code>a|b|c</code>"</property>
+        <property name="String to split" required="Yes">A delimited string, e.g. "<code>a|b|c</code>".
+        If you pass a literal string containing commas directly, escape each comma with <code>\,</code>
+        (for example, <code>${__split(a\,b\,c,VAR)}</code>) because unescaped commas separate function arguments.
+        If the string is stored in a JMeter variable (e.g. <code>VAR</code>=<code>a,b,c</code>), pass <code>${VAR}</code>
+        directly (<code>${__split(${VAR},VAR)}</code>) without escaping commas.</property>
         <property name="Name of variable" required="Yes">A reference name for reusing the value
                computed by this function.</property>
         <property name="Delimiter" required="No">The delimiter character, e.g. <code>|</code>.
-If omitted, <code>,</code> is used. Note that <code>,</code> would need to be specified as <code>\,</code>.
+If omitted or empty, <code>,</code> is used. Note that if specified explicitly, <code>,</code> must be escaped as <code>\,</code>.
 </property>
 
 </properties>
