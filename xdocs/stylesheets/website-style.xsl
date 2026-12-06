@@ -146,10 +146,7 @@
         </main>
         <div class="footer">
           <div class="copyright">
-            Copyright &copy;
-            1999 &ndash;
-            <xsl:value-of select="$year" />
-            , Apache Software Foundation
+            Copyright &copy; 1999 &ndash; <xsl:value-of select="$year" />, Apache Software Foundation
           </div>
           <div class="trademarks">Apache, Apache JMeter, JMeter, the Apache
             feather, and the Apache JMeter logo are
