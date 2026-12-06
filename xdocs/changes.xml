@@ -192,6 +192,7 @@ Summary
   <h3>JDBC Sampler</h3>
   <ul>
     <li><pr>6861</pr><issue>6345</issue>Separate the JDBC statement's maximum row limit from the client-side <code>Limit ResultSet</code> option, so users can limit rows read by JMeter without allowing the JDBC driver or database to optimize away query work.</li>
+    <li><issue>6106</issue>Return the text of <code>CLOB</code> columns in the response and the variables of the JDBC Request, instead of a string like <code>oracle.sql.CLOB@1b2c3d</code>. CLOBs larger than <code>jdbcsampler.max_retain_result_size</code> are cut off, and reading such a CLOB from a callable statement no longer fails, as it used to start at position 0 instead of 1.</li>
   </ul>
 
  <!--  =================== Thanks =================== -->
