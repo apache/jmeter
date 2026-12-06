@@ -21,14 +21,18 @@ package org.apache.jmeter.assertions;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import java.nio.charset.Charset;
 import java.util.Locale;
+import java.util.stream.Stream;
 
 import org.apache.jmeter.samplers.SampleResult;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class TestJSONPathAssertion {
 
@@ -346,6 +350,39 @@ class TestJSONPathAssertion {
         AssertionResult result = instance.getResult(samplerResult);
         assertEquals(expResult.getName(), result.getName());
         assertFalse(result.isFailure());
+    }
+
+    static Stream<Arguments> failureMessages() {
+        return Stream.of(
+                arguments("{\"age\": \"8\"}", "8",
+                        "Value in json path '$.age' expected to be number '8', but found string '8'"),
+                arguments("{\"age\": 8}", "\"8\"",
+                        "Value in json path '$.age' expected to be string '\"8\"', but found number '8'"),
+                arguments("{\"age\": \"true\"}", "true",
+                        "Value in json path '$.age' expected to be boolean 'true', but found string 'true'"),
+                arguments("{\"age\": [7]}", "8",
+                        "Value in json path '$.age' expected to be number '8', but found array '[7]'"),
+                arguments("{\"age\": 8}", "9",
+                        "Value in json path '$.age' expected to be '9', but found '8'"),
+                arguments("{\"age\": \"8\"}", "\"9\"",
+                        "Value in json path '$.age' expected to be '\"9\"', but found '8'")
+        );
+    }
+
+    @ParameterizedTest
+    @MethodSource("failureMessages")
+    void testGetResult_failureMessageNamesTypes(String data, String expectedValue, String expectedMessage) {
+        SampleResult samplerResult = new SampleResult();
+        samplerResult.setResponseData(data.getBytes(Charset.defaultCharset()));
+
+        JSONPathAssertion instance = new JSONPathAssertion();
+        instance.setJsonPath("$.age");
+        instance.setJsonValidationBool(true);
+        instance.setIsRegex(false);
+        instance.setExpectedValue(expectedValue);
+        AssertionResult result = instance.getResult(samplerResult);
+        assertTrue(result.isFailure());
+        assertEquals(expectedMessage, result.getFailureMessage());
     }
 
     @Test
