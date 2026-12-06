@@ -17,12 +17,13 @@
 
 package org.apache.jmeter.visualizers;
 
+import org.apache.jmeter.gui.util.JSR223Completion;
 import org.apache.jmeter.util.JSR223BeanInfoSupport;
 
 public class JSR223ListenerBeanInfo extends JSR223BeanInfoSupport {
 
     public JSR223ListenerBeanInfo() {
-        super(JSR223Listener.class);
+        super(JSR223Listener.class, JSR223Completion.Binding.SAMPLE_EVENT, JSR223Completion.Binding.LISTENER_SAMPLE_RESULT);
     }
 
 }

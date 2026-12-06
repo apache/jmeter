@@ -17,11 +17,12 @@
 
 package org.apache.jmeter.protocol.java.sampler;
 
+import org.apache.jmeter.gui.util.JSR223Completion;
 import org.apache.jmeter.util.JSR223BeanInfoSupport;
 
 public class JSR223SamplerBeanInfo extends JSR223BeanInfoSupport {
 
     public JSR223SamplerBeanInfo() {
-        super(JSR223Sampler.class);
+        super(JSR223Sampler.class, JSR223Completion.Binding.SAMPLE_RESULT);
     }
 }

@@ -17,7 +17,11 @@
 
 package org.apache.jmeter.util;
 
+import java.beans.IndexedPropertyDescriptor;
+import java.beans.IntrospectionException;
+import java.beans.PropertyDescriptor;
 import java.util.Arrays;
+import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.ListResourceBundle;
@@ -28,6 +32,7 @@ import java.util.ResourceBundle;
 import javax.script.ScriptEngineFactory;
 import javax.script.ScriptEngineManager;
 
+import org.apache.jmeter.gui.util.JSR223Completion;
 import org.apache.jmeter.testbeans.TestBean;
 
 /**
@@ -82,8 +87,68 @@ public abstract class JSR223BeanInfoSupport extends ScriptingBeanInfoSupport {
         }
     };
 
+    // BeanInfoSupport calls getPropertyDescriptors() while its constructor runs.
+    // Do not initialize this field explicitly: that would overwrite the cache after super().
+    private PropertyDescriptor[] propertyDescriptors;
+
+    /**
+     * Preserve the original JVM constructor for already-compiled plugins.
+     *
+     * @param beanClass class of the TestBean
+     */
     protected JSR223BeanInfoSupport(Class<? extends TestBean> beanClass) {
+        this(beanClass, new JSR223Completion.Binding[0]);
+    }
+
+    protected JSR223BeanInfoSupport(Class<? extends TestBean> beanClass, JSR223Completion.Binding... bindings) {
         super(beanClass, LANGUAGE_TAGS, NAME_BUNDLE);
+        if (bindings.length > 0) {
+            property("script").setValue(JSR223Completion.BINDINGS_PROPERTY, bindings.clone());
+        }
+    }
+
+    @Override
+    public PropertyDescriptor[] getPropertyDescriptors() {
+        if (propertyDescriptors == null) {
+            // Introspector can share inherited descriptors between JSR223 element classes.
+            propertyDescriptors = super.getPropertyDescriptors().clone();
+            for (int i = 0; i < propertyDescriptors.length; i++) {
+                if ("script".equals(propertyDescriptors[i].getName())) { // $NON-NLS-1$
+                    propertyDescriptors[i] = copyPropertyDescriptor(propertyDescriptors[i]);
+                }
+            }
+        }
+        return propertyDescriptors;
+    }
+
+    private static PropertyDescriptor copyPropertyDescriptor(PropertyDescriptor descriptor) {
+        try {
+            PropertyDescriptor copy;
+            if (descriptor instanceof IndexedPropertyDescriptor indexedDescriptor) {
+                copy = new IndexedPropertyDescriptor(descriptor.getName(), descriptor.getReadMethod(),
+                        descriptor.getWriteMethod(), indexedDescriptor.getIndexedReadMethod(),
+                        indexedDescriptor.getIndexedWriteMethod());
+            } else {
+                copy = new PropertyDescriptor(descriptor.getName(), descriptor.getReadMethod(),
+                        descriptor.getWriteMethod());
+            }
+            copy.setDisplayName(descriptor.getDisplayName());
+            copy.setShortDescription(descriptor.getShortDescription());
+            copy.setExpert(descriptor.isExpert());
+            copy.setHidden(descriptor.isHidden());
+            copy.setPreferred(descriptor.isPreferred());
+            copy.setBound(descriptor.isBound());
+            copy.setConstrained(descriptor.isConstrained());
+            copy.setPropertyEditorClass(descriptor.getPropertyEditorClass());
+            Enumeration<String> attributeNames = descriptor.attributeNames();
+            while (attributeNames.hasMoreElements()) {
+                String attributeName = attributeNames.nextElement();
+                copy.setValue(attributeName, descriptor.getValue(attributeName));
+            }
+            return copy;
+        } catch (IntrospectionException e) {
+            throw new IllegalStateException("Unable to copy property descriptor " + descriptor.getName(), e);
+        }
     }
 
     /**
