@@ -179,6 +179,7 @@ Summary
     <li><pr>6873</pr>Show the test type, such as <code>text expected to contain</code>, in Response Assertion failure messages when the <code>Or</code> option is on.</li>
     <li><pr>6873</pr>Use the default value in the Boundary Extractor with variable scope when a boundary is empty and Match No. is above 1, as sample scope already did. An empty boundary gives at most one match.</li>
     <li><pr>6759</pr><issue>6240</issue>Regular Expression Extractor created a <code>NumberFormatException</code> (caught and discarded) on every failed extraction. Failed extractions no longer create exceptions when cleaning up the group variables.</li>
+    <li><issue>5925</issue>CSV Data Set Config with the <code>Current thread group</code> or <code>Current thread</code> sharing mode could share the file between two thread groups or two threads, as it told them apart by <code>System.identityHashCode</code>, which is not unique. Each thread group and thread now gets a unique id.</li>
   </ul>
 
   <h3>HTTP Samplers and Test Script Recorder</h3>
