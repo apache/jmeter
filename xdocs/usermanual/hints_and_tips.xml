@@ -123,11 +123,12 @@ will match any component that contains test in searchable elements of the compon
       <dd>set to a larger value, e.g. <code>28</code></dd>
     </dl>
     <note>
-    For additional UI scaling on high-resolution displays you can still use:
+    Alternatively, instead of, or on top of, <code>sun.java2d.uiScale</code> if some elements stay too small,
+    JMeter provides a <em>pseudo</em>-HiDPI mode that only scales the JMeter tree, toolbar icons, and tables:
     <ul>
       <li><code>jmeter.hidpi.mode=true</code></li>
       <li><code>jmeter.hidpi.scale.factor=2.0</code></li>
-      <li><code>jmeter.toolbar.icons.size</code> and <code>jmeter.tree.icons.size</code> (e.g. 32x32 or 48x48)</li>
+      <li><code>jmeter.toolbar.icons.size</code> and <code>jmeter.tree.icons.size</code> (e.g. <code>32x32</code> or <code>48x48</code>)</li>
     </ul>
     </note>
 </description>
@@ -245,13 +246,12 @@ will match any component that contains test in searchable elements of the compon
                     </li>
                 </ul>
             </li>
-            <li>Then open bin/jmeter file for Linux/MacOSX, bin/jmeter.bat for Windows, find JAVA9_OPTS variable and add:<br/>
-               Linux/MacOSX:<br/>
-               <source>--module-path $PATH_TO_FX --add-modules javafx.web,javafx.swing</source>
+            <li>Then set the <code>JVM_ARGS</code> environment variable before launching JMeter:<br/>
+               Linux/macOS:<br/>
+               <source>export JVM_ARGS="--module-path $PATH_TO_FX --add-modules javafx.web,javafx.swing"</source>
                Windows:<br/>
-               <source>--module-path %PATH_TO_FX% --add-modules javafx.web,javafx.swing</source>
+               <source>set JVM_ARGS=--module-path %PATH_TO_FX% --add-modules javafx.web,javafx.swing</source>
             </li>
-            <li></li>
         </ul>
     </subsection>
 </section>
