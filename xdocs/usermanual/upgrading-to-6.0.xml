@@ -34,9 +34,7 @@ Apache JMeter 5.6.x to 6.0.0. For the full list of changes and bug fixes, see th
 
 <subsection name="1. Runtime Requirements" anchor="runtime_requirements">
 <ul>
-  <li><b>Java 17 or later</b> is required to run JMeter 6.0 (Java 21 or later is recommended).
-      JDK 25 and above are also supported.</li>
-  <li><b>Kotlin 1.9 or later</b> is required when using Kotlin-based test plans or extensions.</li>
+  <li><b>Java 17 or later</b> is required to run JMeter 6.0 (Java 21 or later is recommended).</li>
   <li><b>HiDPI scaling</b> is now applied automatically when starting the GUI on high-resolution
       displays.</li>
 </ul>
@@ -66,15 +64,14 @@ the database may execute the full query unless limited separately.</p>
 <p><b>Action:</b> To retain the 5.6.3 database-side row limit, also configure the new
 <b>Statement Max Rows</b> field on your <complink name="JDBC Request"/>,
 <complink name="JDBC PreProcessor"/>, and <complink name="JDBC PostProcessor"/> elements.</p>
-
-<h3>MySQL JDBC driver class</h3>
-<p>References to the legacy MySQL driver class have been updated to
-<code>com.mysql.cj.jdbc.Driver</code>. Update any <complink name="JDBC Connection Configuration"/>
-elements still referencing <code>com.mysql.jdbc.Driver</code>.</p>
 </subsection>
 
 <subsection name="3. Notable Behavioral Changes" anchor="behavioral_changes">
 <ul>
+  <li><b>MySQL JDBC driver class:</b> MySQL Connector/J 8+ uses <code>com.mysql.cj.jdbc.Driver</code>
+      (now listed in the <complink name="JDBC Connection Configuration"/> driver class dropdown).
+      If you are using MySQL Connector/J 8+, update any elements still referencing
+      <code>com.mysql.jdbc.Driver</code>.</li>
   <li><b><code>multipart/form-data</code> headers:</b> JMeter no longer automatically appends
       <code>; charset=</code> to <code>multipart/form-data</code> requests, aligning with modern
       HTTP clients.</li>
@@ -118,6 +115,8 @@ for full <code>httpclient5.h2.*</code> configuration details.</p>
 <p>If your test plans use JSR223 scripts or custom plugins, review the following major library
 upgrades and API changes:</p>
 <ul>
+  <li><b>Kotlin 1.9+ API target:</b> JMeter 6.0 targets the Kotlin 1.9 API, so projects embedding
+      JMeter or plugins shipping their own <code>kotlin-stdlib</code> must use Kotlin 1.9 or later.</li>
   <li><b>Scripting &amp; parsing libraries:</b> Groovy 5.1, Apache Tika 4.x (upgraded from 1.x),
       Saxon-HE 13.x (from 11.x), JsonPath 3.0, Rhino 1.9, jsoup 1.23, Jackson 2.22,
       RSyntaxTextArea 4.0, and Apache Log4j 2.26.</li>
