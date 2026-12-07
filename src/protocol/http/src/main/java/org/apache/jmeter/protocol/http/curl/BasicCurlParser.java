@@ -60,6 +60,27 @@ import org.slf4j.LoggerFactory;
 public class BasicCurlParser {
     private static final Logger LOGGER = LoggerFactory.getLogger(BasicCurlParser.class);
 
+    /**
+     * HTTP(S) URL that has a JMeter variable or function in the host, for example {@code http://${host}/path}.
+     * Groups are protocol, host, port, path, and query.
+     */
+    private static final Pattern URL_WITH_VARIABLE_IN_HOST = Pattern.compile(
+            "(https?)://(?:[^/?#@]*@)?([^/?#:@]*\\$\\{[^/?#:@]*)(?::(\\d{1,5}))?((?:/[^?#]*)?)(?:\\?([^#]*))?(?:#.*)?",
+            Pattern.CASE_INSENSITIVE);
+
+    /**
+     * The parts of a URL that are used to create an HTTP Request.
+     *
+     * @param protocol the protocol
+     * @param host     the host, it might contain JMeter variables
+     * @param port     the port, or -1 if the URL has no port
+     * @param path     the path, or an empty string if the URL has no path
+     * @param query    the query, or {@code null} if the URL has no query
+     * @since 6.0
+     */
+    public record UrlParts(String protocol, String host, int port, String path, String query) {
+    }
+
     private static final int METHOD_OPT                 = 'X';// $NON-NLS-1$
     private static final int COMPRESSED_OPT             = 'c';// $NON-NLS-1$
     private static final int HEADER_OPT                 = 'H';// $NON-NLS-1$
@@ -800,7 +821,11 @@ public class BasicCurlParser {
                     try {
                         request.setUrl(new URL(option.getArgument()).toExternalForm());
                     } catch (MalformedURLException ex) {
-                        LOGGER.warn("Unhandled option {}", option.getArgument());
+                        if (URL_WITH_VARIABLE_IN_HOST.matcher(option.getArgument()).matches()) {
+                            request.setUrl(option.getArgument());
+                        } else {
+                            LOGGER.warn("Unhandled option {}", option.getArgument());
+                        }
                     }
                 }
             }
@@ -1068,6 +1093,33 @@ public class BasicCurlParser {
     }
 
     /**
+     * Splits a URL into its parts. Unlike {@link URL}, it accepts JMeter variables and functions in the host,
+     * for example {@code http://${host}/path}, which {@link URL} rejects in Java 20 and later.
+     *
+     * @param url the URL to split
+     * @return the parts of the URL
+     * @throws MalformedURLException if the URL can't be parsed
+     * @since 6.0
+     */
+    public static UrlParts splitUrl(String url) throws MalformedURLException {
+        try {
+            URL parsed = new URL(url);
+            return new UrlParts(parsed.getProtocol(), parsed.getHost(), parsed.getPort(), parsed.getPath(),
+                    parsed.getQuery());
+        } catch (MalformedURLException e) {
+            if (url != null) {
+                Matcher matcher = URL_WITH_VARIABLE_IN_HOST.matcher(url);
+                if (matcher.matches()) {
+                    String port = matcher.group(3);
+                    return new UrlParts(matcher.group(1).toLowerCase(Locale.ROOT), matcher.group(2),
+                            port == null ? -1 : Integer.parseInt(port), matcher.group(4), matcher.group(5));
+                }
+            }
+            throw e;
+        }
+    }
+
+    /**
      * Convert string to cookie
      *
      * @param cookieStr the cookie as a string
@@ -1085,11 +1137,10 @@ public class BasicCurlParser {
                     Cookie newCookie = new Cookie();
                     newCookie.setName(cookieParameters[0]);
                     newCookie.setValue(cookieParameters[1]);
-                    URL newUrl;
                     try {
-                        newUrl = new URL(url.trim());
-                        newCookie.setDomain(newUrl.getHost());
-                        newCookie.setPath(newUrl.getPath());
+                        UrlParts newUrl = splitUrl(url.trim());
+                        newCookie.setDomain(newUrl.host());
+                        newCookie.setPath(newUrl.path());
                         cookies.add(newCookie);
                     } catch (MalformedURLException e) {
                         throw new IllegalArgumentException(

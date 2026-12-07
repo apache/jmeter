@@ -27,7 +27,6 @@ import java.awt.event.KeyEvent;
 import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;
-import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.MessageFormat;
@@ -81,6 +80,7 @@ import org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui;
 import org.apache.jmeter.protocol.http.curl.ArgumentHolder;
 import org.apache.jmeter.protocol.http.curl.BasicCurlParser;
 import org.apache.jmeter.protocol.http.curl.BasicCurlParser.Request;
+import org.apache.jmeter.protocol.http.curl.BasicCurlParser.UrlParts;
 import org.apache.jmeter.protocol.http.curl.FileArgumentHolder;
 import org.apache.jmeter.protocol.http.gui.AuthPanel;
 import org.apache.jmeter.protocol.http.gui.CookiePanel;
@@ -293,20 +293,20 @@ public class ParseCurlCommandAction extends AbstractAction implements MenuCreato
         } else {
             httpSampler.setProperty(TestElement.COMMENTS, getDefaultComment());
         } // NOSONAR
-        URL url = new URL(request.getUrl());
-        httpSampler.setProtocol(url.getProtocol());
-        if (url.getPort() != -1) {
-            httpSampler.setPort(url.getPort());
+        UrlParts url = BasicCurlParser.splitUrl(request.getUrl());
+        httpSampler.setProtocol(url.protocol());
+        if (url.port() != -1) {
+            httpSampler.setPort(url.port());
         }
-        String path = url.getPath();
-        String query = url.getQuery();
+        String path = url.path();
+        String query = url.query();
         if (StringUtilities.isNotEmpty(query)) {
             path += "?" + query;
         }
         // setMethod must be before setPath as setPath uses method to determine if parameters should be parsed or not
         httpSampler.setMethod(request.getMethod());
         httpSampler.setPath(path);
-        httpSampler.setDomain(url.getHost());
+        httpSampler.setDomain(url.host());
         httpSampler.setUseKeepAlive(request.isKeepAlive());
         httpSampler.setFollowRedirects(true);
         HeaderManager headerManager = createHeaderManager(request);
