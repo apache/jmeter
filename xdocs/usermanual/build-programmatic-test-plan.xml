@@ -43,7 +43,7 @@
 ListedHashTree root = new ListedHashTree(); // (1)
 TestPlan testPlan = new TestPlan();
 ListedHashTree testPlanSubtree = root.add(testPlan); // (2)
-TestPlan threadGroup = new ThreadGroup();
+ThreadGroup threadGroup = new ThreadGroup();
 threadGroup.setName("Search Order Thread Group");
 ListedHashTree threadGroupSubtree = testPlanSubtree.add(threadGroup); // (3)
 DebugSampler debugSampler = new DebugSampler();
@@ -51,7 +51,7 @@ threadGroupSubtree.add(debugSampler);</source>
         <ul>
           <li>Firstly, we create the tree at <code>(1)</code></li>
           <li>Then we create elements, and add them to the tree in <code>(2)</code></li>
-          <li>Note how adding element returns the subtree, so we add <code>threadGroup</code> under <code>testPlan</code> in <code>(2)</code></li>
+          <li>Note how adding an element returns the subtree, so we add <code>threadGroup</code> under <code>testPlan</code> in <code>(3)</code></li>
         </ul>
         <note>
           Don't confuse <code>ListedHashTree</code> with <code>HashTree</code>. <code>HashTree</code> does not honour element order, so the generated elements might shuffle unexpectedly.
@@ -172,9 +172,8 @@ val root = testTree { // (1)
 }</source>
         <ul>
           <li>Firstly, we create a <code>TreeBuilder</code> at <code>(1)</code></li>
-          <li>Then we add elements to the tree in <code>(2)</code>, and populate its children</li>
-          <li>Note how adding element returns the subtree, so we add <code>threadGroup</code> under <code>testPlan</code> in <code>(2)</code></li>
-          <li>If no children needed, the element can be appended to the tree with a unary plus operator as in <code>(3)</code></li>
+          <li>Then we add elements to the tree in <code>(2)</code>, and populate their children inside the nested blocks</li>
+          <li>If no children are needed, the element can be appended to the tree with a unary plus operator as in <code>(3)</code></li>
           <li>By default, JMeter uses no-argument constructors to create elements, however, you can add <code>TestElement</code> instances to the tree as well, see <code>(4)</code></li>
         </ul>
       </p>
@@ -182,7 +181,7 @@ val root = testTree { // (1)
 
     <section name="Extending Kotlin DSL" anchor="extending_treebuilder_kotlin_dsl">
       <p>As you use the DSL for test plan generation, you might want to factor out the common patterns.
-      For instance, imagine you want factor out <code>Thread Group</code> creation so it always has a <code>Summariser</code> element.</p>
+      For instance, imagine you want to factor out <code>Thread Group</code> creation so it always has a <code>Summariser</code> element.</p>
 
       <p>
         <source>
@@ -214,7 +213,8 @@ fun buildTree() {
          +DebugSampler::class
       }
     }
-  }</source>
+  }
+}</source>
         <ul>
           <li>Firstly, you can factor test element creation logic as an extension function for <code>TreeBuilder</code> as in <code>(1)</code>.
           It uses regular DSL to add an element (see <code>(2)</code>), and then it calls the lambda body in <code>(3)</code> to fill thread group children.</li>
@@ -230,10 +230,10 @@ fun buildTree() {
 
       <p>
         <source>
-import org.apache.jmeter.sampler.DebugSampler
-import org.apache.jmeter.testelement.TestPlan
-import org.apache.jmeter.threads.ThreadGroup
-import static org.apache.jmeter.treebuilder.dsl.TreeBuilders.testTree
+import org.apache.jmeter.sampler.DebugSampler;
+import org.apache.jmeter.testelement.TestPlan;
+import org.apache.jmeter.threads.ThreadGroup;
+import static org.apache.jmeter.treebuilder.dsl.TreeBuilders.testTree;
 
 ListedHashTree root = testTree(b -> { // (1)
   b.add(TestPlan.class, tp -> { // (2)
@@ -247,10 +247,9 @@ ListedHashTree root = testTree(b -> { // (1)
         <ul>
           <li>Firstly, we create a <code>TreeBuilder</code> at <code>(1)</code>.
             Note how this builder reference should be used to append all the elements</li>
-          <li>Then we add elements to the tree in <code>(2)</code>, and populate its children.
+          <li>Then we add elements to the tree in <code>(2)</code>, and populate their children.
             The lambda parameters correspond to the added elements, so you can configure their properties</li>
-          <li>Note how adding element returns the subtree, so we add <code>threadGroup</code> under <code>testPlan</code> in <code>(2)</code></li>
-          <li>If no children needed, you could omit the lambda parameter as in <code>(3)</code></li>
+          <li>If no children are needed, you can omit the lambda parameter as in <code>(3)</code></li>
           <li>By default, JMeter uses no-argument constructors to create elements, however, you can add <code>TestElement</code> instances to the tree as well, see <code>(4)</code></li>
         </ul>
       </p>

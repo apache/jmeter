@@ -276,7 +276,7 @@ https.default.protocol=SSLv3
           <code>PROPFIND</code>, <code>PROPPATCH</code>, <code>UNLOCK</code>, <code>REPORT</code>, <code>MKCALENDAR</code>,
           <code>SEARCH</code>. The <code>QUERY</code> method (safe and idempotent request with a body) is also
           available with <code>HttpClient4</code> or <code>HttpClient5</code>; it is not supported by the <code>JAVA</code> implementation.
-          <p>More methods can be pre-defined for the HttpClient4 by using the JMeter property
+          <p>More methods can be pre-defined for HttpClient4 and HttpClient5 by using the JMeter property
             <code>httpsampler.user_defined_methods</code>.</p>
         </property>
         <property name="Content Encoding" required="No">
@@ -641,9 +641,14 @@ the additional variables for rows four, five and six will be removed.
         Comma-separated list of parameter values. Use <code>]NULL[</code> to indicate a <code>NULL</code> parameter.
         (If required, the null string can be changed by defining the property "<code>jdbcsampler.nullmarker</code>".)
         <br></br>
-        The list must be enclosed in double-quotes if any of the values contain a comma or double-quote,
+        Any individual value that contains a comma or double-quote must be enclosed in double-quotes,
         and any embedded double-quotes must be doubled-up, for example:
         <source>"Dbl-Quote: "" and Comma: ,"</source>
+        If a value comes from a JMeter variable that may contain commas or double-quotes, quote it beforehand
+        (for example, in a Groovy <complink name="JSR223 PreProcessor"/>):
+        <source>def nickname = vars.get('nickName')
+vars.put('nicknameCsv', '"' + nickname.replace('"', '""') + '"')</source>
+        and then reference it in Parameter values, e.g. <code>${nicknameCsv},${id}</code>.
         <note>There must be as many values as there are placeholders in the statement even if your parameters are <code>OUT</code> ones.
         Be sure to set a value even if the value will not be used (for example in a CallableStatement).</note>
         </property>
@@ -673,7 +678,8 @@ the additional variables for rows four, five and six will be removed.
         </property>
         <property name="Query timeout(s)" required="No">Set a timeout in seconds for query, empty value means 0 which is infinite. <code>-1</code> means don't set any query timeout
 which might be needed for use case or when certain drivers don't support timeout. Defaults to 0.</property>
-        <property name="Limit ResultSet" required="No">Limits the number of rows to iterate through the ResultSet. Empty value means <code>-1</code>, e.g. no limitation, which is also the default. This can help to reduce the amount of data to be fetched from the database via the JDBC driver, but affects all possible options of <code>Handle ResultSet</code> respectively – e.g. incomplete ResultSet and a record count ≤ the limit.</property>
+        <property name="Limit ResultSet" required="No">Limits the number of rows JMeter reads and processes from the ResultSet. Empty value means <code>-1</code>, e.g. no limitation, which is also the default. This limits client-side result handling; the JDBC driver and database may still process the complete query result. It affects all <code>Handle ResultSet</code> options, e.g. an incomplete ResultSet and a record count &le; the limit.</property>
+        <property name="Statement Max Rows" required="No">Sets the maximum number of rows on the JDBC statement using <code>Statement.setMaxRows()</code>. Empty value means no limit, which is the default. The JDBC driver or database may use this limit to stop query processing early. This is independent of <code>Limit ResultSet</code>; configure both to limit rows returned by the database and rows processed by JMeter.</property>
         <property name="Handle ResultSet" required="No">Defines how ResultSet returned from callable statements be handled:
             <ul>
                 <li><code>Store As String</code> (default) - All variables on Variable Names list are stored as strings, will not iterate through a <code>ResultSet</code> when present on the list. <code>CLOB</code>s will be converted to Strings. <code>BLOB</code>s will be converted to Strings as if they were an UTF-8 encoded byte-array. Both <code>CLOB</code>s and <code>BLOB</code>s will be cut off after <code>jdbcsampler.max_retain_result_size</code> bytes.</li>
@@ -1143,7 +1149,7 @@ BeanShell does not currently support Java 5 syntax such as generics and the enha
 vars.put("VAR2","value");
 vars.remove("VAR3");
 vars.putObject("OBJ1",new Object());</source></li>
-            <li><code>props</code> - JMeterProperties (class <a href="https://docs.oracle.com/javase/8/docs/api/java/util/Properties.html"><code>java.util.Properties</code></a>) - e.g.
+            <li><code>props</code> - JMeterProperties (class <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Properties.html"><code>java.util.Properties</code></a>) - e.g.
                 <source>props.get("START.HMS");
 props.put("PROP1","1234");</source></li>
         </ul>
@@ -1212,7 +1218,7 @@ To benefit from this feature:
     <li>Use Script files instead of inlining them. This will make JMeter compile them if this feature is available on ScriptEngine and cache them.</li>
     <li>Or Use Script Text and check <code>Cache compiled script if available</code> property.
     <note>When using this feature, ensure your script code does not use JMeter variables or JMeter function calls directly in script code as caching would only cache first replacement. Instead use script parameters.</note>
-    <note>To benefit from caching and compilation, the language engine used for scripting must implement JSR223 <code><a href="https://docs.oracle.com/javase/8/docs/api/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, beanshell and javascript are not)</note>
+    <note>To benefit from caching and compilation, the language engine used for scripting must implement JSR223 <code><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.scripting/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, beanshell and javascript are not)</note>
     <note>When using Groovy as scripting language and not checking <code>Cache compiled script if available</code> (while caching is recommended), you should set this JVM Property <code>-Dgroovy.use.classvalue=true</code>
         due to a Groovy Memory leak as of version 2.4.6, see:
         <ul>
@@ -1250,7 +1256,7 @@ props.put("PROP1","1234");</source>
     </property>
     <property name="Script File" required="No">Name of a file to be used as a JSR223 script, if a relative file path is used, then it will be relative to directory referenced by "<code>user.dir</code>" System property</property>
     <property name="Parameters" required="No">List of parameters to be passed to the script file or the script.</property>
-    <property name="Cache compiled script if available" required="No">If checked (advised) and the language used supports <code><a href="https://docs.oracle.com/javase/8/docs/api/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, beanshell and javascript are not), JMeter will compile the Script and cache it using its MD5 hash as unique cache key</property>
+    <property name="Cache compiled script if available" required="No">If checked (advised) and the language used supports <code><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.scripting/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, beanshell and javascript are not), JMeter will compile the Script and cache it using its MD5 hash as unique cache key</property>
     <property name="Script" required="Yes (unless script file is provided)">Script to be passed to JSR223 language</property>
 </properties>
 <p>
@@ -1274,7 +1280,7 @@ Note that these are JSR223 variables - i.e. they can be used directly in the scr
 vars.put("VAR2","value");
 vars.remove("VAR3");
 vars.putObject("OBJ1",new Object());</source></li>
-<li><code>props</code> - JMeterProperties  (class <a href="https://docs.oracle.com/javase/8/docs/api/java/util/Properties.html"><code>java.util.Properties</code></a>) - e.g.
+<li><code>props</code> - JMeterProperties  (class <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Properties.html"><code>java.util.Properties</code></a>) - e.g.
   <source>props.get("START.HMS");
 props.put("PROP1","1234");</source></li>
 <li><code>OUT</code> - System.out - e.g. <code>OUT.println("message")</code></li>
@@ -1497,7 +1503,7 @@ The following table shows some values which may be useful when configuring JMS:
 <table>
 <tr>
 <!-- Anakia does not like th cell without any text -->
-<th>Apache <a href="http://activemq.apache.org/">ActiveMQ</a></th>
+<th>Apache <a href="https://activemq.apache.org/">ActiveMQ</a></th>
 <th>Value(s)</th>
 <th>Comment</th>
 </tr>
@@ -1505,9 +1511,9 @@ The following table shows some values which may be useful when configuring JMS:
 <tr><td>Provider URL</td><td><code>vm://localhost</code></td><td></td></tr>
 <tr><td>Provider URL</td><td><code>vm:(broker:(vm://localhost)?persistent=false)</code></td><td>Disable persistence</td></tr>
 <tr><td>Queue Reference</td><td><code>dynamicQueues/QUEUENAME</code></td>
-<td><a href="http://activemq.apache.org/jndi-support.html#JNDISupport-Dynamicallycreatingdestinations">Dynamically define</a> the QUEUENAME to JNDI</td></tr>
+<td><a href="https://activemq.apache.org/components/classic/documentation/jndi-support">Dynamically define</a> the QUEUENAME to JNDI</td></tr>
 <tr><td>Topic Reference</td><td><code>dynamicTopics/TOPICNAME</code></td>
-<td><a href="http://activemq.apache.org/jndi-support.html#JNDISupport-Dynamicallycreatingdestinations">Dynamically define</a> the TOPICNAME to JNDI</td></tr>
+<td><a href="https://activemq.apache.org/components/classic/documentation/jndi-support">Dynamically define</a> the TOPICNAME to JNDI</td></tr>
 </table>
 </component>
 
@@ -2867,8 +2873,8 @@ Match[9]=#__counter
 <td>The <i>Document view</i> will show the extract text from various type of documents like Microsoft Office
 (Word, Excel, PowerPoint 97-2003, 2007-2010 (openxml), Apache OpenOffice (writer, calc, impress), HTML,
 gzip, jar/zip files (list of content), and some meta-data on "multimedia" files like mp3, mp4, flv, etc. The complete list of
-support format is available on <a href="http://tika.apache.org/1.2/formats.html">Apache Tika format page.</a>
-<note>A requirement to the <code>Document view</code> is to download the <a href="http://tika.apache.org/download.html">
+support format is available on <a href="https://tika.apache.org/formats.html">Apache Tika format page.</a>
+<note>A requirement to the <code>Document view</code> is to download the <a href="https://tika.apache.org/download.html">
 Apache Tika binary package</a> (<code>tika-app-x.x.jar</code>) and put this in <code>JMETER_HOME/lib</code> directory.
 </note>
 If the document is larger than 10 MB, then it won't be displayed.
@@ -2895,7 +2901,7 @@ may download images, style-sheets, etc. referenced by the HTML code.
 <td>The <i>JSON Path Tester view</i> will let you test your JSON-PATH expressions and see the extracted data from a particular response.
 <br/></td></tr>
 <tr><td><code>JSON JMESPath Tester</code></td>
-<td>The <i>JSON JMESPath Tester view</i> will let you test your <a href="http://jmespath.org/">JMESPath</a> expressions and see the extracted data from a particular response.
+<td>The <i>JSON JMESPath Tester view</i> will let you test your <a href="https://jmespath.org/">JMESPath</a> expressions and see the extracted data from a particular response.
 <br/></td></tr>
 <tr><td><code>Regexp Tester</code></td>
 <td>The <i>Regexp Tester view</i> only works for text responses. It shows the plain text in the upper panel.
@@ -3213,7 +3219,7 @@ See the file <code>BeanShellListeners.bshrc</code> for example definitions.
 vars.put(key,val);
 vars.putObject("OBJ1",new Object());
 </source></li>
-<li><code>props</code> - (JMeterProperties - class <a href="https://docs.oracle.com/javase/8/docs/api/java/util/Properties.html"><code>java.util.Properties</code></a>) - e.g. <code>props.get("START.HMS");</code> <code>props.put("PROP1","1234");</code></li>
+<li><code>props</code> - (JMeterProperties - class <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Properties.html"><code>java.util.Properties</code></a>) - e.g. <code>props.get("START.HMS");</code> <code>props.put("PROP1","1234");</code></li>
 <li><code>sampleResult</code>, <code>prev</code> - (<apilink href="org/apache/jmeter/samplers/SampleResult.html">SampleResult</apilink>) - gives access to the previous <apilink href="org/apache/jmeter/samplers/SampleResult.html">SampleResult</apilink></li>
 <li><code>sampleEvent</code> (<apilink href="org/apache/jmeter/samplers/SampleEvent.html">SampleEvent</apilink>) gives access to the current sample event</li>
 </ul>
@@ -3328,7 +3334,7 @@ The JSR223 Listener allows JSR223 script code to be applied to sample results.
         <dt><code>args</code></dt><dd>String array containing parameters, split on white-space</dd>
     </dl></property>
     <property name="Script file" required="No">A file containing the script to run, if a relative file path is used, then it will be relative to directory referenced by "<code>user.dir</code>" System property</property>
-    <property name="Script compilation caching" required="No">Unique String across Test Plan that JMeter will use to cache result of Script compilation if language used supports <code><a href="https://docs.oracle.com/javase/8/docs/api/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, beanshell and javascript are not).
+    <property name="Script compilation caching" required="No">Unique String across Test Plan that JMeter will use to cache result of Script compilation if language used supports <code><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.scripting/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, beanshell and javascript are not).
     <note>See note in JSR223 Sampler Java System property if you're using Groovy without checking this option</note>
     </property>
     <property name="Script" required="Yes (unless script file is provided)">The script to run.</property>
@@ -3349,7 +3355,7 @@ Note that these are JSR223 variables - i.e. they can be used directly in the scr
 vars.put(key,val);
 vars.putObject("OBJ1",new Object());
 vars.getObject("OBJ2");</source></dd>
-<dt><code>props</code></dt><dd>(JMeterProperties - class <a href="https://docs.oracle.com/javase/8/docs/api/java/util/Properties.html"><code>java.util.Properties</code></a>) - e.g. <code>props.get("START.HMS");</code> <code>props.put("PROP1","1234");</code></dd>
+<dt><code>props</code></dt><dd>(JMeterProperties - class <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Properties.html"><code>java.util.Properties</code></a>) - e.g. <code>props.get("START.HMS");</code> <code>props.put("PROP1","1234");</code></dd>
 <dt><code>sampleResult</code>, <code>prev</code></dt><dd>(<apilink href="org/apache/jmeter/samplers/SampleResult.html">SampleResult</apilink>) - gives access to the SampleResult</dd>
 <dt><code>sampleEvent</code></dt><dd>(<apilink href="org/apache/jmeter/samplers/SampleEvent.html">SampleEvent</apilink>) - gives access to the SampleEvent</dd>
 <dt><code>sampler</code></dt><dd>(<apilink href="org/apache/jmeter/samplers/Sampler.html">Sampler</apilink>)- gives access to the last sampler</dd>
@@ -3963,13 +3969,13 @@ All port values are treated equally; a sampler that does not specify a port will
 
 <properties>
         <property name="Name" required="No">Descriptive name for this element that is shown in the tree.</property>
-        <property name="Server" required="No">Domain name or IP address of the web server. E.g. <code>www.example.com</code>. [Do not include the <code>http://</code> prefix.</property>
+        <property name="Server" required="No">Domain name or IP address of the web server. E.g. <code>www.example.com</code>. [Do not include the <code>http://</code> prefix.]</property>
         <property name="Port" required="No">Port the web server is listening to.</property>
         <property name="Connect Timeout" required="No">Connection Timeout. Number of milliseconds to wait for a connection to open.</property>
         <property name="Response Timeout" required="No">Response Timeout. Number of milliseconds to wait for a response.</property>
         <property name="Implementation" required="No"><code>Java</code>, <code>HttpClient4</code>, <code>HttpClient5</code>.
         If not specified the default depends on the value of the JMeter property
-        <code>jmeter.httpsampler</code>, failing that, the <code>Java</code> implementation is used.</property>
+        <code>jmeter.httpsampler</code>, failing that, the <code>HttpClient4</code> implementation is used.</property>
         <property name="HTTP Version" required="No">The HTTP versions offered depend on the selected implementation:
         <code>HttpClient5</code> supports <code>HTTP/1.1</code>, <code>HTTP/2 Negotiate</code> (stored as <code>HTTP/2</code>,
         falls back to HTTP/1.1 when the server does not offer HTTP/2) and <code>HTTP/2 Strict</code> (stored as
@@ -4777,7 +4783,7 @@ These are strings unless otherwise noted:
     <source>vars.get("VAR1");
 vars.put("VAR2","value");
 vars.putObject("OBJ1",new Object());</source></li>
-  <li><code>props</code> - JMeterProperties (class <a href="https://docs.oracle.com/javase/8/docs/api/java/util/Properties.html"><code>java.util.Properties</code></a>) - e.g.
+  <li><code>props</code> - JMeterProperties (class <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Properties.html"><code>java.util.Properties</code></a>) - e.g.
     <source>props.get("START.HMS");
 props.put("PROP1","1234");</source></li>
 </ul>
@@ -4820,7 +4826,7 @@ of validating against a DTD, or putting the document through JTidy and testing f
 XPath.  If that XPath exists, the Assertion is true.  Using "<code>/</code>" will match any well-formed
 document, and is the default XPath Expression.
 The assertion also supports boolean expressions, such as "<code>count(//*error)=2</code>".
-See <a href="http://www.w3.org/TR/xpath">http://www.w3.org/TR/xpath</a> for more information
+See <a href="https://www.w3.org/TR/xpath/">https://www.w3.org/TR/xpath/</a> for more information
 on XPath.
 </p>
 Some sample expressions:
@@ -4911,7 +4917,7 @@ The JSR223 Assertion allows JSR223 script code to be used to check the status of
         <li><code>args</code> - String array containing parameters, split on white-space</li>
     </ul></property>
     <property name="Script file" required="No">A file containing the script to run, if a relative file path is used, then it will be relative to directory referenced by "<code>user.dir</code>" System property</property>
-    <property name="Script compilation caching" required="No">Unique String across Test Plan that JMeter will use to cache result of Script compilation if language used supports <code><a href="https://docs.oracle.com/javase/8/docs/api/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, BeanShell and JavaScript are not)
+    <property name="Script compilation caching" required="No">Unique String across Test Plan that JMeter will use to cache result of Script compilation if language used supports <code><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.scripting/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, BeanShell and JavaScript are not)
     <note>See note in JSR223 Sampler Java System property if you're using Groovy without checking this option</note>
     </property>
     <property name="Script" required="Yes (unless script file is provided)">The script to run.</property>
@@ -4931,7 +4937,7 @@ vars.put(key,val);
 vars.putObject("OBJ1",new Object());
 vars.getObject("OBJ2");
 </source></li>
-<li><code>props</code> - (JMeterProperties - class <a href="https://docs.oracle.com/javase/8/docs/api/java/util/Properties.html"><code>java.util.Properties</code></a>) - e.g.
+<li><code>props</code> - (JMeterProperties - class <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Properties.html"><code>java.util.Properties</code></a>) - e.g.
 <source>
 props.get("START.HMS");
 props.put("PROP1","1234");
@@ -5025,7 +5031,7 @@ please ensure that you select "<code>Store the message using MIME (raw)</code>" 
 <component name="JSON JMESPath Assertion" index="&sect-num;.5.15" anchor="JSON_JMESPath_Assertion" width="903" height="305" screenshot="assertion/jmespath_assertion.png">
     <description>
         <p>
-            This component allows you to perform assertion on JSON documents content using <a href="http://jmespath.org/" target="blank">JMESPath</a>.
+            This component allows you to perform assertion on JSON documents content using <a href="https://jmespath.org/" target="blank">JMESPath</a>.
             First, it will parse the JSON and fail if the data is not JSON. <br/>
             Second, it will search for specified path, using JMESPath syntax. <br/>
             If the path is not found, it will fail. <br/>
@@ -5389,7 +5395,7 @@ The JSR223 Timer can be used to generate a delay using a JSR223 scripting langua
     A file containing the script to run, if a relative file path is used, then it will be relative to directory referenced by "<code>user.dir</code>" System property
      The return value is converted to a long integer and used as the number of milliseconds to wait.
      </property>
-    <property name="Script compilation caching" required="No">Unique String across Test Plan that JMeter will use to cache result of Script compilation if language used supports <code><a href="https://docs.oracle.com/javase/8/docs/api/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, beanshell and javascript are not)
+    <property name="Script compilation caching" required="No">Unique String across Test Plan that JMeter will use to cache result of Script compilation if language used supports <code><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.scripting/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, beanshell and javascript are not)
     <note>See note in JSR223 Sampler Java System property if you're using Groovy without checking this option</note>
     </property>
     <property name="Script" required="Yes (unless script file is provided)">
@@ -5621,7 +5627,7 @@ The JSR223 PreProcessor allows JSR223 script code to be applied before taking a 
         <li><code>args</code> - String array containing parameters, split on white-space</li>
     </ul></property>
     <property name="Script file" required="No">A file containing the script to run, if a relative file path is used, then it will be relative to directory referenced by "<code>user.dir</code>" System property</property>
-    <property name="Script compilation caching" required="No">Unique String across Test Plan that JMeter will use to cache result of Script compilation if language used supports <code><a href="https://docs.oracle.com/javase/8/docs/api/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, beanshell and javascript are not)
+    <property name="Script compilation caching" required="No">Unique String across Test Plan that JMeter will use to cache result of Script compilation if language used supports <code><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.scripting/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, beanshell and javascript are not)
     <note>See note in JSR223 Sampler Java System property if you're using Groovy without checking this option</note>
     </property>
     <property name="Script" required="Yes (unless script file is provided)">The script to run.</property>
@@ -5902,7 +5908,7 @@ extracting the node as text or attribute value and store the result into the giv
         <property name="CSS Selector Implementation" required="False">
         2 Implementations for CSS/JQuery based syntax are supported:
         <ul>
-                <li><a href="http://jsoup.org/" >JSoup</a></li>
+                <li><a href="https://jsoup.org/" >JSoup</a></li>
                 <li><a href="http://jodd.org/doc/lagarto/index.html" >Jodd-Lagarto (CSSelly)</a></li>
         </ul>
         If selector is set to empty, default implementation(JSoup) will be used.
@@ -5919,15 +5925,15 @@ extracting the node as text or attribute value and store the result into the giv
         </ul>
         For more details on syntax, see:
             <ul>
-                <li><a href="http://jsoup.org/cookbook/extracting-data/selector-syntax" >JSoup</a></li>
+                <li><a href="https://jsoup.org/cookbook/extracting-data/selector-syntax" >JSoup</a></li>
                 <li><a href="http://jodd.org/doc/csselly/" >Jodd-Lagarto (CSSelly)</a></li>
             </ul>
         </property>
         <property name="Attribute" required="false">
             Name of attribute (as per HTML syntax) to extract from nodes that matched the selector. If empty, then the combined text of this element and all its children will be returned.<br/>
-            This is the equivalent <a href="http://jsoup.org/apidocs/org/jsoup/nodes/Node.html#attr%28java.lang.String%29">Element#attr(name)</a> function for JSoup if an attribute is set.<br/>
+            This is the equivalent <a href="https://jsoup.org/apidocs/org/jsoup/nodes/Node.html#attr%28java.lang.String%29">Element#attr(name)</a> function for JSoup if an attribute is set.<br/>
             <figure width="826" height="275" image="css_extractor_attr.png">CSS Extractor with attribute value set</figure><br/>
-            If empty this is the equivalent of <a href="http://jsoup.org/apidocs/org/jsoup/nodes/Element.html#text%28%29">Element#text()</a> function for JSoup if not value is set for attribute.
+            If empty this is the equivalent of <a href="https://jsoup.org/apidocs/org/jsoup/nodes/Element.html#text%28%29">Element#text()</a> function for JSoup if not value is set for attribute.
             <figure width="825" height="275" image="css_extractor_noattr.png">CSS Extractor with no attribute set</figure>
         </property>
         <property name="Match No. (0 for Random)" required="Yes">Indicates which match to use.  The CSS/JQuery selector may match multiple times.
@@ -6093,7 +6099,7 @@ extracting the node as text or attribute value and store the result into the giv
    and if there are no matches, then <code>refName_1</code> is set to <code>null</code>.
    </note>
    <p>XPath is query language targeted primarily for XSLT transformations. However it is useful as generic query language for structured data too. See
-       <a href="http://www.topxml.com/xsl/xpathref.asp">XPath Reference</a> or <a href="http://www.w3.org/TR/xpath">XPath specification</a> for more information. Here are few examples:
+       <a href="http://www.topxml.com/xsl/xpathref.asp">XPath Reference</a> or <a href="https://www.w3.org/TR/xpath/">XPath specification</a> for more information. Here are few examples:
    </p>
   <dl>
    <dt><code>/html/head/title</code></dt>
@@ -6170,7 +6176,7 @@ where "<code>uri-for-namespace</code>" is the uri for the "<code>mynamespace</co
     It is also returned if the node has no value and the fragment option is not selected.</property>
    </properties>
       <p>JMESPath is a query language for JSON. It is described in an ABNF grammar with a complete specification. This ensures that the language syntax is precisely defined.
-    See <a href="http://jmespath.org/">JMESPath Reference</a> for more information. Here are also some examples <a href="http://jmespath.org/tutorial.html">JMESPath Example</a>.
+    See <a href="https://jmespath.org/">JMESPath Reference</a> for more information. Here are also some examples <a href="https://jmespath.org/tutorial.html">JMESPath Example</a>.
    </p>
 </component>
 
@@ -6258,7 +6264,7 @@ The JSR223 PostProcessor allows JSR223 script code to be applied after taking a 
         <li><code>args</code> - String array containing parameters, split on white-space</li>
     </ul></property>
     <property name="Script file" required="No">A file containing the script to run, if a relative file path is used, then it will be relative to directory referenced by "<code>user.dir</code>" System property</property>
-    <property name="Script compilation caching" required="No">Unique String across Test Plan that JMeter will use to cache result of Script compilation if language used supports <code><a href="https://docs.oracle.com/javase/8/docs/api/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, beanshell and javascript are not)
+    <property name="Script compilation caching" required="No">Unique String across Test Plan that JMeter will use to cache result of Script compilation if language used supports <code><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.scripting/javax/script/Compilable.html">Compilable</a></code> interface (Groovy is one of these, java, beanshell and javascript are not)
     <note>See note in JSR223 Sampler Java System property if you're using Groovy without checking this option</note>
     </property>
     <property name="Script" required="Yes (unless script file is provided)">The script to run.</property>
@@ -7185,7 +7191,7 @@ Note that you can get more control over the responses by adding an HTTP Header M
 <properties>
         <property name="X-Sleep" required="No">Time to sleep in ms before sending response</property>
         <property name="X-SetCookie" required="No">Cookies to be set on response</property>
-        <property name="X-ResponseStatus" required="No">Response status, see <a href="http://www.w3.org/Protocols/rfc2616/rfc2616-sec10.html">HTTP Status responses</a>, example 200 OK, 500 Internal Server Error, &hellip;.</property>
+        <property name="X-ResponseStatus" required="No">Response status, see <a href="https://www.w3.org/Protocols/rfc2616/rfc2616-sec10.html">HTTP Status responses</a>, example 200 OK, 500 Internal Server Error, &hellip;.</property>
         <property name="X-ResponseLength" required="No">Size of response, this trims the response to the requested size if that is less than the total size</property>
         <property name="X-SetHeaders" required="No">Pipe separated list of headers, example:<br/>
         <code>headerA: valueA|headerB: valueB</code> would set <code>headerA</code> to <code>valueA</code> and <code>headerB</code> to <code>valueB</code>.

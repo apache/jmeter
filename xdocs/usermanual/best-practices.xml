@@ -75,32 +75,30 @@ be instructed to download all images on a page - see <complink name="HTTP Reques
 These will just clutter your test plan.  Most likely, there is an extension all your files
 share, such as <code>.jsp</code>, <code>.asp</code>, <code>.php</code>, <code>.html</code> or the like.
 These you should "<code>include</code>" by entering "<code>.*\.jsp</code>" as an "Include Pattern". </p>
-<p>Alternatively, you can exclude images by entering "<code>.*\.gif</code>" as an "Exclude Pattern".
-Depending on your application, this may or may not be a better way to go.  You may
-also have to exclude stylesheets, javascript files, and other included files.  Test
-out your settings to verify you are recording what you want, and then erase and start
-fresh.</p>
-<!--TODO: most uses for include/exclude are now
-covered by the Grouping features. include/exclude may still be useful to filter hosts out, so
-that regular browsing with the proxy enabled and the browser configured won't fill your test
-plan with crap. Think about other uses. -->
-<p>The HTTP(S) Test Script Recorder expects to find a ThreadGroup element with a Recording Controller
-under it where it will record HTTP Requests to.  This conveniently packages all your samples under one
-controller, which can be given a name that describes the test case.</p><!--TODO: is this best practice? I don't think so!-->
+<p>Alternatively, you can exclude static assets (images, stylesheets, JavaScript files, fonts) by clicking
+"Add suggested Excludes" or adding patterns such as <code>.*\.gif</code> under "URL Patterns to Exclude".
+Include/exclude patterns are also useful for filtering out unrelated third-party hosts so that background
+browser traffic does not clutter your test plan. You can also use the <b>Grouping</b> options (such as
+"Put each group in a new transaction controller") to organize recorded requests by user action.
+Test out your settings to verify you are recording what you want before recording the full flow.</p>
+<p>By default, the HTTP(S) Test Script Recorder records HTTP Requests into a Recording Controller under a
+Thread Group (or whichever controller is selected in <b>Target Controller</b>). This conveniently packages
+your samples under a controller that can be given a name describing the test case.</p>
 <p>Now, go through the steps of a Test Case.  If you have no pre-defined test cases, use
 JMeter to record your actions to define your test cases.  Once you have finished a
-definite series of steps, save the entire test case in an appropriately named file.  Then, wipe
-clean and start a new test case.  By doing this, you can quickly record a large number of
-test case "rough drafts".</p><!--TODO: no need to wipe out now - you can create a new controller and
-resume recording into it-->
+definite series of steps, save the test plan in an appropriately named file.  To record
+another test case in the same plan, you do not need to wipe clean: add a new Recording Controller
+(or Transaction Controller), select it as the <b>Target Controller</b>, and resume recording into it.</p>
 <p>One of the most useful features of the HTTP(S) Test Script Recorder is that you can abstract out
 certain common elements from the recorded samples.  By defining some
 <a href="functions.html">user-defined variables</a> at the Test Plan level or in
 <complink name="User Defined Variables"/> elements, you can have JMeter automatically
-replace values in you recorded samples.  For instance, if you are testing an app on
+replace values in your recorded samples.  For instance, if you are testing an app on
 server "<code>xxx.example.com</code>", then you can define a variable called "<code>server</code>" with the value of
 "<code>xxx.example.com</code>", and anyplace that value is found in your recorded samples will be replaced
-with "<code>${server}</code>".
+with "<code>${server}</code>". Similarly, defining an <complink name="HTTP Request Defaults"/> element
+with the server name, port, and protocol (such as <code>http</code> or <code>https</code>) lets you
+record against one environment and replay the test plan against another by updating a single element.
 
 <note>Please note that matching is case-sensitive.</note>
 
@@ -114,11 +112,6 @@ Some browsers ignore proxy settings for <code>localhost</code> or <code>127.0.0.
 The error "<code>unknown_ca</code>" probably means that you are trying to record HTTPS, and the browser has not accepted the
 JMeter Proxy server certificate.
 </p>
-<!--TODO: Describe how to use this to record against one server[name]
-and run against another. Actually, this particular example may be better for the HTTP Request Defaults&hellip;
-a good similar example for the variables is http vs. https.-->
-<!--SUMMARY of all TODO's above: we need some actual usage to identify best practices
-with this new features.-->
 </section>
 
 <section name="&sect-num;.6 User variables" anchor="user_variables">
@@ -258,7 +251,7 @@ java -jar ../lib/bshclient.jar localhost 9000 throughput.bsh 70 5 100 60
 </section>
 
 <section name="&sect-num;.9 BeanShell scripting" anchor="bsh_scripting">
-<note>Since JMeter 3.1, we advise switching from BeanShell to JSR223 Test Elements (see JSR223 section below for more details), and switching from <code><a href="functions.html#__BeanShell">__Beanshell</a></code> function
+<note>Since JMeter 3.1, we advise switching from BeanShell to JSR223 Test Elements (see JSR223 section below for more details), and switching from <code><a href="functions.html#__BeanShell">__BeanShell</a></code> function
 to <a href="functions.html#__groovy" >__groovy</a> function.</note>
 <subsection name="&sect-num;.9.1 Overview" anchor="bsh_overview">
 <p>
@@ -294,7 +287,7 @@ for example:
 vars.put("MSG","Successful");</source>
 The <code>get()</code> and <code>put()</code> methods only support variables with String values,
 but there are also <code>getObject()</code> and <code>putObject()</code> methods which can be used for arbitrary objects.
-JMeter variables are local to a thread, but can be used by all test elements (not just Beanshell).
+JMeter variables are local to a thread, but can be used by all test elements (not just BeanShell).
 </p>
 <p>
 If you need to share variables between threads, then JMeter properties can be used:
@@ -321,16 +314,16 @@ defined by the JMeter property "<code>beanshell.init.file</code>". This is only 
 </subsection>
 </section>
 
-<section name="&sect-num;.10 Developing script functions in Groovy or Jexl3 etc." anchor="developing_scripts">
+<section name="&sect-num;.10 Developing script functions in Groovy or JEXL3 etc." anchor="developing_scripts">
 <p>
 It's quite hard to write and test scripts as functions.
 However, JMeter has the JSR223 samplers which can be used instead with any language supporting it.
-We advise using <a href="http://www.groovy-lang.org/">Apache Groovy</a> or any language that supports the <code><a href="https://docs.oracle.com/javase/8/docs/api/javax/script/Compilable.html">Compilable</a></code> interface of JSR223.
+We advise using <a href="https://groovy.apache.org/">Apache Groovy</a> or any language that supports the <code><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.scripting/javax/script/Compilable.html">Compilable</a></code> interface of JSR223.
 </p>
 <p>
-Create a simple Test Plan containing the JSR223 Sampler and Tree View Listener.
+Create a simple Test Plan containing the JSR223 Sampler and View Results Tree listener.
 Code the script in the sampler script pane, and test it by running the test.
-If there are any errors, these will show up in the Tree View and <code>jmeter.log</code> file.
+If there are any errors, these will show up in the View Results Tree and <code>jmeter.log</code> file.
 Also the result of running the script will show up as the response.
 </p>
 <p>
@@ -368,11 +361,11 @@ The appropriate property file can be passed in to JMeter using the <code>-q</cod
 
 <section name="&sect-num;.12 JSR223 Elements" anchor="jsr223">
 <p>
-For intensive load testing, the recommended scripting language is one whose ScriptingEngine implements the <code><a href="https://docs.oracle.com/javase/8/docs/api/javax/script/Compilable.html">Compilable</a></code> interface.
-Groovy scripting engine implements <code><a href="https://docs.oracle.com/javase/8/docs/api/javax/script/Compilable.html">Compilable</a></code>. However neither Beanshell nor Javascript do so as of release date of JMeter 3.1, so it is
+For intensive load testing, the recommended scripting language is one whose ScriptingEngine implements the <code><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.scripting/javax/script/Compilable.html">Compilable</a></code> interface.
+Groovy scripting engine implements <code><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.scripting/javax/script/Compilable.html">Compilable</a></code>. However neither BeanShell nor JavaScript do so as of release date of JMeter 3.1, so it is
 recommended to avoid them for intensive load testing.
-<note>Note: Beanshell implements the <code><a href="https://docs.oracle.com/javase/8/docs/api/javax/script/Compilable.html">Compilable</a></code> interface but it has not been coded - the method just throws an Exception.
-JMeter has an explicit work-round for this bug.</note>
+<note>Note: BeanShell implements the <code><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.scripting/javax/script/Compilable.html">Compilable</a></code> interface but it has not been coded - the method just throws an Exception.
+JMeter has an explicit workaround for this bug.</note>
 
 When using JSR 223 elements, it is advised to check <code>Cache compiled script if available</code> property to ensure the script compilation is cached if underlying language supports it.
 In this case, ensure the script does not use any variable using <code>${varName}</code> as caching would take only first value of <code>${varName}</code>. Instead use :
@@ -403,7 +396,7 @@ If the value is not known until the test starts, there are various options:
 <section name="&sect-num;.14 Managing properties" anchor="properties">
 <p>When you need to modify jmeter properties, ensure you don't modify <code>jmeter.properties</code> file,
 <b>instead copy the property from <code>jmeter.properties</code> and modify its value in <code>user.properties</code> file</b>.<br/>
-Doing so will ease you migration to the next version of JMeter. <br/>
+Doing so will ease your migration to the next version of JMeter. <br/>
 Note that in the documentation <code>jmeter.properties</code> is frequently mentioned but this should be understood as
 "Copy from <code>jmeter.properties</code> to <code>user.properties</code> the property you want to modify and do so in the latter file".</p>
 <note><code>user.properties</code> file supersedes the properties defined in <code>jmeter.properties</code></note>
