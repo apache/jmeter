@@ -55,6 +55,7 @@ public class JMeterContext {
     private final ConcurrentHashMap<String, Object> samplerContext = new ConcurrentHashMap<>(5);
     private final ConcurrentHashMap<String, Object> threadState = new ConcurrentHashMap<>(5);
     private boolean recording;
+    private long nextSampleTimeMillis;
 
     JMeterContext() {
         clear0();
@@ -76,6 +77,7 @@ public class JMeterContext {
         threadNum = 0;
         thread = null;
         recording = false;
+        nextSampleTimeMillis = 0;
         samplerContext.clear();
     }
 
@@ -299,6 +301,26 @@ public class JMeterContext {
     @API(status = API.Status.EXPERIMENTAL, since = "6.0.0")
     public Map<String, Object> getThreadState() {
         return threadState;
+    }
+
+    /**
+     * Schedule the next sampler not to start before the specified time.
+     *
+     * @param timeMillis time in milliseconds since the epoch
+     */
+    public void setNextSampleTimeMillis(long timeMillis) {
+        nextSampleTimeMillis = Math.max(nextSampleTimeMillis, timeMillis);
+    }
+
+    /**
+     * Consume the scheduled next-sample time and return the remaining delay.
+     *
+     * @return remaining delay in milliseconds
+     */
+    public long consumeNextSampleDelayMillis() {
+        long delay = Math.max(0, nextSampleTimeMillis - System.currentTimeMillis());
+        nextSampleTimeMillis = 0;
+        return delay;
     }
 
     /**

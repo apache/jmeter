@@ -593,6 +593,14 @@ public abstract class HTTPSamplerBase extends AbstractSampler
         return get(getSchema().getUseKeepalive());
     }
 
+    public boolean getHonorRetryAfter() {
+        return get(getSchema().getHonorRetryAfter());
+    }
+
+    public void setHonorRetryAfter(boolean value) {
+        set(getSchema().getHonorRetryAfter(), value);
+    }
+
     /**
      * @deprecated use {@link HTTPSamplerBase#setDoMultipartPost(boolean)}
      * @param value flag whether multiparts should be used
@@ -1350,11 +1358,29 @@ public abstract class HTTPSamplerBase extends AbstractSampler
             res = sample(getUrl(), getMethod(), false, 0);
             if (res != null) {
                 res.setSampleLabel(getName());
+                scheduleRetryAfter(res);
             }
             return res;
         } catch (Exception e) {
             return errorResult(e, new HTTPSampleResult(0));
         }
+    }
+
+    private void scheduleRetryAfter(SampleResult result) {
+        if (!getHonorRetryAfter() || !"429".equals(result.getResponseCode())
+                || !(result instanceof HTTPSampleResult httpResult)) {
+            return;
+        }
+        String header = RetryAfterParser.getHeaderValue(httpResult.getResponseHeaders());
+        if (header == null) {
+            return;
+        }
+        RetryAfterParser.parseTimeMillis(header, System.currentTimeMillis()).ifPresent(timeMillis -> {
+            org.apache.jmeter.threads.JMeterContext context = JMeterContextService.getContext();
+            if (context.getThread() != null) {
+                context.setNextSampleTimeMillis(timeMillis);
+            }
+        });
     }
 
     /**
