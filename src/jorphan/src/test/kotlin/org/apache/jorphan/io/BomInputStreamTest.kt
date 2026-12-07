@@ -19,11 +19,14 @@ package org.apache.jorphan.io
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import java.io.ByteArrayInputStream
 import java.io.FilterInputStream
 import java.nio.charset.Charset
+import java.nio.charset.CodingErrorAction
+import java.nio.charset.MalformedInputException
 
 class BomInputStreamTest {
     data class BomCase(
@@ -55,11 +58,35 @@ class BomInputStreamTest {
             BomCase("UTF-16BE BOM, explicit UTF-16", utf16BeBom, Charsets.UTF_16BE, Charsets.UTF_16, "äöü"),
             BomCase("UTF-16LE BOM, auto charset", utf16LeBom, Charsets.UTF_16LE, null, "user,pass"),
             BomCase("UTF-16LE BOM, explicit UTF-16LE", utf16LeBom, Charsets.UTF_16LE, Charsets.UTF_16LE, "äöü"),
+            BomCase("UTF-16LE BOM + NUL, explicit UTF-16LE", utf16LeBom, Charsets.UTF_16LE, Charsets.UTF_16LE, "\u0000äöü"),
+            BomCase("UTF-16LE BOM + NUL, explicit UTF-16", utf16LeBom, Charsets.UTF_16LE, Charsets.UTF_16, "\u0000äöü"),
+            BomCase(
+                "UTF-16LE BOM, explicit x-UTF-16LE-BOM",
+                utf16LeBom,
+                Charsets.UTF_16LE,
+                Charset.forName("x-UTF-16LE-BOM"),
+                "äöü",
+            ),
             BomCase("UTF-16LE BOM, explicit UTF-16", utf16LeBom, Charsets.UTF_16LE, Charsets.UTF_16, "äöü"),
             BomCase("UTF-32BE BOM, auto charset", utf32BeBom, utf32Be, null, "äöü"),
             BomCase("UTF-32BE BOM, explicit UTF-32", utf32BeBom, utf32Be, utf32, "äöü"),
+            BomCase(
+                "UTF-32BE BOM, explicit X-UTF-32BE-BOM",
+                utf32BeBom,
+                utf32Be,
+                Charset.forName("X-UTF-32BE-BOM"),
+                "äöü",
+            ),
             BomCase("UTF-32LE BOM, explicit UTF-32LE", utf32LeBom, utf32Le, utf32Le, "äöü"),
             BomCase("UTF-32LE BOM, explicit UTF-32", utf32LeBom, utf32Le, utf32, "äöü"),
+            BomCase(
+                "UTF-32LE BOM, explicit X-UTF-32LE-BOM",
+                utf32LeBom,
+                utf32Le,
+                Charset.forName("X-UTF-32LE-BOM"),
+                "äöü",
+            ),
+            BomCase("No BOM, null charset defaults to UTF-8", byteArrayOf(), Charsets.UTF_8, null, "äöü,丈"),
         )
     }
 
@@ -90,5 +117,17 @@ class BomInputStreamTest {
         val oneByte = byteArrayOf('a'.code.toByte())
         assertEquals("a", reader(ByteArrayInputStream(oneByte), Charsets.UTF_8).use { it.readText() })
         assertEquals("", reader(ByteArrayInputStream(byteArrayOf()), Charsets.UTF_8).use { it.readText() })
+    }
+
+    @Test
+    fun `reader honors CodingErrorAction for invalid byte sequences`() {
+        val invalidUtf8 = byteArrayOf(0xE4.toByte(), 0xF6.toByte(), 0xFC.toByte())
+        assertEquals("\uFFFD\uFFFD\uFFFD", reader(ByteArrayInputStream(invalidUtf8), Charsets.UTF_8).use { it.readText() })
+        assertThrows<MalformedInputException> {
+            reader(ByteArrayInputStream(invalidUtf8), Charsets.UTF_8, CodingErrorAction.REPORT).use { it.readText() }
+        }
+        assertThrows<MalformedInputException> {
+            reader(ByteArrayInputStream(utf8Bom + invalidUtf8), Charsets.UTF_8, CodingErrorAction.REPORT).use { it.readText() }
+        }
     }
 }

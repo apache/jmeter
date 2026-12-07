@@ -19,8 +19,10 @@
 package org.apache.jorphan.io
 
 import java.io.InputStream
+import java.io.InputStreamReader
 import java.io.Reader
 import java.nio.charset.Charset
+import java.nio.charset.CodingErrorAction
 import java.util.Arrays
 
 /**
@@ -52,57 +54,71 @@ private enum class ByteOrderMark(val charsetName: String, val bytes: ByteArray) 
     UTF_16_BE("UTF-16BE", byteArrayOf(0xFE.toByte(), 0xFF.toByte())),
     UTF_16_LE("UTF-16LE", byteArrayOf(0xFF.toByte(), 0xFE.toByte()));
 
-    fun matches(charset: Charset): Boolean =
-        when {
-            charset.name().equals(charsetName, ignoreCase = true) -> true
-            (this == UTF_16_BE || this == UTF_16_LE) &&
-                charset.name().equals("UTF-16", ignoreCase = true) -> true
-            (this == UTF_32_BE || this == UTF_32_LE) &&
-                charset.name().equals("UTF-32", ignoreCase = true) -> true
+    fun matchesBytes(buffer: ByteArray): Boolean =
+        buffer.size >= bytes.size &&
+            Arrays.equals(buffer, 0, bytes.size, bytes, 0, bytes.size)
+
+    fun matchesCharset(charset: Charset): Boolean {
+        val name = charset.name()
+        return when {
+            name.equals(charsetName, ignoreCase = true) -> true
+            this == UTF_16_BE -> name.equals("UTF-16", ignoreCase = true)
+            this == UTF_16_LE ->
+                name.equals("UTF-16", ignoreCase = true) ||
+                    name.equals("x-UTF-16LE-BOM", ignoreCase = true)
+            this == UTF_32_BE ->
+                name.equals("UTF-32", ignoreCase = true) ||
+                    name.equals("X-UTF-32BE-BOM", ignoreCase = true)
+            this == UTF_32_LE ->
+                name.equals("UTF-32", ignoreCase = true) ||
+                    name.equals("X-UTF-32LE-BOM", ignoreCase = true)
             else -> false
         }
+    }
 
     companion object {
-        fun detect(buffer: ByteArray): ByteOrderMark? {
-            for (bom in entries) {
-                val bomBytes = bom.bytes
-                if (buffer.size >= bomBytes.size &&
-                    Arrays.equals(buffer, 0, bomBytes.size, bomBytes, 0, bomBytes.size)
-                ) {
-                    return bom
-                }
+        fun detect(buffer: ByteArray, charset: Charset? = null): ByteOrderMark? =
+            entries.firstOrNull { bom ->
+                (charset == null || bom.matchesCharset(charset)) && bom.matchesBytes(buffer)
             }
-            return null
-        }
     }
 }
 
 /**
  * Creates a [Reader] for the given [InputStream], detecting and handling any byte order mark (BOM) that may be present.
- * When [charset] is `null`, any recognized BOM is skipped and its corresponding charset is used (or the platform
- * default charset if no BOM is found). When [charset] is specified, a BOM matching [charset] (including
- * byte-order-specific UTF-16/UTF-32 BOMs) is skipped and decoded with the corresponding charset; non-matching bytes
- * are preserved and decoded with [charset].
+ * When [charset] is `null`, any recognized BOM is skipped and its corresponding charset is used (or UTF-8 if no BOM is
+ * found). When [charset] is specified, only a BOM matching [charset] (including byte-order-specific UTF-16/UTF-32 and
+ * BOM-bearing charset names) is skipped and decoded with the corresponding charset; non-matching bytes are preserved and
+ * decoded with [charset].
  *
  * @param inputStream the input stream to be wrapped as a reader, potentially with BOM handling
  * @param charset optional charset to use; when non-null, only a BOM matching this charset is skipped
+ * @param codingErrorAction error action applied to the underlying [java.nio.charset.CharsetDecoder] for malformed input
+ * and unmappable characters (defaults to [CodingErrorAction.REPLACE])
  * @return a reader that reads from the input stream, skipping any applicable BOM
  */
 @JvmOverloads
-public fun reader(inputStream: InputStream, charset: Charset? = null): Reader {
+public fun reader(
+    inputStream: InputStream,
+    charset: Charset? = null,
+    codingErrorAction: CodingErrorAction = CodingErrorAction.REPLACE,
+): Reader {
     val input = if (inputStream.markSupported()) inputStream else inputStream.buffered(4)
     val bom: ByteOrderMark?
     input.mark(4)
     try {
         val buffer = input.readNBytes(4)
-        bom = ByteOrderMark.detect(buffer)
+        bom = ByteOrderMark.detect(buffer, charset)
     } finally {
         input.reset()
     }
-    if (bom != null && (charset == null || bom.matches(charset))) {
+    if (bom != null) {
         // skip BOM
         input.skipNBytes(bom.bytes.size.toLong())
-        return input.reader(charset(bom.charsetName))
     }
-    return input.reader(charset ?: Charset.defaultCharset())
+    val effectiveCharset = if (bom != null) charset(bom.charsetName) else charset ?: Charsets.UTF_8
+    val decoder = effectiveCharset.newDecoder()
+        .onMalformedInput(codingErrorAction)
+        .onUnmappableCharacter(codingErrorAction)
+    return InputStreamReader(input, decoder)
 }

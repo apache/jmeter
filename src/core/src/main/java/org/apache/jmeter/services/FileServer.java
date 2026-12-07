@@ -29,6 +29,7 @@ import java.io.OutputStreamWriter;
 import java.io.Reader;
 import java.io.Writer;
 import java.nio.charset.Charset;
+import java.nio.charset.CodingErrorAction;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
@@ -432,19 +433,19 @@ public class FileServer {
         Charset charset = StringUtilities.isNotBlank(charsetName) ? Charset.forName(charsetName) : null;
         // InputStreamReader does not buffer reads, so we need to buffer file reads
         BufferedInputStream fis = new BufferedInputStream(Files.newInputStream(filePath));
+        boolean success = false;
         try {
-            // Detect and skip BOM
+            // Detect and skip BOM; match Files.newBufferedReader strict decoding when encoding is specified
             Reader reader = charset != null
-                    ? BomInputStream.reader(fis, charset)
+                    ? BomInputStream.reader(fis, charset, CodingErrorAction.REPORT)
                     : BomInputStream.reader(fis);
-            return new BufferedReader(reader);
-        } catch (Exception e) {
-            try {
+            BufferedReader bufferedReader = new BufferedReader(reader);
+            success = true;
+            return bufferedReader;
+        } finally {
+            if (!success) {
                 fis.close();
-            } catch (IOException suppressed) {
-                e.addSuppressed(suppressed);
             }
-            throw e;
         }
     }
 

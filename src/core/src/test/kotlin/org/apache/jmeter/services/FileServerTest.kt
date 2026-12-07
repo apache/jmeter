@@ -33,6 +33,7 @@ import org.junit.jupiter.params.provider.MethodSource
 import java.io.EOFException
 import java.io.File
 import java.io.IOException
+import java.nio.charset.MalformedInputException
 import java.nio.file.Path
 
 class FileServerTest : JMeterTestCase() {
@@ -279,6 +280,28 @@ class FileServerTest : JMeterTestCase() {
         val header = sut.reserveFile(file.absolutePath, "ISO-8859-1", "latin1", true)
         assertEquals("ÿþcol", header)
         assertEquals("val", sut.readLine("latin1"))
+    }
+
+    @Test
+    fun `skip UTF-16LE bom followed by NUL when encoding is UTF-16LE`(@TempDir tempDir: Path) {
+        val file = tempDir.resolve("utf16le-nul.csv").toFile()
+        file.writeBytes(
+            byteArrayOf(0xFF.toByte(), 0xFE.toByte()) +
+                "\u0000col\nval\n".toByteArray(Charsets.UTF_16LE)
+        )
+        val header = sut.reserveFile(file.absolutePath, "UTF-16LE", "utf16le-nul", true)
+        assertEquals("\u0000col", header)
+        assertEquals("val", sut.readLine("utf16le-nul"))
+    }
+
+    @Test
+    fun `explicit encoding reports malformed bytes instead of replacing them`(@TempDir tempDir: Path) {
+        val file = tempDir.resolve("bad-utf8.csv").toFile()
+        file.writeBytes("äöü\n".toByteArray(Charsets.ISO_8859_1))
+        sut.reserveFile(file.absolutePath, "UTF-8", "bad-utf8", false)
+        assertThrows<MalformedInputException> {
+            sut.readLine("bad-utf8")
+        }
     }
 
     @Test
