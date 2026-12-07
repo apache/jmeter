@@ -794,6 +794,38 @@ public class BasicCurlParserTest {
     }
 
     @Test
+    public void testSplitUrlWithDelimiterInVariableInHost() throws MalformedURLException {
+        assertEquals(new BasicCurlParser.UrlParts("http", "${__groovy(a:b)}", -1, "/path", null),
+                BasicCurlParser.splitUrl("http://${__groovy(a:b)}/path"));
+        assertEquals(new BasicCurlParser.UrlParts("https", "${__P(host,a/b)}.example.com", 8443, "/c", "d=e"),
+                BasicCurlParser.splitUrl("https://${__P(host,a/b)}.example.com:8443/c?d=e"));
+        assertEquals(new BasicCurlParser.UrlParts("http", "${__V(host${n}:x)}", -1, "", null),
+                BasicCurlParser.splitUrl("http://${__V(host${n}:x)}"));
+        assertEquals(new BasicCurlParser.UrlParts("http", "${host}", 80, "/a:b", null),
+                BasicCurlParser.splitUrl("http://${host}:80/a:b"));
+        assertThrows(MalformedURLException.class, () -> BasicCurlParser.splitUrl("http://${__groovy(a:b)}:${port}/"));
+    }
+
+    @Test
+    public void testSplitUrlWithPortOutOfRange() throws MalformedURLException {
+        assertEquals(65535, BasicCurlParser.splitUrl("http://example.com:65535/").port());
+        assertEquals(65535, BasicCurlParser.splitUrl("http://${host}:65535/").port());
+        assertThrows(MalformedURLException.class, () -> BasicCurlParser.splitUrl("http://example.com:65536/"));
+        assertThrows(MalformedURLException.class, () -> BasicCurlParser.splitUrl("http://${host}:65536/"));
+        assertThrows(MalformedURLException.class, () -> BasicCurlParser.splitUrl("http://${host}:123456/"));
+    }
+
+    @Test
+    public void testDelimiterInVariableInHost() {
+        BasicCurlParser basicCurlParser = new BasicCurlParser();
+        BasicCurlParser.Request request = basicCurlParser.parse("curl 'http://${__groovy(a:b)}/path' -b 'name=Tom'");
+        assertEquals("http://${__groovy(a:b)}/path", request.getUrl());
+        List<Cookie> cookies = request.getCookies(request.getUrl());
+        assertEquals("${__groovy(a:b)}", cookies.get(0).getDomain());
+        assertEquals("/path", cookies.get(0).getPath());
+    }
+
+    @Test
     public void testIsValidCookie() {
         assertTrue(BasicCurlParser.isValidCookie("a=b;c=d"), "The string should be cookies");
         assertFalse(BasicCurlParser.isValidCookie("test.txt"), "A filename is not a valid cookie");
