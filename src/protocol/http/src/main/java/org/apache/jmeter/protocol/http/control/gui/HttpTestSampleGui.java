@@ -72,6 +72,9 @@ public class HttpTestSampleGui extends AbstractSamplerGui {
     private final JBooleanPropertyEditor useMD5 = new JBooleanPropertyEditor(
             HTTPSamplerBaseSchema.INSTANCE.getStoreAsMD5(),
             JMeterUtils.getResString("response_save_as_md5")); // $NON-NLS-1$
+    private final JBooleanPropertyEditor honorRetryAfter = new JBooleanPropertyEditor(
+            HTTPSamplerBaseSchema.INSTANCE.getHonorRetryAfter(),
+            JMeterUtils.getResString("web_testing_honor_retry_after"));
     private JTextField embeddedAllowRE; // regular expression used to match against embedded resource URLs to allow
     private JTextField embeddedExcludeRE; // regular expression used to match against embedded resource URLs to exclude
     private JTextField sourceIpAddr; // does not apply to Java implementation
@@ -103,6 +106,7 @@ public class HttpTestSampleGui extends AbstractSamplerGui {
                         concurrentDwn,
                         new JTextComponentBinding(concurrentPool, schema.getConcurrentDownloadPoolSize()),
                         useMD5,
+                        honorRetryAfter,
                         new JTextComponentBinding(embeddedAllowRE, schema.getEmbeddedUrlAllowRegex()),
                         new JTextComponentBinding(embeddedExcludeRE, schema.getEmbeddedUrlExcludeRegex())
                 )
@@ -369,6 +373,9 @@ public class HttpTestSampleGui extends AbstractSamplerGui {
                 JMeterUtils.getResString("optional_tasks"))); // $NON-NLS-1$
 
         checkBoxPanel.add(useMD5);
+        if (!isAJP) {
+            checkBoxPanel.add(honorRetryAfter);
+        }
 
         return checkBoxPanel;
     }

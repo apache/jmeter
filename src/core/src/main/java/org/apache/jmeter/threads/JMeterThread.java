@@ -611,6 +611,23 @@ public class JMeterThread implements Runnable, Interruptible {
         } else {
             compiler.done(pack); // Finish up
         }
+        delayForNextSample(threadContext);
+    }
+
+    private void delayForNextSample(JMeterContext threadContext) {
+        long delay = threadContext.consumeNextSampleDelayMillis();
+        if (delay <= 0 || !running) {
+            return;
+        }
+        if (scheduler) {
+            delay = TIMER_SERVICE.adjustDelay(delay, endTime, false);
+            if (delay < 0) {
+                log.debug("The Retry-After delay would be longer than the scheduled period, so stop thread now.");
+                running = false;
+                return;
+            }
+        }
+        delayBy(delay, "Retry-After");
     }
 
     /**
@@ -1057,7 +1074,12 @@ public class JMeterThread implements Runnable, Interruptible {
     protected final void delayBy(long delay, String type) {
         if (delay > 0) {
             long start = System.currentTimeMillis();
-            long end = start + delay;
+            long end;
+            try {
+                end = Math.addExact(start, delay);
+            } catch (ArithmeticException e) {
+                end = Long.MAX_VALUE;
+            }
             long now;
             long pause = RAMPUP_GRANULARITY;
             while (running && (now = System.currentTimeMillis()) < end) {
