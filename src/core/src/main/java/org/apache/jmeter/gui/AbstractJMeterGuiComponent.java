@@ -305,7 +305,11 @@ public abstract class AbstractJMeterGuiComponent extends JPanel implements JMete
         titlePanel.add(labelFor(nameField, "testplan_comments"));
         commentField.setWrapStyleWord(true);
         commentField.setLineWrap(true);
-        titlePanel.add(commentField);
+        // A line-wrapping text area reports the width it was last shown with as its preferred and
+        // minimum width, so the title panel could only get wider: after the window was maximized and
+        // restored, the editor stayed too wide for it, see https://github.com/apache/jmeter/issues/6244
+        // The column grows anyway, so the field still gets the available width.
+        titlePanel.add(commentField, "width 0:0");
 
         // Note: VerticalPanel has a workaround for Box layout which aligns elements, so we can't
         // use trivial JPanel.

@@ -173,6 +173,7 @@ Summary
       now implement <code>equals</code>, so RMI shares the listening socket between the remote listeners of the controller instead of
       failing with <code>Address already in use</code>. Contributed by Sander Yazıcıoglu (github.com/SanderYaz)</li>
     <li><pr>6934</pr><issue>6170</issue>Keep the name of a Test Fragment when saving it with <code>Save as Test Fragment</code>. Contributed by Ori Marko (github.com/orimarko)</li>
+    <li><issue>6244</issue>Fit the editor of the selected element to the window again after the window was maximized and restored. The <code>Comments</code> field kept the width of the maximized window, so the editor needed a horizontal scroll bar.</li>
   </ul>
 
   <h3>Timers, Assertions, Config, Pre- &amp; Post-Processors</h3>
