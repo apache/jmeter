@@ -271,6 +271,12 @@ public class ParseCurlCommandActionTest {
         assertEquals("${host}", httpSampler.getDomain(), "domain should be set in httpsampler");
         assertEquals(8443, httpSampler.getPort(), "port should be set in httpsampler");
         assertEquals("/api/${version}?id=${id}", httpSampler.getPath(), "path should be set in httpsampler");
+
+        request = basicCurlParser.parse("curl 'http://${__P(host,a/b:c)}:8080/path'");
+        httpSampler = (HTTPSamplerProxy) method.invoke(p, request, "");
+        assertEquals("${__P(host,a/b:c)}", httpSampler.getDomain(), "domain should be set in httpsampler");
+        assertEquals(8080, httpSampler.getPort(), "port should be set in httpsampler");
+        assertEquals("/path", httpSampler.getPath(), "path should be set in httpsampler");
     }
 
     @Test

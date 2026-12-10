@@ -61,12 +61,23 @@ public class BasicCurlParser {
     private static final Logger LOGGER = LoggerFactory.getLogger(BasicCurlParser.class);
 
     /**
+     * JMeter variable or function, for example {@code ${host}} or {@code ${__P(host,localhost)}}.
+     * It might contain one level of braces, for example {@code ${__V(host${n})}}.
+     */
+    private static final String VARIABLE = "\\$\\{(?:[^{}]|\\{[^{}]*\\})*+\\}";
+
+    /**
      * HTTP(S) URL that has a JMeter variable or function in the host, for example {@code http://${host}/path}.
+     * The characters that end the host are part of the host when they are in a variable or function,
+     * for example {@code http://${__P(host,a:b)}/path}.
      * Groups are protocol, host, port, path, and query.
      */
     private static final Pattern URL_WITH_VARIABLE_IN_HOST = Pattern.compile(
-            "(https?)://(?:[^/?#@]*@)?([^/?#:@]*\\$\\{[^/?#:@]*)(?::(\\d{1,5}))?((?:/[^?#]*)?)(?:\\?([^#]*))?(?:#.*)?",
+            "(https?)://(?:[^/?#@]*@)?((?=[^/?#:@]*\\$\\{)(?:" + VARIABLE + "|[^/?#:@])*+)"
+                    + "(?::(\\d{1,5}))?((?:/[^?#]*)?)(?:\\?([^#]*))?(?:#.*)?",
             Pattern.CASE_INSENSITIVE);
+
+    private static final int MAX_PORT = 65535;
 
     /**
      * The parts of a URL that are used to create an HTTP Request.
@@ -1098,25 +1109,30 @@ public class BasicCurlParser {
      *
      * @param url the URL to split
      * @return the parts of the URL
-     * @throws MalformedURLException if the URL can't be parsed
+     * @throws MalformedURLException if the URL can't be parsed, or its port is greater than 65535
      * @since 6.0
      */
     public static UrlParts splitUrl(String url) throws MalformedURLException {
-        try {
-            URL parsed = new URL(url);
-            return new UrlParts(parsed.getProtocol(), parsed.getHost(), parsed.getPort(), parsed.getPath(),
-                    parsed.getQuery());
-        } catch (MalformedURLException e) {
-            if (url != null) {
-                Matcher matcher = URL_WITH_VARIABLE_IN_HOST.matcher(url);
-                if (matcher.matches()) {
-                    String port = matcher.group(3);
-                    return new UrlParts(matcher.group(1).toLowerCase(Locale.ROOT), matcher.group(2),
-                            port == null ? -1 : Integer.parseInt(port), matcher.group(4), matcher.group(5));
-                }
+        UrlParts parts = null;
+        if (url != null) {
+            // Before Java 20, URL accepts a variable in the host, but it ends the host at a '/' in the variable
+            Matcher matcher = URL_WITH_VARIABLE_IN_HOST.matcher(url);
+            if (matcher.matches()) {
+                String port = matcher.group(3);
+                parts = new UrlParts(matcher.group(1).toLowerCase(Locale.ROOT), matcher.group(2),
+                        port == null ? -1 : Integer.parseInt(port), matcher.group(4), matcher.group(5));
             }
-            throw e;
         }
+        if (parts == null) {
+            URL parsed = new URL(url);
+            parts = new UrlParts(parsed.getProtocol(), parsed.getHost(), parsed.getPort(), parsed.getPath(),
+                    parsed.getQuery());
+        }
+        if (parts.port() > MAX_PORT) {
+            // URL accepts a port greater than 65535
+            throw new MalformedURLException("Invalid port number :" + parts.port());
+        }
+        return parts;
     }
 
     /**
