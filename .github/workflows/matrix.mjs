@@ -123,6 +123,15 @@ if (include.length === 0) {
   throw new Error('Matrix list is empty');
 }
 include.sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}));
+// Error Prone verifies the main code with the JDK that launches the build, so the results
+// are the same for every job. Verify once, in one of the jobs, instead of a separate job.
+const errorproneJob = include[Math.floor(random() * include.length)];
+include.forEach(v => {
+  v.enableErrorprone = v === errorproneJob;
+  if (v.enableErrorprone) {
+    v.name += ', errorprone';
+  }
+});
 include.forEach(v => {
   // Pass locale via Gradle arguments in case it won't be inherited from _JAVA_OPTIONS
   // In fact, _JAVA_OPTIONS is non-standard and might be ignored by some JVMs
