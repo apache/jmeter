@@ -22,26 +22,28 @@ import org.gradle.api.GradleException
 import org.gradle.api.NamedDomainObjectContainer
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
-import org.gradle.api.file.RegularFile
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.Property
-import org.gradle.api.provider.Provider
 import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Nested
-import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.kotlin.dsl.submit
+import org.gradle.work.DisableCachingByDefault
 import org.gradle.workers.WorkerExecutor
 import javax.inject.Inject
+import kotlin.io.path.invariantSeparatorsPathString
 
+@DisableCachingByDefault(because = "Subclasses define the output and caching policy")
 abstract class OpenRewriteBaseTask @Inject constructor(
     objects: ObjectFactory,
     private val executor: WorkerExecutor,
@@ -71,21 +73,38 @@ abstract class OpenRewriteBaseTask @Inject constructor(
     @get:Input
     abstract val processKotlin: Property<Boolean>
 
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val kotlinScripts: ConfigurableFileCollection
+
+    @get:Input
+    val parserRuntime: String
+        get() = "${System.getProperty("java.runtime.version")} (${System.getProperty("java.vm.vendor")})"
+
     @get:Nested
     val sourceSets: NamedDomainObjectContainer<SourceSetConfig> =
         objects.domainObjectContainer(SourceSetConfig::class.java)
 
-    protected fun runRewrite(applyChanges: Boolean, patch: Provider<RegularFile>?, diagnose: Boolean = false) {
+    @get:Input
+    val sourcePaths: List<String>
+        get() {
+            val root = projectRootDir.get().asFile.toPath()
+            val sources = sourceSets.flatMap { sourceSet -> sourceSet.srcDirSets.flatMap { it.files.files } }
+            return (sources + kotlinScripts.files)
+                .map { root.relativize(it.toPath()).invariantSeparatorsPathString }
+                .sorted()
+        }
+
+    protected fun runRewrite(report: RegularFileProperty, changes: RegularFileProperty? = null) {
         val snapshots = sourceSets.map { it.toSnapshot() }
         val rewriteCp = rewriteClasspath.files
         val queue = executor.processIsolation {
             classpath.from(rewriteClasspath)
         }
         queue.submit(OpenRewriteWork::class) {
-            this.applyChanges.set(applyChanges)
-            this.diagnose.set(diagnose)
             this.projectRoot.set(projectRootDir)
-            patch?.let { this.patchFile.set(it) }
+            this.reportFile.set(report)
+            changes?.let { this.changesFile.set(it) }
             this.configFile.set(this@OpenRewriteBaseTask.configFile)
             this.activeRecipes.set(this@OpenRewriteBaseTask.activeRecipes)
             this.disabledRecipes.set(this@OpenRewriteBaseTask.disabledRecipes)
@@ -94,64 +113,80 @@ abstract class OpenRewriteBaseTask @Inject constructor(
             this.rewriteClasspath.set(rewriteCp)
             this.logCompilationWarningsAndErrors.set(this@OpenRewriteBaseTask.logCompilationWarningsAndErrors)
             this.processKotlin.set(this@OpenRewriteBaseTask.processKotlin)
+            this.kotlinScripts.set(this@OpenRewriteBaseTask.kotlinScripts.files)
         }
         queue.await()
     }
 }
 
-/** Applies the active recipes in place, creating, deleting, moving and updating source files. */
-abstract class OpenRewriteRunTask @Inject constructor(
+@CacheableTask
+abstract class OpenRewritePlanTask @Inject constructor(
     objects: ObjectFactory,
     executor: WorkerExecutor,
 ) : OpenRewriteBaseTask(objects, executor) {
+    @get:OutputFile
+    abstract val patchFile: RegularFileProperty
+
+    @get:OutputFile
+    abstract val changesFile: RegularFileProperty
+
     @TaskAction
-    fun run() {
-        runRewrite(applyChanges = true, patch = null)
+    fun generatePatch() {
+        runRewrite(patchFile, changesFile)
     }
 }
 
-/** Reports the changes the active recipes would make as a unified diff, without touching sources. */
-@CacheableTask
-abstract class OpenRewriteDryRunTask @Inject constructor(
-    objects: ObjectFactory,
-    executor: WorkerExecutor,
-) : OpenRewriteBaseTask(objects, executor) {
-    @get:OutputDirectory
-    abstract val reportDir: DirectoryProperty
+@DisableCachingByDefault(because = "Updates source files")
+abstract class OpenRewriteRunTask : DefaultTask() {
+    @get:Internal
+    abstract val projectRootDir: DirectoryProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val changesFile: RegularFileProperty
+
+    @TaskAction
+    fun applyChanges() {
+        RewriteChanges.apply(projectRootDir.get().asFile.toPath(), changesFile.get().asFile)
+    }
+}
+
+@DisableCachingByDefault(because = "Checks a generated patch")
+abstract class OpenRewriteDryRunTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val patchFile: RegularFileProperty
 
     @get:Input
     abstract val failOnDryRunResults: Property<Boolean>
 
-    @TaskAction
-    fun run() {
-        val patch = reportDir.file(PATCH_NAME)
-        runRewrite(applyChanges = false, patch = patch)
-        val patchFile = patch.get().asFile
-        if (failOnDryRunResults.get() && patchFile.length() > 0) {
-            throw GradleException(
-                "OpenRewrite found code that violates the active recipes. " +
-                    "Run ./gradlew ${path.replace("DryRun", "Run")} to apply the changes:\n" +
-                    patchFile.readText()
-            )
-        }
-    }
+    @get:Input
+    abstract val applyTaskPath: Property<String>
 
-    companion object {
-        const val PATCH_NAME = "rewrite.patch"
+    @TaskAction
+    fun report() {
+        val patch = patchFile.get().asFile
+        if (patch.length() == 0L) {
+            return
+        }
+        if (failOnDryRunResults.get()) {
+            throw GradleException("OpenRewrite found changes in $patch. Run ./gradlew ${applyTaskPath.get()} to apply them.")
+        }
+        logger.lifecycle("OpenRewrite found changes in {}", patch)
     }
 }
 
-/** Runs each active leaf recipe on its own and reports which fail, change, or do nothing. */
+@DisableCachingByDefault(because = "Reports individual recipe outcomes in the build log")
 abstract class OpenRewriteDiagnoseTask @Inject constructor(
     objects: ObjectFactory,
     executor: WorkerExecutor,
 ) : OpenRewriteBaseTask(objects, executor) {
-    @get:OutputDirectory
-    abstract val reportDir: DirectoryProperty
+    @get:OutputFile
+    abstract val reportFile: RegularFileProperty
 
     @TaskAction
-    fun run() {
-        runRewrite(applyChanges = false, patch = reportDir.file("diagnose.txt"), diagnose = true)
-        logger.lifecycle("OpenRewrite diagnose report: {}", reportDir.file("diagnose.txt").get().asFile)
+    fun diagnose() {
+        runRewrite(reportFile)
+        logger.lifecycle("OpenRewrite diagnose report: {}", reportFile.get().asFile)
     }
 }

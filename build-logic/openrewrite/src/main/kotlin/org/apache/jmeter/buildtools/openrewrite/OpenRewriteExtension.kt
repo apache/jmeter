@@ -29,6 +29,9 @@ open class OpenRewriteExtension @Inject constructor(objects: ObjectFactory) {
 
     val configFile = objects.fileProperty()
 
+    /** Kotlin scripts formatted by OpenRewrite's Kotlin AutoFormat recipe. */
+    val kotlinScripts = objects.fileCollection()
+
     val activeStyles = objects.setProperty<String>()
 
     val activeRecipes = objects.setProperty<String>()
@@ -38,13 +41,6 @@ open class OpenRewriteExtension @Inject constructor(objects: ObjectFactory) {
 
     val failOnDryRunResults = objects.property<Boolean>().convention(true)
 
-    /**
-     * Whether to parse and rewrite Kotlin sources.
-     *
-     * Off by default: rewrite-kotlin does not round-trip Kotlin faithfully yet (for example it
-     * prints `x as Foo` back as `x asFoo`), so applying recipes corrupts otherwise untouched code.
-     * The Java parser still resolves types declared in Kotlin because the module's compiled Kotlin
-     * classes are on its compile classpath, so Java cleanup stays correct with this off.
-     */
+    /** Whether to run the active recipes on Kotlin source sets. */
     val processKotlin = objects.property<Boolean>().convention(false)
 }

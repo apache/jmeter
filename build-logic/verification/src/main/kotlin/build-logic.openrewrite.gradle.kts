@@ -20,9 +20,8 @@ plugins {
 }
 
 dependencies {
-    // rewrite-core, rewrite-java, rewrite-kotlin and the other parsers arrive transitively
-    // with the recipe modules below; the isolated worker resolves everything from here.
     "openrewrite"(platform("org.openrewrite.recipe:rewrite-recipe-bom:3.34.0"))
+    "openrewrite"("org.openrewrite:rewrite-gradle")
     "openrewrite"("org.openrewrite.recipe:rewrite-static-analysis")
     "openrewrite"("org.openrewrite.recipe:rewrite-testing-frameworks")
     // JavaParser.fromJavaVersion() picks the parser backend matching the worker JVM, so the
@@ -37,6 +36,16 @@ openrewrite {
     // Report violations instead of failing the dry run so the aggregate styleCheck task can
     // collect the reports from every module.
     failOnDryRunResults.set(false)
+
+    if (providers.gradleProperty("openrewriteKotlinScripts").orNull.toBoolean()) {
+        kotlinScripts.from(fileTree(projectDir) {
+            include("*.kts")
+            if (project == rootProject) {
+                include("build-logic/**/*.gradle.kts", "build-logic-commons/**/*.gradle.kts")
+                exclude("**/.gradle/**", "**/build/**", "**/out/**")
+            }
+        })
+    }
 
     activeStyles.add("org.apache.jmeter.style.Style")
 

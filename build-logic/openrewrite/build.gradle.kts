@@ -28,5 +28,13 @@ dependencies {
     compileOnly("org.openrewrite:rewrite-core")
     compileOnly("org.openrewrite:rewrite-java")
     compileOnly("org.openrewrite:rewrite-kotlin")
-    compileOnly("org.openrewrite:rewrite-xml")
+    compileOnly("org.openrewrite:rewrite-gradle")
+
+    testImplementation(platform("org.junit:junit-bom:6.0.1"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+tasks.test {
+    useJUnitPlatform()
 }

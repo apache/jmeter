@@ -19,13 +19,15 @@ import org.apache.jmeter.buildtools.openrewrite.OpenRewriteBaseTask
 import org.apache.jmeter.buildtools.openrewrite.OpenRewriteDiagnoseTask
 import org.apache.jmeter.buildtools.openrewrite.OpenRewriteDryRunTask
 import org.apache.jmeter.buildtools.openrewrite.OpenRewriteExtension
+import org.apache.jmeter.buildtools.openrewrite.OpenRewritePlanTask
 import org.apache.jmeter.buildtools.openrewrite.OpenRewriteRunTask
 import org.gradle.api.attributes.Bundling
+import org.gradle.api.attributes.Category
+import org.gradle.api.attributes.Usage
 import org.gradle.api.attributes.java.TargetJvmEnvironment
 import org.gradle.api.file.SourceDirectorySet
 import org.gradle.api.tasks.SourceSet
 import org.gradle.api.tasks.compile.JavaCompile
-import org.gradle.language.base.plugins.LifecycleBasePlugin
 
 val openrewrite by configurations.creating {
     description = "OpenRewrite recipe dependencies"
@@ -39,6 +41,8 @@ val openrewriteClasspath by configurations.creating {
     isCanBeResolved = true
     extendsFrom(openrewrite)
     attributes {
+        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category::class.java, Category.LIBRARY))
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage::class.java, Usage.JAVA_RUNTIME))
         attribute(
             Bundling.BUNDLING_ATTRIBUTE,
             objects.named(Bundling::class.java, Bundling.EXTERNAL)
@@ -53,7 +57,6 @@ val openrewriteClasspath by configurations.creating {
 val openrewriteExtension = extensions.create<OpenRewriteExtension>(OpenRewriteExtension.NAME)
 
 fun configureCommon(task: OpenRewriteBaseTask) {
-    task.group = "openrewrite"
     task.activeRecipes.set(openrewriteExtension.activeRecipes)
     task.disabledRecipes.set(openrewriteExtension.disabledRecipes)
     // Additively disable more recipes from the command line, e.g.
@@ -66,6 +69,7 @@ fun configureCommon(task: OpenRewriteBaseTask) {
     task.activeStyles.set(openrewriteExtension.activeStyles)
     task.rewriteClasspath.from(openrewriteClasspath)
     task.configFile.set(openrewriteExtension.configFile)
+    task.kotlinScripts.from(openrewriteExtension.kotlinScripts)
     task.projectRootDir.set(layout.projectDirectory)
     task.logCompilationWarningsAndErrors.convention(false)
     // Allow flipping Kotlin processing from the command line, e.g. -PopenrewriteKotlin=true
@@ -76,29 +80,42 @@ fun configureCommon(task: OpenRewriteBaseTask) {
     )
 }
 
-tasks.register<OpenRewriteRunTask>("rewriteRun") {
-    description = "Applies the active OpenRewrite recipes in place"
+val rewritePlan by tasks.registering(OpenRewritePlanTask::class) {
+    description = "Computes the changes the active OpenRewrite recipes would make"
     configureCommon(this)
+    patchFile.set(layout.buildDirectory.file("reports/openrewrite/rewrite.patch"))
+    changesFile.set(layout.buildDirectory.file("openrewrite/changes.zip"))
+}
+
+tasks.register<OpenRewriteRunTask>("rewriteRun") {
+    group = "openrewrite"
+    description = "Applies the active OpenRewrite recipes in place"
+    projectRootDir.set(layout.projectDirectory)
+    changesFile.set(rewritePlan.flatMap { it.changesFile })
 }
 
 tasks.register<OpenRewriteDryRunTask>("rewriteDryRun") {
+    group = "openrewrite"
     description = "Reports the changes the active OpenRewrite recipes would make"
-    configureCommon(this)
-    reportDir.set(layout.buildDirectory.dir("reports/openrewrite"))
+    patchFile.set(rewritePlan.flatMap { it.patchFile })
     failOnDryRunResults.set(openrewriteExtension.failOnDryRunResults)
+    applyTaskPath.set("${project.path.removeSuffix(":")}:rewriteRun")
 }
 
 tasks.register<OpenRewriteDiagnoseTask>("rewriteDiagnose") {
+    group = "openrewrite"
     description = "Runs each active leaf recipe on its own and reports failures and no-ops"
     configureCommon(this)
-    reportDir.set(layout.buildDirectory.dir("reports/openrewrite"))
+    reportFile.set(layout.buildDirectory.file("reports/openrewrite/diagnose.txt"))
 }
 
 plugins.withId("java") {
     the<JavaPluginExtension>().sourceSets.all {
         val sourceSet: SourceSet = this
         val javaRelease = tasks.named<JavaCompile>(sourceSet.compileJavaTaskName)
-            .flatMap { it.options.release }
+            .flatMap { compile ->
+                compile.options.release.orElse(JavaVersion.toVersion(compile.targetCompatibility).majorVersion.toInt())
+            }
         tasks.withType<OpenRewriteBaseTask>().configureEach {
             sourceSets.maybeCreate(sourceSet.name).apply {
                 this.javaRelease.set(javaRelease)

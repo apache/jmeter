@@ -84,7 +84,7 @@ buildParameters {
     }
     bool("skipOpenrewrite") {
         defaultValue.set(true)
-        description.set("Skip OpenRewrite code cleanup (rewriteRun/rewriteDryRun). Enabled off by default until the recipe artifacts are added to gradle/verification-metadata.xml")
+        description.set("Skip OpenRewrite code cleanup (rewriteRun/rewriteDryRun)")
     }
     bool("suppressPomMetadataWarnings") {
         defaultValue.set(true)

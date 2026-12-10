@@ -27,9 +27,7 @@ if (!buildParameters.skipAutostyle) {
     apply(plugin = "build-logic.autostyle")
 }
 
-// The OpenRewrite Gradle plugin applies its recipes to allprojects when it is
-// applied to the root project, so the workaround is to avoid applying it to the root.
-val skipOpenrewrite = project == rootProject || buildParameters.skipOpenrewrite
+val skipOpenrewrite = buildParameters.skipOpenrewrite
 
 if (!skipOpenrewrite) {
     apply(plugin = "build-logic.openrewrite")

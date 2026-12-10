@@ -17,6 +17,7 @@
 
 package org.apache.jmeter.buildtools.openrewrite
 
+import org.gradle.api.GradleException
 import org.gradle.api.Named
 import org.gradle.api.NamedDomainObjectContainer
 import org.gradle.api.file.ConfigurableFileCollection
@@ -24,7 +25,7 @@ import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
-import org.gradle.api.tasks.Classpath
+import org.gradle.api.tasks.CompileClasspath
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
@@ -33,27 +34,31 @@ import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.workers.WorkAction
 import org.gradle.workers.WorkParameters
+import org.openrewrite.Cursor
 import org.openrewrite.ExecutionContext
 import org.openrewrite.InMemoryExecutionContext
 import org.openrewrite.Parser
+import org.openrewrite.Recipe
 import org.openrewrite.Result
+import org.openrewrite.ScanningRecipe
 import org.openrewrite.SourceFile
 import org.openrewrite.Tree
 import org.openrewrite.config.Environment
 import org.openrewrite.config.OptionDescriptor
 import org.openrewrite.config.RecipeDescriptor
 import org.openrewrite.config.YamlResourceLoader
+import org.openrewrite.gradle.GradleParser
 import org.openrewrite.internal.InMemoryLargeSourceSet
 import org.openrewrite.java.JavaParser
 import org.openrewrite.java.internal.JavaTypeCache
 import org.openrewrite.java.marker.JavaVersion
 import org.openrewrite.kotlin.KotlinParser
+import org.openrewrite.kotlin.format.AutoFormat
+import org.openrewrite.tree.ParseError
 import org.slf4j.LoggerFactory
 import java.io.File
 import java.io.Serializable
 import java.net.URL
-import java.nio.charset.StandardCharsets
-import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Properties
 import java.util.zip.ZipFile
@@ -70,7 +75,7 @@ abstract class SourceSetConfig(
     @get:Nested
     abstract val srcDirSets: NamedDomainObjectContainer<SourceDirectorySetConfig>
 
-    @get:Classpath
+    @get:CompileClasspath
     abstract val compileClasspath: ConfigurableFileCollection
 }
 
@@ -101,17 +106,9 @@ data class SourceSetSnapshot(
 ) : Serializable
 
 interface OpenRewriteParameters : WorkParameters {
-    /** When true, apply the changes in place; when false, only write a patch to [patchFile]. */
-    val applyChanges: Property<Boolean>
-
-    /** Directory the results' source paths are resolved against (the project directory). */
     val projectRoot: DirectoryProperty
-
-    /** Unified diff of the proposed changes, written in dry-run mode. */
-    val patchFile: RegularFileProperty
-
-    /** When true, run each leaf recipe on its own and report which ones fail or make changes. */
-    val diagnose: Property<Boolean>
+    val reportFile: RegularFileProperty
+    val changesFile: RegularFileProperty
 
     val configFile: RegularFileProperty
     val activeRecipes: SetProperty<String>
@@ -124,6 +121,7 @@ interface OpenRewriteParameters : WorkParameters {
     val rewriteClasspath: SetProperty<File>
     val logCompilationWarningsAndErrors: Property<Boolean>
     val processKotlin: Property<Boolean>
+    val kotlinScripts: SetProperty<File>
 }
 
 abstract class OpenRewriteWork : WorkAction<OpenRewriteParameters> {
@@ -135,61 +133,83 @@ abstract class OpenRewriteWork : WorkAction<OpenRewriteParameters> {
         val env = createEnvironment()
         val activated = env.activateRecipes(parameters.activeRecipes.get())
         val disabled = parameters.disabledRecipes.get()
-        val diagnose = parameters.diagnose.get()
-
-        if (activated.recipeList.isEmpty()) {
-            logger.warn("No recipes were activated. Add a recipe with openrewrite.activeRecipes in the build file.")
-            return
-        }
         val styles = env.activateStyles(parameters.activeStyles.get())
+        val errors = mutableListOf<Throwable>()
+        val ctx = InMemoryExecutionContext { errors.add(it) }
+        val sourceFiles = parse(ctx).map { source ->
+            source.withMarkers<SourceFile>(styles.fold(source.markers) { markers, style -> markers.add(style) })
+        }.toList()
+        requireParsed(sourceFiles, errors)
 
-        val ctx: ExecutionContext = InMemoryExecutionContext { t -> logger.warn("Error while rewriting", t) }
-        val sourceFiles = parse(ctx)
-            .map { source ->
-                if (styles.isEmpty()) {
-                    source
-                } else {
-                    source.withMarkers(styles.fold(source.markers) { markers, style -> markers.add(style) })
-                }
-            }
-            .toList()
-
-        // In diagnose we test everything (disabled recipes are still reported, annotated) so the
-        // report is a complete picture. In normal runs we prune the disabled recipes from the tree.
-        if (diagnose) {
+        if (!parameters.changesFile.isPresent) {
             diagnose(activated, sourceFiles, disabled)
             return
         }
 
-        val recipe = if (disabled.isEmpty()) {
-            activated
-        } else {
-            val present = collectNames(activated).intersect(disabled)
-            logger.lifecycle("OpenRewrite disabled {} recipe(s): {}", present.size, present.sorted())
-            FilteringRecipe(activated, disabled)
-        }
+        val recipe = activated.withoutRecipes(disabled)
+        val changes = recipe.runForChanges(sourceFiles, ctx, errors) + formatScripts(ctx, errors)
+        val results = changes.sortedBy { (it.before ?: it.after)!!.sourcePath.toString() }
+        writePatch(results)
+        RewriteChanges.write(
+            parameters.changesFile.get().asFile,
+            results.mapNotNull { it.before?.let { before -> before.sourcePath to before.sourceBytes() } }.toMap(),
+            results.mapNotNull { it.after?.let { after -> after.sourcePath to after.sourceBytes() } }.toMap(),
+        )
+    }
 
-        val results = recipe.run(InMemoryLargeSourceSet(sourceFiles), ctx).changeset.allResults
-        if (parameters.applyChanges.get()) {
-            applyResults(results)
-        } else {
-            writePatch(results)
+    private fun SourceFile.sourceBytes(): ByteArray {
+        val bytes = printAllAsBytes()
+        if (isCharsetBomMarked && charset == Charsets.UTF_8) {
+            return byteArrayOf(0xef.toByte(), 0xbb.toByte(), 0xbf.toByte()) + bytes
+        }
+        return bytes
+    }
+
+    private fun requireParsed(sourceFiles: List<SourceFile>, errors: List<Throwable>) {
+        val failed = sourceFiles.filterIsInstance<ParseError>()
+        if (failed.isNotEmpty() || errors.isNotEmpty()) {
+            val files = failed.joinToString { it.sourcePath.toString() }
+            val message = if (files.isEmpty()) "OpenRewrite could not parse the sources"
+                else "OpenRewrite could not parse: $files"
+            throw GradleException(message, errors.firstOrNull() ?: failed.first().toException())
         }
     }
 
-    private fun collectNames(recipe: org.openrewrite.Recipe): Set<String> {
-        val names = mutableSetOf<String>()
-        fun visit(r: org.openrewrite.Recipe) {
-            names.add(r.name)
-            r.recipeList.forEach { visit(it) }
+    private fun formatScripts(ctx: ExecutionContext, errors: List<Throwable>): List<Result> {
+        val scripts = parameters.kotlinScripts.get().map { it.toPath() }.sorted()
+        if (scripts.isEmpty()) {
+            return emptyList()
         }
-        visit(recipe)
-        return names
+        val root = parameters.projectRoot.get().asFile.toPath()
+        val (gradleScripts, kotlinScripts) = scripts.partition { it.toString().endsWith(".gradle.kts") }
+        val sources = buildList {
+            if (gradleScripts.isNotEmpty()) {
+                addAll(GradleParser.builder().build().parse(gradleScripts, root, ctx).toList())
+            }
+            if (kotlinScripts.isNotEmpty()) {
+                val parser = KotlinParser.builder().isKotlinScript(true).build()
+                addAll(parser.parse(kotlinScripts, root, ctx).toList())
+            }
+        }
+        requireParsed(sources, errors)
+        return AutoFormat().runForChanges(sources, ctx, errors)
+    }
+
+    private fun Recipe.runForChanges(
+        sources: List<SourceFile>,
+        ctx: ExecutionContext,
+        errors: List<Throwable>,
+    ): List<Result> {
+        val results = run(InMemoryLargeSourceSet(sources), ctx).changeset.allResults
+        if (errors.isNotEmpty()) {
+            throw GradleException("OpenRewrite failed while running $name", errors.first())
+        }
+        return results
     }
 
     /** Runs each leaf recipe individually so a single failure does not hide the others. */
-    private fun diagnose(recipe: org.openrewrite.Recipe, sourceFiles: List<SourceFile>, disabled: Set<String>) {
-        fun leaves(r: org.openrewrite.Recipe): List<org.openrewrite.Recipe> =
+    private fun diagnose(recipe: Recipe, sourceFiles: List<SourceFile>, disabled: Set<String>) {
+        fun leaves(r: Recipe): List<Recipe> =
             if (r.recipeList.isEmpty()) listOf(r) else r.recipeList.flatMap { leaves(it) }
 
         val leaves = leaves(recipe).distinctBy { it.name }
@@ -228,7 +248,7 @@ abstract class OpenRewriteWork : WorkAction<OpenRewriteParameters> {
             "$failed failed, $changed would change, $clean no-op"
         report.appendLine().appendLine(summary)
         logger.lifecycle(summary)
-        val out = parameters.patchFile.get().asFile
+        val out = parameters.reportFile.get().asFile
         out.parentFile.mkdirs()
         out.writeText(report.toString())
     }
@@ -236,57 +256,8 @@ abstract class OpenRewriteWork : WorkAction<OpenRewriteParameters> {
     private fun Throwable.firstMessageLine(): String =
         (message ?: this::class.java.simpleName).lineSequence().first().take(200)
 
-    private fun applyResults(results: List<Result>) {
-        val root = parameters.projectRoot.get().asFile.toPath()
-        var changes = 0
-        for (result in results) {
-            val before = result.before
-            val after = result.after
-            when {
-                before == null && after != null -> {
-                    logger.lifecycle("Generated new file {} by:", after.sourcePath)
-                    logRecipesThatMadeChanges(result)
-                    writeAfter(root, after)
-                    changes++
-                }
-
-                before != null && after == null -> {
-                    logger.lifecycle("Deleted file {} by:", before.sourcePath)
-                    logRecipesThatMadeChanges(result)
-                    Files.deleteIfExists(root.resolve(before.sourcePath))
-                    changes++
-                }
-
-                before != null && after != null && before.sourcePath != after.sourcePath -> {
-                    logger.lifecycle("Moved file {} to {} by:", before.sourcePath, after.sourcePath)
-                    logRecipesThatMadeChanges(result)
-                    Files.deleteIfExists(root.resolve(before.sourcePath))
-                    writeAfter(root, after)
-                    changes++
-                }
-
-                before != null && after != null -> {
-                    logger.lifecycle("Changed file {} by:", after.sourcePath)
-                    logRecipesThatMadeChanges(result)
-                    writeAfter(root, after)
-                    changes++
-                }
-            }
-        }
-        logger.lifecycle("OpenRewrite applied changes to {} file(s)", changes)
-    }
-
-    private fun writeAfter(root: Path, after: SourceFile) {
-        val target = root.resolve(after.sourcePath)
-        Files.createDirectories(target.parent)
-        val charset = after.charset ?: StandardCharsets.UTF_8
-        Files.newBufferedWriter(target, charset).use { writer ->
-            writer.write(after.printAll())
-        }
-    }
-
     private fun writePatch(results: List<Result>) {
-        val patch = parameters.patchFile.get().asFile
+        val patch = parameters.reportFile.get().asFile
         patch.parentFile.mkdirs()
         val diffs = results.mapNotNull { result ->
             result.diff().takeIf { it.isNotBlank() }?.also {
@@ -329,14 +300,14 @@ abstract class OpenRewriteWork : WorkAction<OpenRewriteParameters> {
                 // recipes referenced by the YAML are still instantiated by name at activation.
                 parameters.rewriteClasspath.get().forEach { cpFile ->
                     if (cpFile.isFile && cpFile.path.endsWith(".jar", ignoreCase = true)) {
-                        val baseUrl = URL(cpFile.toURI().toURL(), "!/")
+                        val baseUrl = cpFile.toURI().toURL()
                         ZipFile(cpFile).use { zip ->
                             zip.entries().asSequence().forEach { ze ->
                                 if (ze.name.startsWith("META-INF/rewrite/") &&
                                     (ze.name.endsWith(".yml", true) || ze.name.endsWith(".yaml", true))
                                 ) {
                                     zip.getInputStream(ze).use { stream ->
-                                        val uri = URL(baseUrl, ze.name).toURI()
+                                        val uri = URL("jar:$baseUrl!/${ze.name}").toURI()
                                         load(YamlResourceLoader(stream, uri, Properties(), javaClass.classLoader))
                                     }
                                 }
@@ -404,27 +375,44 @@ abstract class OpenRewriteWork : WorkAction<OpenRewriteParameters> {
     }
 }
 
-/**
- * Wraps a recipe tree and hides recipes whose name is in [disabled], so a crashing or unwanted
- * recipe can be switched off by name without editing the third-party composite that declares it.
- * The compiled composites expose an immutable recipeList, so filtering by wrapping is the reliable
- * way to remove a recipe from the run.
- */
-private class FilteringRecipe(
-    private val delegate: org.openrewrite.Recipe,
-    private val disabled: Set<String>,
-) : org.openrewrite.Recipe() {
-    private val filtered: List<org.openrewrite.Recipe> by lazy {
-        delegate.recipeList
-            .filter { it.name !in disabled }
-            .map { FilteringRecipe(it, disabled) }
+private fun Recipe.withoutRecipes(disabled: Set<String>): Recipe {
+    val original = recipeList
+    val filtered = original.filter { it.name !in disabled }.map { it.withoutRecipes(disabled) }
+    if (filtered.size == original.size && filtered.zip(original).all { (left, right) -> left === right }) {
+        return this
     }
+    return when (this) {
+        is ScanningRecipe<*> -> FilteringScanningRecipe(this, filtered)
+        else -> FilteringRecipe(this, filtered)
+    }
+}
 
+private class FilteringRecipe(
+    private val delegate: Recipe,
+    private val children: List<Recipe>,
+) : Recipe() {
     override fun getName(): String = delegate.name
     override fun getDisplayName(): String = delegate.displayName
-    override fun getDescription(): String =
-        delegate.description?.takeIf { it.isNotBlank() } ?: delegate.displayName
-    override fun getVisitor(): org.openrewrite.TreeVisitor<*, org.openrewrite.ExecutionContext> =
-        delegate.visitor
-    override fun getRecipeList(): List<org.openrewrite.Recipe> = filtered
+    override fun getDescription(): String = delegate.description ?: delegate.displayName
+    override fun getVisitor() = delegate.visitor
+    override fun causesAnotherCycle(): Boolean = delegate.causesAnotherCycle()
+    override fun getRecipeList(): List<Recipe> = children
+}
+
+private class FilteringScanningRecipe<T : Any>(
+    private val delegate: ScanningRecipe<T>,
+    private val children: List<Recipe>,
+) : ScanningRecipe<T>() {
+    override fun getName(): String = delegate.name
+    override fun getDisplayName(): String = delegate.displayName
+    override fun getDescription(): String = delegate.description ?: delegate.displayName
+    override fun getInitialValue(ctx: ExecutionContext): T = delegate.getInitialValue(ctx)
+    override fun getAccumulator(cursor: Cursor, ctx: ExecutionContext): T = delegate.getAccumulator(cursor, ctx)
+    override fun getScanner(acc: T) = delegate.getScanner(acc)
+    override fun getVisitor(acc: T) = delegate.getVisitor(acc)
+    override fun generate(acc: T, generatedInThisCycle: Collection<SourceFile>, ctx: ExecutionContext) =
+        delegate.generate(acc, generatedInThisCycle, ctx)
+
+    override fun causesAnotherCycle(): Boolean = delegate.causesAnotherCycle()
+    override fun getRecipeList(): List<Recipe> = children
 }
