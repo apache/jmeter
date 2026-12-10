@@ -9,8 +9,8 @@ Log it in GitHub issues:
 * https://github.com/apache/jmeter/issues
 * or send a note to the [user mailing list](https://jmeter.apache.org/mail2.html#JMeterUser).
 
-Be sure to include all relevant information, like the versions of JMeter you’re using as long as Java version.
-A Test plan  that caused the issue as well as any error messages are also very helpful.
+Be sure to include all relevant information, like the version of JMeter you’re using as well as the Java version.
+A Test Plan that caused the issue as well as any error messages are also very helpful.
 
 ## :question: Need help
 
@@ -34,13 +34,11 @@ You might find useful Gradle commands in [gradle.md](gradle.md)
 
 ### <a name="intellij"></a>IntelliJ IDEA
 
-You require IntelliJ 2018.3.1 or newer.
+You need a recent IntelliJ IDEA version that supports JDK 17 and the Gradle version used by JMeter.
 
 1. Open the build.gradle.kts file with IntelliJ IDEA and choose `Open as Project`
-1. Make sure `Create separate module per source set` is selected
-1. Make sure `Use default gradle wrapper` is selected
-1. In the `File already exists` dialogue, choose `Yes` to overwrite
-1. In the `Open Project` dialogue, choose `Delete Existing Project and Import`
+1. IntelliJ IDEA imports the Gradle project automatically; wait for the Gradle sync to finish
+1. If the sync fails, make sure the Gradle JVM (Settings, Build Tools, Gradle) points to JDK 17 or newer
 
 ### Eclipse
 
@@ -73,7 +71,7 @@ However, before sending a patch, please make sure that the following applies:
 * Your commit message is descriptive.
 * Your patch doesn't have useless merge commits.
 * Your coding style is similar to ours.
-* Your patch is 100% tested. JUnit are welcome.
+* Your patch is 100% tested. JUnit tests are welcome.
 * All tests checks pass (run `./gradlew check`)
 * You understand that we're very grateful for your patch!
 
@@ -84,7 +82,7 @@ The best way to work out your idea is to discuss it first at our dev mailing lis
 
 * [JMeter developers mailing list](https://jmeter.apache.org/mail2.html#JMeterDev)
 
-Please, if you can, don't just throw us the code of a new feature; lets figure first together
+Please, if you can, don't just throw us the code of a new feature; let's figure out together first
 what would be the best approach regarding the current architecture and future plans,
 before any development.
 This way we all get sure that your idea is aligned with the codebase, and you can enjoy
@@ -94,6 +92,18 @@ your happy coding even more :)
 
 Documentation is very valuable to us.
 
-It is located in **[xdocs](xdocs)** folder in XML format.
+It is located in the **[xdocs](xdocs)** folder in XML format.
 
-You can contribute as you would for code through patch or *PR* (pull request).
+You can build and preview your documentation changes locally with Gradle:
+
+```sh
+# Build a quick site preview (with CSS, fonts, and screenshots, without Javadocs) under src/dist/build/site/index.html
+./gradlew :src:dist:previewSite -x :src:dist:javadocAggregate
+
+# Build the full site preview (including Javadocs) under src/dist/build/site/index.html
+./gradlew :src:dist:previewSite
+```
+
+If you add new files, run `./gradlew rat` to verify Apache license headers.
+
+You can contribute as you would for code through a patch or *PR* (pull request).

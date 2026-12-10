@@ -20,6 +20,7 @@ package org.apache.jmeter.assertions;
 import java.io.Serializable;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -139,15 +140,41 @@ public class JSONPathAssertion extends AbstractTestElement implements Serializab
 
         if (isExpectNull()) {
             throw new IllegalStateException(String.format("Value in json path '%s' expected to be null, but found '%s'", getJsonPath(), value));
+        } else if (isUseRegex()) {
+            throw new IllegalStateException(String.format(
+                    "Value in json path '%s' expected to match regexp '%s', but it did not match: '%s'",
+                    getJsonPath(), getExpectedValue(), objectToString(value)));
         } else {
-            String msg;
-            if (isUseRegex()) {
-                msg = "Value in json path '%s' expected to match regexp '%s', but it did not match: '%s'";
-            } else {
-                msg = "Value in json path '%s' expected to be '%s', but found '%s'";
+            Object expected = JSONValue.parse(getExpectedValue());
+            String expectedType = jsonTypeOf(expected);
+            String actualType = jsonTypeOf(value);
+            // Values like "8" and 8 print the same, so name the types when they differ
+            if (expected != null && !expectedType.equals(actualType)) {
+                throw new IllegalStateException(String.format(
+                        "Value in json path '%s' expected to be %s '%s', but found %s '%s'",
+                        getJsonPath(), expectedType, getExpectedValue(), actualType, objectToString(value)));
             }
-            throw new IllegalStateException(String.format(msg, getJsonPath(), getExpectedValue(), objectToString(value)));
+            throw new IllegalStateException(String.format(
+                    "Value in json path '%s' expected to be '%s', but found '%s'",
+                    getJsonPath(), getExpectedValue(), objectToString(value)));
         }
+    }
+
+    private static String jsonTypeOf(Object value) {
+        if (value == null) {
+            return "null";
+        } else if (value instanceof String) {
+            return "string";
+        } else if (value instanceof Number) {
+            return "number";
+        } else if (value instanceof Boolean) {
+            return "boolean";
+        } else if (value instanceof List) {
+            return "array";
+        } else if (value instanceof Map) {
+            return "object";
+        }
+        return value.getClass().getSimpleName();
     }
 
     private boolean arrayMatched(JSONArray value) {

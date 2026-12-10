@@ -933,7 +933,7 @@ public class SampleSaveConfiguration implements Cloneable, Serializable {
         this.sampleCount = save;
     }
 
-    ///////////////// End of standard field accessors /////////////////////
+    // End of standard field accessors
 
 
     /**

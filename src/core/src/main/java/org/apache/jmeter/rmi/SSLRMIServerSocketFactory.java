@@ -29,6 +29,7 @@ import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
 import java.security.cert.CertificateException;
+import java.util.Objects;
 
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
@@ -152,6 +153,38 @@ public class SSLRMIServerSocketFactory implements RMIServerSocketFactory, Serial
                 | KeyStoreException e) {
             throw new IOException(e);
         }
+    }
+
+    /**
+     * RMI shares a listening socket between objects exported on the same port
+     * only if their socket factories are equal, so equal configurations must
+     * compare equal. Otherwise a fixed {@code client.rmi.localport} fails with
+     * "Address already in use" as soon as a second object is exported.
+     */
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) {
+            return true;
+        }
+        if (obj == null || getClass() != obj.getClass()) {
+            return false;
+        }
+        SSLRMIServerSocketFactory other = (SSLRMIServerSocketFactory) obj;
+        return clientAuth == other.clientAuth
+                && Objects.equals(localAddress, other.localAddress)
+                && Objects.equals(alias, other.alias)
+                && Objects.equals(keyStoreLocation, other.keyStoreLocation)
+                && Objects.equals(keyStorePassword, other.keyStorePassword)
+                && Objects.equals(keyStoreType, other.keyStoreType)
+                && Objects.equals(trustStoreLocation, other.trustStoreLocation)
+                && Objects.equals(trustStorePassword, other.trustStorePassword)
+                && Objects.equals(trustStoreType, other.trustStoreType);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(localAddress, alias, keyStoreLocation, keyStoreType,
+                trustStoreLocation, trustStoreType, clientAuth);
     }
 
     @Override

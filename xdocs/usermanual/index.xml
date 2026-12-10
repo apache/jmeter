@@ -50,7 +50,7 @@
   <li><a href="#best-practices">+</a>...<a href="best-practices.html">16. Best Practices</a></li>
   <li><a href="#boss">+</a>...<a href="boss.html">17. Help! My boss wants me to load test our web app!</a></li>
   <li><a href="#component_reference">+</a>...<a href="component_reference.html">18. Component Reference</a></li>
-  <li><a href="#properties_reference">+</a>...<a href="properties_reference.html">19. Properties Reference</a></li>
+  <li><a href="#properties">+</a>...<a href="properties_reference.html">19. Properties Reference</a></li>
   <li><a href="#functions">+</a>...<a href="functions.html">20. Functions</a></li>
   <li><a href="#regex">+</a>...<a href="regular_expressions.html">21. Regular Expressions</a></li>
   <li><a href="#hints">+</a>...<a href="hints_and_tips.html">22. Hints and Tips</a></li>
@@ -108,7 +108,7 @@
      <li><a href="build-test-plan.html#add_remove">2.1 Adding and Removing Elements</a></li>
      <li><a href="build-test-plan.html#load_save">2.2 Loading and Saving Elements</a></li>
      <li><a href="build-test-plan.html#config_element">2.3 Configuring Tree Elements</a></li>
-     <li><a href="build-test-plan.html#save">2.4 Saving the Test Plan</a></li>
+     <li><a href="build-test-plan.html#saving">2.4 Saving the Test Plan</a></li>
      <li><a href="build-test-plan.html#run">2.5 Running a Test Plan</a></li>
      <li><a href="build-test-plan.html#stop">2.6 Stopping a Test</a></li>
      <li><a href="build-test-plan.html#error_reporting">2.7 Error reporting</a></li>
@@ -150,6 +150,7 @@
      <ul>
         <li><a href="build-adv-web-test-plan.html#session_url_rewriting">5.1 Handling User Sessions With URL Rewriting</a></li>
         <li><a href="build-adv-web-test-plan.html#header_manager">5.2 Using a Header Manager</a></li>
+        <li><a href="build-adv-web-test-plan.html#http2_testing">5.3 Testing HTTP/2 Services with HttpClient5</a></li>
      </ul>
  </li>
  <li><a name="build-db-test-plan"/><a href="build-db-test-plan.html">6. Building a Database Test Plan</a>
@@ -177,10 +178,10 @@
     <li><a href="build-ldap-test-plan.html#add_listener">8a.6 Adding a Listener to View/Store the Test Results</a></li>
   </ul>
  </li>
- <li><a name="build-ldapext-test-plan"/><a href="build-ldap-test-plan.html">8b. Building an Extended LDAP Test Plan</a>
+ <li><a name="build-ldapext-test-plan"/><a href="build-ldapext-test-plan.html">8b. Building an Extended LDAP Test Plan</a>
   <ul>
     <li><a href="build-ldapext-test-plan.html#ext_adding_users">8b.1 Adding Users</a></li>
-    <li><a href="build-ldapext-test-plan.html#add_login">8b.2 Adding LDAP Extended Request Defaults</a></li>
+    <li><a href="build-ldapext-test-plan.html#add_ldapext_defaults">8b.2 Adding LDAP Extended Request Defaults</a></li>
     <li><a href="build-ldapext-test-plan.html#add_extrequests">8b.3 Adding LDAP Requests</a></li>
     <li><a href="build-ldapext-test-plan.html#add_ldapext_listener">8b.4 Adding a Listener to View/Store the Test Results</a></li>
    </ul>

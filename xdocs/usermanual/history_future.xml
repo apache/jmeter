@@ -25,6 +25,7 @@
 
 <properties>
   <title>User's Manual: History/Future</title>
+  <description>Brief history of Apache JMeter and areas of future development.</description>
 </properties>
 
 <body>
@@ -38,6 +39,9 @@ and to add functional-testing capabilities.
 </p>
 
 <p>JMeter became a Top Level Apache project in November 2011, which means it has a Project Management Committee and a dedicated website.</p>
+
+<p>JMeter 6.0 modernized the runtime baseline to Java 17+ and introduced native <a href="build-adv-web-test-plan.html#http2_testing">HTTP/2 support</a>
+through the Apache HttpComponents HttpClient 5 sampler implementation.</p>
 </subsection>
 
 <subsection name="&sect-num;.2 The Future" anchor="future">
@@ -45,13 +49,12 @@ and to add functional-testing capabilities.
 pluggable architecture. <br/>
 The primary goal of further developments will be:
 <ul>
-<li>Support of HTTP/2 protocol</li>
 <li>Possible rework of core architecture to introduce a pool of threads or switch to async model allowing us to take advantage of async io</li>
 <li>Enhancements to Webservices protocols (REST / SOAP)</li>
 <li>Enhancements to JMS protocol implementation</li>
 <li>&hellip;</li>
 </ul>
-<note>You can help us by contributing to JMeter through any piece of work, read <a href="../building.html" >this document</a></note>
+<note>You can help us by contributing to JMeter through any piece of work, read <a href="../building.html">this document</a></note>
 </p>
 </subsection>
 </section>

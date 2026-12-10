@@ -877,12 +877,15 @@ public class SampleResult implements Serializable, Cloneable, Searchable {
                 if (semiColon >= 0) {
                     charSet=charSet.substring(0, semiColon);
                 }
-                // Check for quoted string
-                if (charSet.startsWith("\"")||charSet.startsWith("\'")){ // $NON-NLS-1$
-                    setDataEncoding(charSet.substring(1, charSet.length()-1)); // remove quotes
-                } else {
-                    setDataEncoding(charSet);
+                // Remove quotes, allowing for a missing closing quote
+                if (charSet.startsWith("\"") || charSet.startsWith("'")) { // $NON-NLS-1$
+                    String quote = charSet.substring(0, 1);
+                    charSet = charSet.substring(1);
+                    if (charSet.endsWith(quote)) {
+                        charSet = charSet.substring(0, charSet.length() - 1);
+                    }
                 }
+                setDataEncoding(charSet);
             }
             if (isBinaryType(ct)) {
                 setDataType(BINARY);
@@ -1635,22 +1638,23 @@ public class SampleResult implements Serializable, Cloneable, Searchable {
     }
 
     /**
-     * @return String first non null assertion failure message if assertionResults is not null, null otherwise
+     * Some assertions, such as the JSON Assertion, set an empty failure message when they pass,
+     * so empty messages are skipped like {@code null} ones.
+     *
+     * @return String first non-empty assertion failure message, or {@code null} if there is none
      */
     public String getFirstAssertionFailureMessage() {
-        String message = null;
         AssertionResult[] results = getAssertionResults();
 
         if (results != null) {
-            // Find the first non-null message
             for (AssertionResult result : results) {
-                message = result.getFailureMessage();
-                if (message != null) {
-                    break;
+                String message = result.getFailureMessage();
+                if (message != null && !message.isEmpty()) {
+                    return message;
                 }
             }
         }
-        return message;
+        return null;
     }
 
     /**

@@ -256,6 +256,30 @@ public class ParseCurlCommandActionTest {
     }
 
     @Test
+    public void testCreateSamplerWithVariableInHost() throws Exception {
+        ParseCurlCommandAction p = new ParseCurlCommandAction();
+        BasicCurlParser basicCurlParser = new BasicCurlParser();
+        Request request = basicCurlParser.parse("curl --location 'http://${domain_envVar}'");
+        Method method = getMethodFor("createSampler", Request.class, String.class);
+        HTTPSamplerProxy httpSampler = (HTTPSamplerProxy) method.invoke(p, request, "");
+        assertEquals("http", httpSampler.getProtocol(), "protocol should be set in httpsampler");
+        assertEquals("${domain_envVar}", httpSampler.getDomain(), "domain should be set in httpsampler");
+
+        request = basicCurlParser.parse("curl -X PUT 'https://${host}:8443/api/${version}?id=${id}'");
+        httpSampler = (HTTPSamplerProxy) method.invoke(p, request, "");
+        assertEquals("https", httpSampler.getProtocol(), "protocol should be set in httpsampler");
+        assertEquals("${host}", httpSampler.getDomain(), "domain should be set in httpsampler");
+        assertEquals(8443, httpSampler.getPort(), "port should be set in httpsampler");
+        assertEquals("/api/${version}?id=${id}", httpSampler.getPath(), "path should be set in httpsampler");
+
+        request = basicCurlParser.parse("curl 'http://${__P(host,a/b:c)}:8080/path'");
+        httpSampler = (HTTPSamplerProxy) method.invoke(p, request, "");
+        assertEquals("${__P(host,a/b:c)}", httpSampler.getDomain(), "domain should be set in httpsampler");
+        assertEquals(8080, httpSampler.getPort(), "port should be set in httpsampler");
+        assertEquals("/path", httpSampler.getPath(), "path should be set in httpsampler");
+    }
+
+    @Test
     public void testDataFormException() throws Exception {
         ParseCurlCommandAction p = new ParseCurlCommandAction();
         HTTPSamplerProxy httpSampler = (HTTPSamplerProxy) HTTPSamplerFactory

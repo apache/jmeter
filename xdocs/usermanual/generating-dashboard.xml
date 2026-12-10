@@ -79,7 +79,7 @@
                     To customize these properties, you should copy them in <code>user.properties</code> file and modify them.</note>
                 </p>
                 <subsection name="&sect-num;.2.1 Requirements" anchor="configuration_requirements">
-                    <subsection name="&sect-num;.2.1.1 Filtering configuration" anchor="saveservice_requirements">
+                    <subsection name="&sect-num;.2.1.1 Filtering configuration" anchor="filtering_requirements">
                         Ensure you set property <code>jmeter.reportgenerator.exporter.html.series_filter</code> to keep only the transactions
                         you want in the report if you don't want everything.<br/>
                         In the example below you must only modify <code>Search|Order</code>, keep the rest:
@@ -143,7 +143,7 @@ jmeter.save.saveservice.timestamp_format = ms
                             Default: "Apache JMeter Dashboard"
                         </property>
                         <property name="date_format" required="No">
-                            Default date format from <a href="http://docs.oracle.com/javase/7/docs/api/java/text/SimpleDateFormat.html">
+                            Default date format from <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/text/SimpleDateFormat.html">
                             SimpleDateFormat Java API</a> with Locale.ENGLISH.<br/>
                             Default Date format is <code>yyyyMMddHHmmss</code><br/>
                             Useful when you would like to generate a report after the load test, and the results file contains timestamp in
@@ -212,6 +212,17 @@ jmeter.save.saveservice.timestamp_format = ms
                             better accuracy but needs more memory.<br/>
                             Default: <code>20000</code>
                         </property>
+                        <property name="exclude_tc_from_top5_errors_by_sampler" required="No">
+                            Excludes Transaction Controller samples from the Top 5 Errors
+                            by Sampler table.<br/>
+                            Default: <code>true</code>
+                        </property>
+                        <property name="exported_transactions_pattern" required="No">
+                            Regular expression used by the GUI menu item
+                            "<code>Export transactions for report</code>" to select which
+                            transactions are exported by default.<br/>
+                            Default: <code>[a-zA-Z0-9_\-{}\$\.]*[-_][0-9]*</code>
+                        </property>
                     </properties>
                     <note>Percentiles used by Summary table and Percentile graphs can be adjusted to different values by using the 3 properties:
                     <ul>
@@ -243,11 +254,13 @@ jmeter.save.saveservice.timestamp_format = ms
                     </note>
                     <note>
                        <p>The calculated percentiles might differ from those from the Aggregate Report in the GUI.
-                       This is because the dashboard uses a different formula to estimate the percentiles.
+                       This is because the dashboard uses a different formula to estimate the percentiles
+                       (and evaluates them over a sliding window controlled by <code>statistic_window</code>,
+                       which defaults to <code>20000</code> samples).
                        It will be most observable when the distribution of the timing values is spread
                        too wide. That can happen if too few samples were taken. If you want the numbers
                        to be more or less the same as those from the Aggregate Report, you will have to switch the used
-                       <a href="https://commons.apache.org/proper/commons-math/javadocs/api-3.6/org/apache/commons/math3/stat/descriptive/rank/Percentile.EstimationType.html">estimator</a>
+                       <a href="https://commons.apache.org/proper/commons-math/javadocs/api-3.6.1/org/apache/commons/math3/stat/descriptive/rank/Percentile.EstimationType.html">estimator</a>
                        from <code>LEGACY</code> to <code>R_3</code>, by specifying the JMeter property
                        <code>backend_metrics_percentile_estimator=R_3</code> (this time without any
                        prefix).</p>
@@ -380,7 +393,7 @@ jmeter.save.saveservice.timestamp_format = ms
                     <subsection name="&sect-num;.2.4.4 Filtering mechanisms" anchor="export_filtering">
                         <p>
                             Unlike the filtering in the section
-                            <a href="#configure_general">General properties</a>
+                            <a href="#configuration_general">General settings</a>
                             which discards data before calculations, here the
                             filtering is performed after the calculations and serves
                             to simplify the final report.

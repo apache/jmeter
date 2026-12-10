@@ -266,6 +266,10 @@ public class BoundaryExtractor extends AbstractScopedTestElement implements Post
         }
         boolean isEmptyLeftBoundary = StringUtilities.isEmpty(leftBoundary);
         boolean isEmptyRightBoundary = StringUtilities.isEmpty(rightBoundary);
+        // An empty boundary gives at most one match
+        if ((isEmptyLeftBoundary || isEmptyRightBoundary) && matchNumber > 1) {
+            return Collections.emptyList();
+        }
         if (isEmptyLeftBoundary && isEmptyRightBoundary) {
             return Collections.singletonList(inputString);
         }

@@ -19,12 +19,15 @@ package org.apache.jorphan.collections;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
@@ -173,5 +176,61 @@ public class PackageTest {
         tree.getTree(one).add(o, two);
         tree.traverse(searcher);
         assertEquals(1, searcher.getSearchResults().size());
+    }
+
+    @Test
+    public void testTraverseCallbackOrder() {
+        // a has children b (with child c) and d.
+        ListedHashTree tree = new ListedHashTree();
+        tree.add("a", "b");
+        tree.getTree("a").getTree("b").add("c");
+        tree.getTree("a").add("d");
+        List<String> events = new ArrayList<>();
+        tree.traverse(new HashTreeTraverser() {
+            @Override
+            public void addNode(Object node, HashTree subTree) {
+                events.add("+" + node);
+            }
+
+            @Override
+            public void subtractNode() {
+                events.add("-");
+            }
+
+            @Override
+            public void processPath() {
+                events.add("path");
+            }
+        });
+        assertEquals(
+                Arrays.asList("+a", "+b", "+c", "path", "-", "-", "+d", "path", "-", "-"),
+                events);
+    }
+
+    // The hashCode contract allows collisions. This guards against a degenerate hash,
+    // such as a constant.
+    @Test
+    public void testHashCodeDiffersForDifferentTrees() {
+        HashTree leaf = new HashTree("abcde");
+        HashTree withChild = new HashTree("abcde");
+        withChild.add("abcde", "abcdef");
+        assertNotEquals(leaf.hashCode(), withChild.hashCode());
+    }
+
+    @Test
+    public void testEqualTreesHaveEqualHashCodes() {
+        Object[] keys = new Object[100];
+        Object[] extra = new Object[1000];
+        Arrays.setAll(keys, i -> new Object());
+        Arrays.setAll(extra, i -> new Object());
+        HashTree small = new HashTree();
+        HashTree grown = new HashTree();
+        // The grown tree keeps a bigger table after the removals, so it iterates in a different order.
+        grown.add(extra);
+        small.add(keys);
+        grown.add(keys);
+        Arrays.stream(extra).forEach(grown::remove);
+        assertEquals(small, grown);
+        assertEquals(small.hashCode(), grown.hashCode());
     }
 }

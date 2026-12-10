@@ -20,7 +20,9 @@ package org.apache.jmeter.gui.action;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.apache.jmeter.config.Arguments;
+import org.apache.jmeter.control.TestFragmentController;
 import org.apache.jmeter.gui.tree.JMeterTreeNode;
+import org.apache.jmeter.testelement.TestElement;
 import org.apache.jorphan.collections.HashTree;
 import org.apache.jorphan.collections.ListedHashTree;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,5 +48,27 @@ public class TestSave {
         assertEquals(tree.getArray()[0].getClass().getName(), root.getTestElement().getClass().getName());
         assertEquals(tree.getTree(tree.getArray()[0]).getArray()[0].getClass().getName(), root.getTestElement()
                 .getClass().getName());
+    }
+
+    @Test
+    public void testTestFragmentNameIsPreservedForSingleFragmentSelection() {
+        TestFragmentController source = new TestFragmentController();
+        source.setName("My Test Fragment");
+        TestElement target = new TestFragmentController();
+
+        Save.setTestFragmentName(target, new JMeterTreeNode[] {new JMeterTreeNode(source, null)});
+
+        assertEquals("My Test Fragment", target.getName());
+    }
+
+    @Test
+    public void testTestFragmentNameIsNotCopiedForOtherSelections() {
+        TestElement target = new TestFragmentController();
+        target.setName("Test Fragment");
+        JMeterTreeNode source = new JMeterTreeNode(new Arguments(), null);
+
+        Save.setTestFragmentName(target, new JMeterTreeNode[] {source});
+
+        assertEquals("Test Fragment", target.getName());
     }
 }

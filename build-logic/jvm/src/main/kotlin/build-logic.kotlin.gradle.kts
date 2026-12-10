@@ -55,6 +55,8 @@ tasks.configureEach<KotlinJvmCompile> {
             apiVersion = KotlinVersion.fromVersion("kotlin.api".v)
         }
         freeCompilerArgs.add("-Xjvm-default=all")
+        // Store parameter names in class files, so JUnit shows parameterized cases as [1] name = "x" rather than [1] "x"
+        javaParameters = true
         val jdkRelease = buildParameters.targetJavaVersion.toString()
         freeCompilerArgs.add("-Xjdk-release=$jdkRelease")
         jvmTarget = JvmTarget.fromTarget(jdkRelease)
