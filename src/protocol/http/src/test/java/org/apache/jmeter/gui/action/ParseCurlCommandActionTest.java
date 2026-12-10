@@ -280,6 +280,59 @@ public class ParseCurlCommandActionTest {
     }
 
     @Test
+    public void testCreateSamplerWithVariablesInHostAndQuery() throws Exception {
+        ParseCurlCommandAction p = new ParseCurlCommandAction();
+        Request request = new BasicCurlParser()
+                .parse("curl 'https://${host}:8443/api/${version}/users?id=${__Random(1,100)}'");
+        Method method = getMethodFor("createSampler", Request.class, String.class);
+        HTTPSamplerProxy httpSampler = (HTTPSamplerProxy) method.invoke(p, request, "");
+        assertEquals("https", httpSampler.getProtocol(), "protocol should be set in httpsampler");
+        assertEquals("${host}", httpSampler.getDomain(), "domain should be set in httpsampler");
+        assertEquals(8443, httpSampler.getPort(), "port should be set in httpsampler");
+        assertEquals("/api/${version}/users", httpSampler.getPath(), "path should be set in httpsampler");
+        assertEquals(1, httpSampler.getArguments().getArgumentCount(),
+                "the query of a GET request should become its parameters");
+        assertEquals("id", httpSampler.getArguments().getArgument(0).getName(), "parameter name");
+        assertEquals("${__Random(1,100)}", httpSampler.getArguments().getArgument(0).getValue(), "parameter value");
+    }
+
+    @Test
+    public void testCreateSamplerWithVariableInPortFailsWithClearMessage() throws Exception {
+        ParseCurlCommandAction p = new ParseCurlCommandAction();
+        Request request = new BasicCurlParser().parse("curl 'http://${host}:${port}/'");
+        Method method = getMethodFor("createSampler", Request.class, String.class);
+        InvocationTargetException e = assertThrows(InvocationTargetException.class,
+                () -> method.invoke(p, request, ""));
+        assertEquals("No URL that can be imported was found in the cURL command, see jmeter.log",
+                e.getCause().getMessage());
+    }
+
+    /**
+     * The example of the "JMeter variables and functions in the URL" section of curl.xml.
+     */
+    @Test
+    public void testCreateSamplerWithDocumentedFunctionInHost() throws Exception {
+        ParseCurlCommandAction p = new ParseCurlCommandAction();
+        Request request = new BasicCurlParser().parse(
+                "curl 'https://${__groovy(vars.get(\"env\") == \"prod\" ? \"api\" : \"test\")}.example.com/users'");
+        Method method = getMethodFor("createSampler", Request.class, String.class);
+        HTTPSamplerProxy httpSampler = (HTTPSamplerProxy) method.invoke(p, request, "");
+        assertEquals("${__groovy(vars.get(\"env\") == \"prod\" ? \"api\" : \"test\")}.example.com",
+                httpSampler.getDomain(), "domain should be set in httpsampler");
+        assertEquals("/users", httpSampler.getPath(), "path should be set in httpsampler");
+    }
+
+    @Test
+    public void testCreateSamplerWithPortOutOfRangeFails() throws Exception {
+        ParseCurlCommandAction p = new ParseCurlCommandAction();
+        Request request = new BasicCurlParser().parse("curl 'http://${host}:65536/'");
+        Method method = getMethodFor("createSampler", Request.class, String.class);
+        InvocationTargetException e = assertThrows(InvocationTargetException.class,
+                () -> method.invoke(p, request, ""));
+        assertEquals("Invalid port number :65536", e.getCause().getMessage());
+    }
+
+    @Test
     public void testDataFormException() throws Exception {
         ParseCurlCommandAction p = new ParseCurlCommandAction();
         HTTPSamplerProxy httpSampler = (HTTPSamplerProxy) HTTPSamplerFactory

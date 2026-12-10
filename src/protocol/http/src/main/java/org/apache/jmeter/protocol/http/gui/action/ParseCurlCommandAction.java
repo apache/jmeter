@@ -293,6 +293,10 @@ public class ParseCurlCommandAction extends AbstractAction implements MenuCreato
         } else {
             httpSampler.setProperty(TestElement.COMMENTS, getDefaultComment());
         } // NOSONAR
+        if (request.getUrl() == null) {
+            // The parser ignores a URL it can't parse, such as http://${host}:${port}/, and logs a warning
+            throw new MalformedURLException("No URL that can be imported was found in the cURL command, see jmeter.log");
+        }
         UrlParts url = BasicCurlParser.splitUrl(request.getUrl());
         httpSampler.setProtocol(url.protocol());
         if (url.port() != -1) {

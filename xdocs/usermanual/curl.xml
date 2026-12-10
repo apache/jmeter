@@ -157,7 +157,38 @@ Create a Test Plan From a cURL Command
 
 </subsection>
 
-<subsection name="&sect-num;.3 Warning" anchor="warning">
+<subsection name="&sect-num;.3 JMeter variables and functions in the URL" anchor="variables">
+<p>
+The URL of the curl command may contain JMeter variables and functions, for example when the command was
+written for a JMeter test or copied from one. They are copied as they are into the HTTP Request, and JMeter
+replaces them when the test runs.
+</p>
+<source>curl 'https://${host}:8443/api/${version}/users?id=${__Random(1,100)}'</source>
+<p>
+creates an HTTP Request with the protocol <code>https</code>, the server name <code>${host}</code>,
+the port <code>8443</code>, the path <code>/api/${version}/users</code> and the parameter <code>id</code>
+with the value <code>${__Random(1,100)}</code>.
+Cookies given with <code>-b</code> get the server name, <code>${host}</code> here, as their domain.
+</p>
+<p>
+A function in the server name may have <code>:</code>, <code>/</code>, <code>?</code> or <code>#</code> in its
+arguments, for example:
+</p>
+<source>curl 'https://${__groovy(vars.get("env") == "prod" ? "api" : "test")}.example.com/users'</source>
+<p>The following limits apply:</p>
+<ul>
+  <li>Only <code>http</code> and <code>https</code> URLs may contain a variable or a function in the server name.</li>
+  <li>The port must be a number from <code>0</code> to <code>65535</code>. A URL such as
+    <code>http://${host}:${port}/</code> can't be imported: the import fails and <code>jmeter.log</code> names
+    the URL. Import the command with a fixed port, then replace it with <code>${port}</code> in the HTTP Request.</li>
+  <li>A function in the server name may contain other variables or functions only one level deep, as in
+    <code>${__V(host${n})}</code>.</li>
+  <li>Avoid <code>@</code> in a function in the server name: it may be taken as the end of a user name and
+    password, as in <code>http://user:password@${host}/</code>.</li>
+</ul>
+</subsection>
+
+<subsection name="&sect-num;.4 Warning" anchor="warning">
 <p>
 When the command you entered is ignored or contains warning content, we will display warning in the comment section of HTTP Request.
 </p>

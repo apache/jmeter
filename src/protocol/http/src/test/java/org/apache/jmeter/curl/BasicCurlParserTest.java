@@ -19,8 +19,10 @@ package org.apache.jmeter.curl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import java.io.File;
 import java.io.IOException;
@@ -32,6 +34,7 @@ import java.util.AbstractMap;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import org.apache.jmeter.protocol.http.control.Cookie;
 import org.apache.jmeter.protocol.http.curl.ArgumentHolder;
@@ -41,6 +44,9 @@ import org.apache.jmeter.protocol.http.curl.StringArgumentHolder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 public class BasicCurlParserTest {
 
@@ -823,6 +829,85 @@ public class BasicCurlParserTest {
         List<Cookie> cookies = request.getCookies(request.getUrl());
         assertEquals("${__groovy(a:b)}", cookies.get(0).getDomain());
         assertEquals("/path", cookies.get(0).getPath());
+    }
+
+    static Stream<Arguments> urlsWithVariableInHost() {
+        return Stream.of(
+                arguments("http://${host}",
+                        new BasicCurlParser.UrlParts("http", "${host}", -1, "", null)),
+                arguments("http://${host}/",
+                        new BasicCurlParser.UrlParts("http", "${host}", -1, "/", null)),
+                arguments("https://${host}?a=b",
+                        new BasicCurlParser.UrlParts("https", "${host}", -1, "", "a=b")),
+                arguments("https://user:pass@${host}.example.com:8443/a/${b}?c=${d}#e",
+                        new BasicCurlParser.UrlParts("https", "${host}.example.com", 8443, "/a/${b}", "c=${d}")),
+                arguments("HTTP://${__P(host,localhost)}",
+                        new BasicCurlParser.UrlParts("http", "${__P(host,localhost)}", -1, "", null)),
+                arguments("http://api.${env}.example.com:65535/v1",
+                        new BasicCurlParser.UrlParts("http", "api.${env}.example.com", 65535, "/v1", null))
+        );
+    }
+
+    /**
+     * The URLs are split with the same regular expression on every Java version, even on Java 17, where
+     * {@link java.net.URL} still accepts '{' and '}' in the host.
+     */
+    @ParameterizedTest
+    @MethodSource("urlsWithVariableInHost")
+    public void testSplitUrlWithVariableInHostVariants(String url, BasicCurlParser.UrlParts expected)
+            throws MalformedURLException {
+        assertEquals(expected, BasicCurlParser.splitUrl(url));
+    }
+
+    @Test
+    public void testSplitUrlWithoutVariable() throws MalformedURLException {
+        assertEquals(new BasicCurlParser.UrlParts("https", "jmeter.apache.org", 8443, "/a", "b=c"),
+                BasicCurlParser.splitUrl("https://jmeter.apache.org:8443/a?b=c#d"));
+    }
+
+    @Test
+    public void testVariableInHostWithGet() {
+        BasicCurlParser.Request request = new BasicCurlParser()
+                .parse("curl 'https://${host}/search' --data 'q=${query}' -G");
+        assertEquals("https://${host}/search?q=${query}", request.getUrl());
+        assertEquals("GET", request.getMethod());
+    }
+
+    @Test
+    public void testVariableInHostWithAuthorization() {
+        BasicCurlParser.Request request = new BasicCurlParser()
+                .parse("curl 'http://${host}/private' -u 'user:${password}'");
+        assertEquals("http://${host}/private", request.getAuthorization().getURL());
+        assertEquals("user", request.getAuthorization().getUser());
+        assertEquals("${password}", request.getAuthorization().getPass());
+    }
+
+    @Test
+    public void testVariableInHostWithProxy() {
+        BasicCurlParser.Request request = new BasicCurlParser()
+                .parse("curl 'http://${host}/' -x 'http://proxy.example.invalid:3128'");
+        assertEquals("http://${host}/", request.getUrl());
+        assertEquals("proxy.example.invalid", request.getProxyServer().get("servername"));
+        assertEquals("3128", request.getProxyServer().get("port"));
+    }
+
+    @Test
+    public void testVariableInHostWithSeveralCookies() {
+        BasicCurlParser.Request request = new BasicCurlParser()
+                .parse("curl 'https://${host}/app' -b 'a=1;b=${token}'");
+        List<Cookie> cookies = request.getCookies(request.getUrl());
+        assertEquals(2, cookies.size());
+        for (Cookie cookie : cookies) {
+            assertEquals("${host}", cookie.getDomain());
+            assertEquals("/app", cookie.getPath());
+        }
+        assertEquals("${token}", cookies.get(1).getValue());
+    }
+
+    @Test
+    public void testVariableInPortIsNotImported() {
+        BasicCurlParser.Request request = new BasicCurlParser().parse("curl 'http://${host}:${port}/'");
+        assertNull(request.getUrl());
     }
 
     @Test
