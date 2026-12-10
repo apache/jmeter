@@ -65,9 +65,7 @@ recipeList:
   - org.openrewrite.java.format.NoWhitespaceAfter
   - org.openrewrite.java.format.NoWhitespaceBefore
   - org.openrewrite.java.format.PadEmptyForLoopComponents
-  - org.openrewrite.staticanalysis.TypecastParenPad
-  - org.openrewrite.staticanalysis.EqualsAvoidsNull
-  - org.openrewrite.staticanalysis.ExplicitInitialization
+  - org.apache.jmeter.staticanalysis.JavaTypecastParenPad
   - org.openrewrite.staticanalysis.FallThrough
   # It breaks backward compatibility, so
   # - org.openrewrite.staticanalysis.HideUtilityClassConstructor
@@ -80,6 +78,17 @@ recipeList:
   - org.openrewrite.java.ShortenFullyQualifiedTypeReferences
   - org.openrewrite.staticanalysis.MissingOverrideAnnotation
   - org.openrewrite.java.OrderImports
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.apache.jmeter.staticanalysis.JavaTypecastParenPad
+displayName: Format Java casts
+description: Applies Java cast spacing rules to Java files.
+preconditions:
+  - org.openrewrite.FindSourceFiles:
+      filePattern: "**/*.java"
+recipeList:
+  # Kotlin casts require OpenRewrite 8.92.4 or later for this recipe.
+  - org.openrewrite.staticanalysis.TypecastParenPad
 ---
 # Copied from https://github.com/openrewrite/rewrite-static-analysis/blob/8c803a9c50b480841a4af031f60bac5ee443eb4e/src/main/resources/META-INF/rewrite/common-static-analysis.yml#L17-L93
 type: specs.openrewrite.org/v1beta/recipe
@@ -97,8 +106,6 @@ recipeList:
   - org.openrewrite.staticanalysis.CovariantEquals
   - org.openrewrite.staticanalysis.DefaultComesLast
   - org.openrewrite.staticanalysis.EmptyBlock
-  - org.openrewrite.staticanalysis.EqualsAvoidsNull
-  - org.openrewrite.staticanalysis.ExplicitInitialization
   - org.openrewrite.staticanalysis.ExternalizableHasNoArgsConstructor
   - org.openrewrite.staticanalysis.FinalizePrivateFields
   # pgjdbc: see https://github.com/openrewrite/rewrite/issues/3668

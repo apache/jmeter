@@ -24,7 +24,7 @@ dependencies {
     // runs in an isolated process and gets rewrite-core/java/kotlin plus the recipe modules
     // from the project's `openrewrite` configuration. Keeping them compileOnly avoids pulling
     // OpenRewrite (and ClassGraph) onto the Gradle build-logic classpath.
-    compileOnly(platform("org.openrewrite.recipe:rewrite-recipe-bom:3.34.0"))
+    compileOnly(platform("org.openrewrite:rewrite-bom:8.90.2"))
     compileOnly("org.openrewrite:rewrite-core")
     compileOnly("org.openrewrite:rewrite-java")
     compileOnly("org.openrewrite:rewrite-kotlin")

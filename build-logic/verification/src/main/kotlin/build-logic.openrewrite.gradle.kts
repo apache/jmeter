@@ -20,7 +20,8 @@ plugins {
 }
 
 dependencies {
-    "openrewrite"(platform("org.openrewrite.recipe:rewrite-recipe-bom:3.34.0"))
+    "openrewrite"(platform("org.openrewrite:rewrite-bom:8.90.2"))
+    "openrewrite"(platform("org.openrewrite.recipe:rewrite-recipe-bom:3.37.0"))
     "openrewrite"("org.openrewrite:rewrite-gradle")
     "openrewrite"("org.openrewrite.recipe:rewrite-static-analysis")
     "openrewrite"("org.openrewrite.recipe:rewrite-testing-frameworks")
@@ -33,6 +34,7 @@ dependencies {
 
 openrewrite {
     configFile.set(rootProject.file("config/openrewrite/rewrite.yml"))
+    processKotlin.set(true)
     // Report violations instead of failing the dry run so the aggregate styleCheck task can
     // collect the reports from every module.
     failOnDryRunResults.set(false)
@@ -53,24 +55,16 @@ openrewrite {
     activeRecipes.add("org.apache.jmeter.staticanalysis.CodeCleanup")
     activeRecipes.add("org.apache.jmeter.staticanalysis.CommonStaticAnalysis")
 
+    // The JUnit sampler and its samples exercise JUnit 3 and 4.
+    disabledRecipes.add("org.openrewrite.java.testing.junit5.JUnit4to5Migration")
+    disabledRecipes.addAll(
+        "org.openrewrite.java.testing.junit5.AssertThrowsOnLastStatement",
+        "org.openrewrite.java.testing.junit5.UseAssertSame",
+        "org.openrewrite.java.testing.cleanup.RemoveTestPrefix",
+    )
+
     plugins.withId("build-logic.test-junit5") {
         activeRecipes.add("org.openrewrite.java.testing.junit5.JUnit5BestPractices")
         activeRecipes.add("org.openrewrite.java.testing.junit5.CleanupAssertions")
     }
-
-    // Recipes that crash or corrupt output are disabled by name here instead of dropping the
-    // whole composite. AssertThrowsOnLastStatement throws on Kotlin sources; see the fix in
-    // https://github.com/openrewrite/rewrite-testing-frameworks/pull/1048
-    disabledRecipes.add("org.openrewrite.java.testing.junit5.AssertThrowsOnLastStatement")
-
-    // Kotlin processing is off by default (see build-logic.openrewrite-base). When it is enabled
-    // via -PopenrewriteKotlin=true, these Java recipes still corrupt Kotlin and must also be
-    // disabled — verified by applying them and compiling the result:
-    //   - ShortenFullyQualifiedTypeReferences drops a qualifier without adding the import
-    //     (`API.Status.EXPERIMENTAL` -> `Status.EXPERIMENTAL`);
-    //   - TypecastParenPad mangles `x as Foo` into `x asFoo` (root cause fixed in
-    //     https://github.com/openrewrite/rewrite/pull/8236);
-    //   - OperatorWrap moves a binary `+` to the start of the next line, which Kotlin parses as a
-    //     unary plus and breaks the expression.
-    // They are left active by default because they are safe and useful on the Java sources.
 }

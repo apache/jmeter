@@ -88,7 +88,9 @@ However, it might be useful to perform a "clean" build:
 
 #### OpenRewrite cleanup
 
-OpenRewrite is opt-in. Preview the changes for one project with `rewriteDryRun`, or apply them with `rewriteRun`.
+OpenRewrite is opt-in and processes Java and Kotlin sources by default.
+Preview the changes for one project with `rewriteDryRun`, or apply them with `rewriteRun`.
+Use `-PopenrewriteKotlin=false` to skip `.kt` files.
 The preview writes `build/reports/openrewrite/rewrite.patch` under the selected project.
 
 ```bash
@@ -100,7 +102,6 @@ Use `-PopenrewriteKotlinScripts=true` to preview Kotlin script formatting with O
 The root task covers the root scripts and the scripts in `build-logic` and `build-logic-commons`.
 Each subproject task covers that subproject's top-level scripts.
 The formatter uses OpenRewrite's Kotlin style, which can produce different indentation from ktlint.
-Kotlin source refactoring is controlled separately by `-PopenrewriteKotlin=true`.
 
 ```bash
 ./gradlew --quiet -PskipOpenrewrite=false -PopenrewriteKotlinScripts=true :rewriteDryRun
