@@ -38,6 +38,14 @@ public class SamplingStatCalculator {
 
     private volatile Sample currentSample;
 
+    // Updated only while holding the calculator lock (see updateStatisticsLocked),
+    // like maxThroughput and firstTime below
+    private long currentErrorCount;
+
+    private long currentEndTime;
+
+    private double currentThroughput;
+
     public SamplingStatCalculator(){ // Only for use by test code
         this("");
     }
@@ -52,6 +60,9 @@ public class SamplingStatCalculator {
         calculator.clear();
         maxThroughput = Double.MIN_VALUE;
         currentSample = new Sample();
+        currentErrorCount = 0;
+        currentEndTime = 0;
+        currentThroughput = 0;
     }
 
     /**
@@ -71,10 +82,10 @@ public class SamplingStatCalculator {
      * @return how long the samples took
      */
     public long getElapsed() {
-        if (getCurrentSample().getEndTime() == 0) {
+        if (currentEndTime == 0) {
             return 0;// No samples collected ...
         }
-        return getCurrentSample().getEndTime() - firstTime;
+        return currentEndTime - firstTime;
     }
 
     /**
@@ -90,7 +101,7 @@ public class SamplingStatCalculator {
             return 0.0; // Better behaviour when howLong=0 or lastTime=0
         }
 
-        return getCurrentSample().getThroughput();
+        return currentThroughput;
     }
 
     /**
@@ -172,54 +183,77 @@ public class SamplingStatCalculator {
      * @return newly created sample with current statistics
      */
     public Sample addSample(SampleResult res) {
-        long rtime;
         long cmean;
         long cstdv;
+        long cmedian;
+        long cpercent;
         long eCount;
         long endTime;
         double throughput;
         boolean rbool;
         synchronized (calculator) {
-            calculator.addValue(res.getTime(), res.getSampleCount());
-            calculator.addBytes(res.getBytesAsLong());
-            calculator.addSentBytes(res.getSentBytes());
-            setStartTime(res);
-            eCount = getCurrentSample().getErrorCount();
-            eCount += res.getErrorCount();
-            endTime = getEndTime(res);
-            long howLongRunning = endTime - firstTime;
-            throughput = ((double) calculator.getCount() / (double) howLongRunning) * 1000.0;
-            if (throughput > maxThroughput) {
-                maxThroughput = throughput;
-            }
-
-            rtime = res.getTime();
+            updateStatisticsLocked(res);
             cmean = (long)calculator.getMean();
             cstdv = (long)calculator.getStandardDeviation();
+            cmedian = calculator.getMedian();
+            cpercent = calculator.getPercentPoint(0.500);
+// TODO cpercent is the same as cmedian here - why? and why pass it to "distributionLine"?
             rbool = res.isSuccessful();
+            eCount = currentErrorCount;
+            endTime = currentEndTime;
+            throughput = currentThroughput;
         }
 
         long count = calculator.getCount();
         Sample s =
-            new Sample( null, rtime, cmean, cstdv,
-                () -> {
-                    synchronized (calculator) {
-                        return calculator.getMedian().longValue();
-                    }
-                },
-                null,
-                throughput, eCount, rbool, count, endTime );
+            new Sample( null, res.getTime(), cmean, cstdv, cmedian, cpercent, throughput, eCount, rbool, count, endTime );
         currentSample = s;
         return s;
     }
 
+    /**
+     * Updates the statistics with the given sample result, without building a
+     * {@link Sample}. Use this when the recorded sample itself is not needed,
+     * for instance in listeners that only display the aggregated statistics:
+     * it avoids computing the median and the distribution line on every call,
+     * which is the expensive part of {@link #addSample(SampleResult)}.
+     * The aggregated values (count, mean, median, throughput, error count, ...)
+     * stay up to date and can be read with the getters.
+     *
+     * @param res the sample to record
+     */
+    public void updateStatistics(SampleResult res) {
+        synchronized (calculator) {
+            updateStatisticsLocked(res);
+        }
+    }
+
+    /**
+     * Updates the aggregated statistics with the given sample result.
+     * Must be called with the calculator lock held.
+     *
+     * @param res the sample to record
+     */
+    private void updateStatisticsLocked(SampleResult res) {
+        calculator.addValue(res.getTime(), res.getSampleCount());
+        calculator.addBytes(res.getBytesAsLong());
+        calculator.addSentBytes(res.getSentBytes());
+        setStartTime(res);
+        currentErrorCount += res.getErrorCount();
+        currentEndTime = getEndTime(res);
+        long howLongRunning = currentEndTime - firstTime;
+        currentThroughput = ((double) calculator.getCount() / (double) howLongRunning) * 1000.0;
+        if (currentThroughput > maxThroughput) {
+            maxThroughput = currentThroughput;
+        }
+    }
+
     private long getEndTime(SampleResult res) {
         long endTime = res.getEndTime();
-        long lastTime = getCurrentSample().getEndTime();
-        if (lastTime < endTime) {
-            lastTime = endTime;
+        if (currentEndTime > endTime) {
+            endTime = currentEndTime;
         }
-        return lastTime;
+        return endTime;
     }
 
     /**
@@ -246,7 +280,7 @@ public class SamplingStatCalculator {
         if (calculator.getCount() == 0) {
             return rval;
         }
-        rval = (double) getCurrentSample().getErrorCount() / (double) calculator.getCount();
+        rval = (double) currentErrorCount / (double) calculator.getCount();
         return rval;
     }
 
@@ -262,7 +296,7 @@ public class SamplingStatCalculator {
 
     /** @return errorCount */
     public long getErrorCount() {
-        return getCurrentSample().getErrorCount();
+        return currentErrorCount;
     }
 
     /** @return Returns the maxThroughput. */

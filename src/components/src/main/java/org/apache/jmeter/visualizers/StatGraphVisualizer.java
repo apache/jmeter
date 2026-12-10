@@ -482,10 +482,10 @@ public class StatGraphVisualizer extends AbstractVisualizer implements Clearable
                 return newRow;
             });
             synchronized (row) {
-                row.addSample(res);
+                row.updateStatistics(res);
             }
             synchronized (lock) {
-                tableRows.get(TOTAL_ROW_LABEL).addSample(res);
+                tableRows.get(TOTAL_ROW_LABEL).updateStatistics(res);
             }
         }
     }

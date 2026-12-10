@@ -80,6 +80,15 @@ public class SamplingStatCalculatorBenchmark {
     }
 
     @Benchmark
+    public void updateStatistics() {
+        int idx = index;
+        if (++index >= distinctValues) {
+            index = 0;
+        }
+        calculator.updateStatistics(sampleResults[idx]);
+    }
+
+    @Benchmark
     public Number getMedian() {
         return calculator.getMedian();
     }
