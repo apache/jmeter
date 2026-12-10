@@ -444,6 +444,20 @@ class TestSampleResult implements JMeterSerialTest {
         Assertions.assertEquals("first", res.getFirstAssertionFailureMessage());
     }
 
+    @Test
+    void testFirstAssertionFailureMessageSkipsEmptyMessages() {
+        // https://github.com/apache/jmeter/issues/6231
+        // JSON, XPath, XPath2 and JMESPath assertions set an empty message when they pass
+        SampleResult res = new SampleResult();
+        AssertionResult passed = new AssertionResult("passed");
+        passed.setFailureMessage("");
+        res.addAssertionResult(passed);
+        Assertions.assertNull(res.getFirstAssertionFailureMessage(),
+                "only an empty message, so there is no failure message");
+        res.addAssertionResult(new AssertionResult("failed").setResultForFailure("error"));
+        Assertions.assertEquals("error", res.getFirstAssertionFailureMessage());
+    }
+
     // sleep and return how long we actually slept
     // may be rather longer if the system is busy
     private static long sleep(long ms) throws InterruptedException {

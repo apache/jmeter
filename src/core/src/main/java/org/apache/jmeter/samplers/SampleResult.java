@@ -1638,22 +1638,23 @@ public class SampleResult implements Serializable, Cloneable, Searchable {
     }
 
     /**
-     * @return String first non null assertion failure message if assertionResults is not null, null otherwise
+     * Some assertions, such as the JSON Assertion, set an empty failure message when they pass,
+     * so empty messages are skipped like {@code null} ones.
+     *
+     * @return String first non-empty assertion failure message, or {@code null} if there is none
      */
     public String getFirstAssertionFailureMessage() {
-        String message = null;
         AssertionResult[] results = getAssertionResults();
 
         if (results != null) {
-            // Find the first non-null message
             for (AssertionResult result : results) {
-                message = result.getFailureMessage();
-                if (message != null) {
-                    break;
+                String message = result.getFailureMessage();
+                if (message != null && !message.isEmpty()) {
+                    return message;
                 }
             }
         }
-        return message;
+        return null;
     }
 
     /**
