@@ -80,6 +80,22 @@ public class JMeterThread implements Runnable, Interruptible {
     private static final int RAMPUP_GRANULARITY =
             JMeterUtils.getPropDefault("jmeterthread.rampup.granularity", 1000); // $NON-NLS-1$
 
+    private static final String LIFECYCLE_LOG_LIMIT_PROPERTY =
+            "jmeterthread.log.lifecycle.max_per_second"; // $NON-NLS-1$
+
+    /**
+     * How many of each of "Thread started", "Thread is done", and "Thread finished" messages to log per second,
+     * default 1000, zero or a negative value means no limit.
+     * Logging every thread slows the test down when threads start and finish at a high rate.
+     */
+    private static final int LIFECYCLE_LOG_LIMIT = JMeterUtils.getPropDefault(LIFECYCLE_LOG_LIMIT_PROPERTY, 1000);
+
+    private static final LogRateLimiter THREAD_STARTED_LOG_LIMITER = new LogRateLimiter(LIFECYCLE_LOG_LIMIT);
+
+    private static final LogRateLimiter THREAD_DONE_LOG_LIMITER = new LogRateLimiter(LIFECYCLE_LOG_LIMIT);
+
+    private static final LogRateLimiter THREAD_FINISHED_LOG_LIMITER = new LogRateLimiter(LIFECYCLE_LOG_LIMIT);
+
     private static final float TIMER_FACTOR = JMeterUtils.getPropDefault("timer.factor", 1.0f);
 
     private static final TimerService TIMER_SERVICE = TimerService.getInstance();
@@ -304,7 +320,7 @@ public class JMeterThread implements Runnable, Interruptible {
                 // It would be possible to add finally for Thread Loop here
                 if (threadGroupLoopController.isDone()) {
                     running = false;
-                    log.info("Thread is done: {}", threadName);
+                    logThreadEvent(THREAD_DONE_LOG_LIMITER, "Thread is done", threadName);
                 }
             }
         }
@@ -333,7 +349,7 @@ public class JMeterThread implements Runnable, Interruptible {
             interruptLock.lock();  // make sure current interrupt is finished, prevent another starting yet
             try {
                 threadContext.clear();
-                log.info("Thread finished: {}", threadName);
+                logThreadEvent(THREAD_FINISHED_LOG_LIMITER, "Thread finished", threadName);
                 threadFinished(iterationListener);
                 monitor.threadFinished(this); // Tell the monitor we are done
                 JMeterContextService.removeContext(); // Remove the ThreadLocal entry
@@ -717,6 +733,26 @@ public class JMeterThread implements Runnable, Interruptible {
     }
 
     /**
+     * Logs an event that happens for every thread. The number of messages per second is limited,
+     * so logging does not slow down the tests that start and finish threads at a high rate.
+     * @param limiter limiter for the given event
+     * @param event name of the event
+     * @param threadName name of the thread the event happened for
+     */
+    private static void logThreadEvent(LogRateLimiter limiter, String event, String threadName) {
+        if (!log.isInfoEnabled()) {
+            return;
+        }
+        LogRateLimiter.Decision decision = limiter.next();
+        if (decision == LogRateLimiter.Decision.LOG) {
+            log.info("{}: {}", event, threadName);
+        } else if (decision == LogRateLimiter.Decision.LIMIT_REACHED) {
+            log.info("More than {} '{}' messages per second, so the rest of them are not logged till the end of the second."
+                    + " The limit can be changed with property {}", LIFECYCLE_LOG_LIMIT, event, LIFECYCLE_LOG_LIMIT_PROPERTY);
+        }
+    }
+
+    /**
      * @param threadContext
      * @return the iteration listener
      */
@@ -735,9 +771,7 @@ public class JMeterThread implements Runnable, Interruptible {
         }
 
         rampUpDelay(); // TODO - how to handle thread stopped here
-        if (log.isInfoEnabled()) {
-            log.info("Thread started: {}", Thread.currentThread().getName());
-        }
+        logThreadEvent(THREAD_STARTED_LOG_LIMITER, "Thread started", Thread.currentThread().getName());
         // Setting SamplingStarted before the controllers are initialised allows
         // them to access the running values of functions and variables (however
         // it does not seem to help with the listeners)
