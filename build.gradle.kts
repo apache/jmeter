@@ -24,6 +24,10 @@ plugins {
     id("com.github.vlsi.stage-vote-release")
 }
 
+if (!buildParameters.skipOpenrewrite && providers.gradleProperty("openrewriteKotlinScripts").orNull.toBoolean()) {
+    apply(plugin = "build-logic.openrewrite")
+}
+
 fun Project.boolProp(name: String) =
     findProperty(name)
         // Project properties include tasks, extensions, etc, and we want only String properties
