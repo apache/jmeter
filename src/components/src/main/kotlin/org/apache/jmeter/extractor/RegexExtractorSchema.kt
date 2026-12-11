@@ -32,7 +32,7 @@ public abstract class RegexExtractorSchema : AbstractScopedTestElementSchema() {
     public companion object INSTANCE : RegexExtractorSchema()
 
     public val matchTarget: StringPropertyDescriptor<RegexExtractorSchema>
-    // Note: useHeaders is a historic naming, false means "use body for the match"
+        // Note: useHeaders is a historic naming, false means "use body for the match"
         by string("RegexExtractor.useHeaders", default = "false")
 
     public val regularExpression: StringPropertyDescriptor<RegexExtractorSchema>

@@ -24,6 +24,7 @@ dependencyResolutionManagement {
     repositories {
         // TODO: support enableMavenLocal
         gradlePluginPortal()
+        mavenCentral()
     }
 }
 
