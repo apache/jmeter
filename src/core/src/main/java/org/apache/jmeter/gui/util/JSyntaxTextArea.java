@@ -37,7 +37,9 @@ import org.apache.jorphan.gui.JMeterUIDefaults;
 import org.apache.jorphan.gui.ui.TextComponentUI;
 import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
 import org.fife.ui.rsyntaxtextarea.RSyntaxUtilities;
+import org.fife.ui.rsyntaxtextarea.Style;
 import org.fife.ui.rsyntaxtextarea.SyntaxConstants;
+import org.fife.ui.rsyntaxtextarea.SyntaxScheme;
 import org.fife.ui.rsyntaxtextarea.Theme;
 import org.fife.ui.rtextarea.Gutter;
 import org.fife.ui.rtextarea.RUndoManager;
@@ -160,9 +162,23 @@ public class JSyntaxTextArea extends RSyntaxTextArea {
             return;
         }
         theme.apply(jSyntaxTextArea);
+        // The theme might be shared between text areas, and setFont updates the fonts of the scheme in place,
+        // so every text area needs its own copy of the scheme.
+        SyntaxScheme themeScheme = jSyntaxTextArea.getSyntaxScheme();
+        SyntaxScheme scheme = (SyntaxScheme) themeScheme.clone();
+        jSyntaxTextArea.setSyntaxScheme(scheme);
         float scale = JMeterUIDefaults.INSTANCE.getScale();
         if (Math.abs(scale - 1.0f) > 0.01) {
             jSyntaxTextArea.setFont(scaleFont(jSyntaxTextArea.getFont(), scale));
+            // setFont updates only the token fonts that have the same size as the font of the text area
+            for (int i = 0; i < scheme.getStyleCount(); i++) {
+                Style themeStyle = themeScheme.getStyle(i);
+                if (themeStyle != null && themeStyle.font != null) {
+                    scheme.getStyle(i).font = scaleFont(themeStyle.font, scale);
+                }
+            }
+            // Recompute the line height
+            jSyntaxTextArea.setSyntaxScheme(scheme);
             Gutter gutter = RSyntaxUtilities.getGutter(jSyntaxTextArea);
             if (gutter != null) {
                 gutter.setLineNumberFont(scaleFont(gutter.getLineNumberFont(), scale));

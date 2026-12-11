@@ -20,6 +20,7 @@ package org.apache.jmeter.gui.util;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import java.awt.Font;
 import java.awt.HeadlessException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -31,6 +32,7 @@ import org.apache.jmeter.util.JMeterUtils;
 import org.apache.jorphan.gui.JMeterUIDefaults;
 import org.fife.ui.rsyntaxtextarea.SyntaxConstants;
 import org.fife.ui.rsyntaxtextarea.Theme;
+import org.fife.ui.rsyntaxtextarea.TokenTypes;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
 
@@ -76,6 +78,45 @@ public class JSyntaxTextAreaTest extends JMeterTestCase {
         } catch (HeadlessException he) {
             // Does not work in headless mode, see testSetLanguage
             System.out.println("WARNING for JSyntaxTextAreaTest.zoomScaleIsNotCompoundedWhenThemeIsReapplied test:"
+                    + " does not work in headless mode");
+        } finally {
+            defaults.setScale(initialScale);
+        }
+    }
+
+    @Test
+    public void zoomScalesTokenFontsOfTextAreasSharingTheme() {
+        JMeterUIDefaults defaults = JMeterUIDefaults.INSTANCE;
+        float initialScale = defaults.getScale();
+        try {
+            @SuppressWarnings("deprecation") // test code
+            JSyntaxTextArea first = new JSyntaxTextArea(30, 50, false);
+            @SuppressWarnings("deprecation") // test code
+            JSyntaxTextArea second = new JSyntaxTextArea(30, 50, false);
+            float baseSize = first.getFont().getSize2D();
+            // The same theme instance is applied to all the text areas, like the default theme
+            Theme sharedTheme = new Theme(first);
+            // Token fonts might differ in size from the font of the text area
+            float commentSize = baseSize - 1;
+            sharedTheme.scheme.getStyle(TokenTypes.COMMENT_EOL).font =
+                    first.getFont().deriveFont(Font.ITALIC, commentSize);
+
+            for (float scale : new float[]{2f, 0.5f, 0.5f, 1f}) {
+                defaults.setScale(scale);
+                for (JSyntaxTextArea textArea : new JSyntaxTextArea[]{first, second}) {
+                    JSyntaxTextArea.applyTheme(textArea, unused -> sharedTheme);
+                }
+                for (JSyntaxTextArea textArea : new JSyntaxTextArea[]{first, second}) {
+                    Font commentFont = textArea.getFontForTokenType(TokenTypes.COMMENT_EOL);
+                    assertEquals(commentSize * scale, commentFont.getSize2D(), 0.01f,
+                            () -> "comment font size for scale " + scale + ", unscaled size is " + commentSize);
+                    assertEquals(baseSize * scale, textArea.getFont().getSize2D(), 0.01f,
+                            () -> "font size for scale " + scale + ", unscaled size is " + baseSize);
+                }
+            }
+        } catch (HeadlessException he) {
+            // Does not work in headless mode, see testSetLanguage
+            System.out.println("WARNING for JSyntaxTextAreaTest.zoomScalesTokenFontsOfTextAreasSharingTheme test:"
                     + " does not work in headless mode");
         } finally {
             defaults.setScale(initialScale);
