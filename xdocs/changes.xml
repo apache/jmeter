@@ -200,6 +200,11 @@ Summary
     <li><pr>6861</pr><issue>6345</issue>Separate the JDBC statement's maximum row limit from the client-side <code>Limit ResultSet</code> option, so users can limit rows read by JMeter without allowing the JDBC driver or database to optimize away query work.</li>
   </ul>
 
+  <h3>Listeners</h3>
+  <ul>
+    <li><issue>5724</issue>InfluxDB Backend Listener: the cumulated <code>all</code> metrics now report avg, min and max response times of all samples instead of only successful ones.</li>
+  </ul>
+
  <!--  =================== Thanks =================== -->
 
 <ch_section>Thanks</ch_section>
