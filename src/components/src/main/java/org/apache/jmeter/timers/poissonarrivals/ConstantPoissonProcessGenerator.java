@@ -34,11 +34,14 @@ public class ConstantPoissonProcessGenerator implements EventProducer {
 
     private static final double PRECISION = 0.00001;
 
+    private static final double MILLIS_PER_SECOND = 1000.0;
+
     private final Random rnd = new Random();
     private final ThroughputProvider throughputProvider;
     private final int batchSize;
-    // TODO: implement
-    @SuppressWarnings("unused")
+    /**
+     * Delay between the departures of the threads of a batch, in milliseconds.
+     */
     private final int batchThreadDelay;
     private final DurationProvider durationProvider;
     private final boolean logFirstSamples;
@@ -137,12 +140,15 @@ public class ConstantPoissonProcessGenerator implements EventProducer {
             // The first item advances the position
             return events.get();
         }
+        // The threads of a batch depart batchThreadDelay milliseconds one after another: x, x+delay, x+2*delay, ...
+        // Events are measured in seconds, so the delay is converted from milliseconds
+        double delay = (batchItemIndex - 1) * (double) batchThreadDelay / MILLIS_PER_SECOND;
         if (batchItemIndex == batchSize) {
             batchItemIndex = 0;
         }
         // All the other items in the batch refer to the previous position
         // since #position() points to the next item to be returned
-        return events.get(events.position() - 1);
+        return events.get(events.position() - 1) + delay;
     }
 
     private static boolean valuesAreEqualWithPrecision(double throughput, double lastThroughput) {
