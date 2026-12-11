@@ -43,6 +43,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.jmeter.protocol.jdbc.config.DataSourceElement;
 import org.apache.jmeter.samplers.SampleResult;
 import org.apache.jmeter.save.CSVSaveService;
 import org.apache.jmeter.testelement.AbstractTestElement;
@@ -144,7 +145,7 @@ public abstract class AbstractJDBCTestElement extends AbstractTestElement {
      *
      * @param conn a {@link Connection}
      * @return the result of the execute command
-     * @throws SQLException if a database error occurs
+     * @throws SQLException if Statement Max Rows is invalid for this query or a database error occurs
      * @throws IOException when I/O error occurs
      * @throws UnsupportedOperationException if the user provided incorrect query type
      */
@@ -159,7 +160,7 @@ public abstract class AbstractJDBCTestElement extends AbstractTestElement {
      * @param conn a {@link Connection}
      * @param sample a {@link SampleResult} to save the latency
      * @return the result of the execute command
-     * @throws SQLException if a database error occurs
+     * @throws SQLException if Statement Max Rows is invalid for this query or a database error occurs
      * @throws IOException when I/O error occurs
      * @throws UnsupportedOperationException if the user provided incorrect query type
      */
@@ -168,9 +169,10 @@ public abstract class AbstractJDBCTestElement extends AbstractTestElement {
         // Based on query return value, get results
         String currentQueryType = getQueryType();
         if (SELECT.equals(currentQueryType)) {
+            int statementMaxRows = getValidatedStatementMaxRows();
             try (Statement stmt = conn.createStatement()) {
                 setQueryTimeout(stmt, getIntegerQueryTimeout());
-                configureMaxRows(stmt);
+                setStatementMaxRows(stmt, statementMaxRows);
                 ResultSet rs = null;
                 try {
                     rs = stmt.executeQuery(getQuery());
@@ -181,7 +183,10 @@ public abstract class AbstractJDBCTestElement extends AbstractTestElement {
                 }
             }
         } else if (CALLABLE.equals(currentQueryType)) {
-            try (CallableStatement cstmt = getCallableStatement(conn)) {
+            int statementMaxRows = getValidatedStatementMaxRows();
+            try (CallableStatement cstmt = getCallableStatement(conn);
+                    StatementMaxRowsReset ignored = saveStatementMaxRows(conn, cstmt, statementMaxRows)) {
+                setStatementMaxRows(cstmt, statementMaxRows);
                 int[] out = setArguments(cstmt);
                 // A CallableStatement can return more than 1 ResultSets
                 // plus a number of update counts.
@@ -200,9 +205,11 @@ public abstract class AbstractJDBCTestElement extends AbstractTestElement {
                 return results.getBytes(ENCODING);
             }
         } else if (PREPARED_SELECT.equals(currentQueryType)) {
-            try (PreparedStatement pstmt = getPreparedStatement(conn)) {
+            int statementMaxRows = getValidatedStatementMaxRows();
+            try (PreparedStatement pstmt = getPreparedStatement(conn);
+                    StatementMaxRowsReset ignored = saveStatementMaxRows(conn, pstmt, statementMaxRows)) {
+                setStatementMaxRows(pstmt, statementMaxRows);
                 setArguments(pstmt);
-                configureMaxRows(pstmt);
                 ResultSet rs = null;
                 try {
                     rs = pstmt.executeQuery();
@@ -241,15 +248,47 @@ public abstract class AbstractJDBCTestElement extends AbstractTestElement {
         }
     }
 
-    private void configureMaxRows(Statement stmt) throws SQLException {
-        int maxRows = getIntegerMaxRows();
+    private int getValidatedStatementMaxRows() throws SQLException {
+        int parsedMaxRows = getIntegerMaxRows();
+        if (parsedMaxRows < 0 && !StringUtilities.isEmpty(maxRows)) {
+            throw new SQLException("Invalid Statement Max Rows value \"" + maxRows
+                    + "\". Enter a whole number from 0 to " + Integer.MAX_VALUE + ", or leave the field blank.");
+        }
+        return parsedMaxRows;
+    }
+
+    private static void setStatementMaxRows(Statement stmt, int maxRows) throws SQLException {
         if (maxRows >= 0) {
             stmt.setMaxRows(maxRows);
         }
     }
 
+    private interface StatementMaxRowsReset extends AutoCloseable {
+        @Override
+        void close() throws SQLException;
+    }
+
+    private StatementMaxRowsReset saveStatementMaxRows(Connection conn, Statement stmt, int maxRows) throws SQLException {
+        if (maxRows < 0) {
+            return null;
+        }
+        int previousMaxRows = stmt.getMaxRows();
+        Runnable invalidateConnection = DataSourceElement.connectionInvalidator(getDataSource(), conn);
+        return () -> {
+            try {
+                stmt.setMaxRows(previousMaxRows);
+            } catch (SQLException restoreFailure) {
+                try {
+                    invalidateConnection.run();
+                } catch (IllegalStateException invalidateFailure) {
+                    restoreFailure.addSuppressed(invalidateFailure);
+                }
+                throw restoreFailure;
+            }
+        };
+    }
+
     private String resultSetsToString(PreparedStatement pstmt, boolean result, int[] out) throws SQLException, UnsupportedEncodingException {
-        configureMaxRows(pstmt);
         StringBuilder sb = new StringBuilder();
         int updateCount = 0;
         boolean currentResult = result;
@@ -671,7 +710,9 @@ public abstract class AbstractJDBCTestElement extends AbstractTestElement {
     }
 
     /**
-     * @return the integer representation of maxRows
+     * Returns the configured JDBC statement row limit as an integer.
+     *
+     * @return the parsed value, or {@code -1} if the setting is empty or cannot be parsed as a 32-bit integer
      * @since 6.0
      */
     public int getIntegerMaxRows() {

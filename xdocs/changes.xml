@@ -197,7 +197,7 @@ Summary
 
   <h3>JDBC Sampler</h3>
   <ul>
-    <li><pr>6861</pr><issue>6345</issue>Separate the JDBC statement's maximum row limit from the client-side <code>Limit ResultSet</code> option, so users can limit rows read by JMeter without allowing the JDBC driver or database to optimize away query work.</li>
+    <li><pr>6861</pr><issue>6345</issue>Use <code>Statement Max Rows</code> to set a JDBC row limit for select and callable statements and <code>Limit ResultSet</code> to limit rows processed by JMeter. Each JDBC request uses its own statement limit even when statements are pooled. An invalid statement limit fails the request before SQL executes.</li>
   </ul>
 
  <!--  =================== Thanks =================== -->
