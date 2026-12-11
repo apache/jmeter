@@ -183,7 +183,7 @@ Summary
     <li><pr>6759</pr><issue>6240</issue>Regular Expression Extractor created a <code>NumberFormatException</code> (caught and discarded) on every failed extraction. Failed extractions no longer create exceptions when cleaning up the group variables.</li>
     <li><pr>6935</pr><issue>5745</issue>Name the JSON types in JSON Assertion failure messages when the expected and the actual value have different types, so <code>"8"</code> and <code>8</code> no longer fail with <code>expected to be '8', but found '8'</code>. Contributed by Apoorva Singhal (github.com/apoorv601singhal)</li>
     <li><pr>6949</pr><issue>6231</issue>Save the failure message of the first failed assertion in the <code>failureMessage</code> column of CSV result files, and send it from the Backend Listener, also when a JSON, XPath, XPath2 or JMESPath Assertion that passed comes before it. Those assertions leave an empty failure message when they pass, which used to be taken as the message of the sample. Contributed by David Boxall (github.com/DavBox)</li>
-    <li><issue>5299</issue>Precise Throughput Timer applies <code>Delay between threads in the batch (ms)</code> again. The setting was ignored, so the threads of a batch always departed at the same time; with a batch size above 1 they now depart the configured number of milliseconds one after another.</li>
+    <li><pr>6951</pr><issue>5299</issue>Precise Throughput Timer applies <code>Delay between threads in the batch (ms)</code> again. The setting was ignored, so the threads of a batch always departed at the same time; with a batch size above 1 they now depart the configured number of milliseconds one after another. Contributed by siri1410 (github.com/siri1410)</li>
   </ul>
 
   <h3>HTTP Samplers and Test Script Recorder</h3>
@@ -220,6 +220,7 @@ Summary
   <li>Apoorva Singhal (github.com/apoorv601singhal)</li>
   <li>Duy Huynh (github.com/duyhnynh)</li>
   <li>David Boxall (github.com/DavBox)</li>
+  <li>siri1410 (github.com/siri1410)</li>
 </ul>
 <p>We also thank bug reporters who helped us improve JMeter.</p>
 <ul>
