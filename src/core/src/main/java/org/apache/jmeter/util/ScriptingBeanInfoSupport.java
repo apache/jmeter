@@ -30,6 +30,7 @@ import org.apache.jmeter.gui.ClearGui;
 import org.apache.jmeter.testbeans.BeanInfoSupport;
 import org.apache.jmeter.testbeans.TestBean;
 import org.apache.jmeter.testbeans.gui.FileEditor;
+import org.apache.jmeter.testbeans.gui.JSR223TextAreaEditor;
 import org.apache.jmeter.testbeans.gui.TextAreaEditor;
 
 /**
@@ -116,7 +117,11 @@ public abstract class ScriptingBeanInfoSupport extends BeanInfoSupport {
         p = property("script"); // $NON-NLS-1$
         p.setValue(NOT_UNDEFINED, true);
         p.setValue(DEFAULT, ""); // $NON-NLS-1$
-        p.setPropertyEditorClass(TextAreaEditor.class);
+        if (JSR223TestElement.class.isAssignableFrom(beanClass)) {
+            p.setPropertyEditorClass(JSR223TextAreaEditor.class);
+        } else {
+            p.setPropertyEditorClass(TextAreaEditor.class);
+        }
 
         createPropertyGroup("scripting", // $NON-NLS-1$
                 new String[] { "script" }); // $NON-NLS-1$
