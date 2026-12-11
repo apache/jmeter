@@ -30,13 +30,22 @@ import org.apache.jorphan.util.JOrphanUtils;
 import org.apache.jorphan.util.StringUtilities;
 import org.apache.xml.utils.PrefixResolver;
 import org.apache.xml.utils.PrefixResolverDefault;
+import org.apiguardian.api.API;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.w3c.dom.Node;
 
 /**
  * {@link PrefixResolver} implementation that loads prefix configuration from jmeter property xpath.namespace.config
+ *
+ * @deprecated This Xalan-specific class is scheduled for removal in JMeter 6.0. For XPath 1.0, use the standard
+ * JAXP {@link javax.xml.xpath.XPath} API and supply namespace mappings with
+ * {@link javax.xml.xpath.XPath#setNamespaceContext(javax.xml.namespace.NamespaceContext)}. Map the prefixes from
+ * {@code xpath.namespace.config} to their namespace URIs in that context. If your code uses Xalan classes directly,
+ * add Xalan as a dependency instead of relying on JMeter to provide it.
  */
+@Deprecated(since = "6.0", forRemoval = true)
+@API(since = "6.0.0", status = API.Status.DEPRECATED)
 public class PropertiesBasedPrefixResolver extends PrefixResolverDefault {
     private static final Logger log = LoggerFactory.getLogger(PropertiesBasedPrefixResolver.class);
     private static final String XPATH_NAMESPACE_CONFIG = "xpath.namespace.config";
