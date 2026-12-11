@@ -151,6 +151,7 @@ Summary
   <ul>
     <li><pr>6333</pr>Apply HiDPI mode automatically when setting up the GUI so JMeter looks sharp on high-resolution displays. Contributed by Gabriele Coletta (github.com/gdmg92)</li>
     <li><pr>6656</pr>Replace the previous feather icon with the new oak leaf in the JMeter logo.</li>
+    <li><pr>6957</pr>Add <menuchoice><guimenuitem>Options</guimenuitem><guimenuitem>Reset Zoom</guimenuitem></menuchoice> menu item to restore the default zoom level after zooming in or out.</li>
   </ul>
 
   <ch_section>Bug fixes</ch_section>
