@@ -28,7 +28,9 @@ import java.util.Properties;
 
 import org.apache.jmeter.junit.JMeterTestCase;
 import org.apache.jmeter.util.JMeterUtils;
+import org.apache.jorphan.gui.JMeterUIDefaults;
 import org.fife.ui.rsyntaxtextarea.SyntaxConstants;
+import org.fife.ui.rsyntaxtextarea.Theme;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
 
@@ -48,6 +50,35 @@ public class JSyntaxTextAreaTest extends JMeterTestCase {
             // Does not work in headless mode, which depends on value of java.awt.headless property
             // and the OS (e.g. might work on MacOS and not on Linux due to missing X11).
             System.out.println("WARNING for JSyntaxTextAreaTest.testSetLanguage test: does not work in headless mode");
+        }
+    }
+
+    @Test
+    public void zoomScaleIsNotCompoundedWhenThemeIsReapplied() {
+        JMeterUIDefaults defaults = JMeterUIDefaults.INSTANCE;
+        float initialScale = defaults.getScale();
+        try {
+            @SuppressWarnings("deprecation") // test code
+            JSyntaxTextArea textArea = new JSyntaxTextArea(30, 50, false);
+            float baseSize = textArea.getFont().getSize2D();
+
+            // Theme(RSyntaxTextArea) takes the base font from the text area, like the Darklaf theme does
+            for (float scale : new float[]{2f, 2f, 0.5f, 0.5f, 0.5f}) {
+                defaults.setScale(scale);
+                JSyntaxTextArea.applyTheme(textArea, Theme::new);
+                assertEquals(baseSize * scale, textArea.getFont().getSize2D(), 0.01f,
+                        () -> "font size for scale " + scale + " should be relative to the unscaled size " + baseSize);
+            }
+
+            defaults.setScale(1f);
+            JSyntaxTextArea.applyTheme(textArea, Theme::new);
+            assertEquals(baseSize, textArea.getFont().getSize2D(), 0.01f, "font size after the scale is reset");
+        } catch (HeadlessException he) {
+            // Does not work in headless mode, see testSetLanguage
+            System.out.println("WARNING for JSyntaxTextAreaTest.zoomScaleIsNotCompoundedWhenThemeIsReapplied test:"
+                    + " does not work in headless mode");
+        } finally {
+            defaults.setScale(initialScale);
         }
     }
 

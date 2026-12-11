@@ -25,6 +25,7 @@ import java.awt.event.HierarchyListener;
 import java.io.IOException;
 import java.util.Objects;
 import java.util.Properties;
+import java.util.function.Function;
 
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -35,8 +36,10 @@ import org.apache.jorphan.gui.JFactory;
 import org.apache.jorphan.gui.JMeterUIDefaults;
 import org.apache.jorphan.gui.ui.TextComponentUI;
 import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
+import org.fife.ui.rsyntaxtextarea.RSyntaxUtilities;
 import org.fife.ui.rsyntaxtextarea.SyntaxConstants;
 import org.fife.ui.rsyntaxtextarea.Theme;
+import org.fife.ui.rtextarea.Gutter;
 import org.fife.ui.rtextarea.RUndoManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -58,6 +61,9 @@ public class JSyntaxTextArea extends RSyntaxTextArea {
     private final Properties languageProperties = JMeterUtils.loadProperties("org/apache/jmeter/gui/util/textarea.properties"); //$NON-NLS-1$
 
     private final boolean disableUndo;
+    /** Font before the zoom scale is applied, so that repeated theme updates do not compound the scale. */
+    private Font unscaledFont;
+
     private static final boolean WRAP_STYLE_WORD = JMeterUtils.getPropDefault("jsyntaxtextarea.wrapstyleword", true);
     private static final boolean LINE_WRAP = JMeterUtils.getPropDefault("jsyntaxtextarea.linewrap", true);
     private static final boolean CODE_FOLDING = JMeterUtils.getPropDefault("jsyntaxtextarea.codefolding", true);
@@ -138,21 +144,44 @@ public class JSyntaxTextArea extends RSyntaxTextArea {
     }
 
     /**
+     * Applies the theme and the current zoom scale to the text area.
+     * @param jSyntaxTextArea text area to configure
+     * @param themeFactory creates the theme, possibly based on the current state of the text area
+     */
+    static void applyTheme(JSyntaxTextArea jSyntaxTextArea,
+            Function<? super JSyntaxTextArea, ? extends Theme> themeFactory) {
+        // Themes like Darklaf's take the base font from the text area, so restore the unscaled font first.
+        // Otherwise, the scale would be applied on top of the previously scaled font.
+        if (jSyntaxTextArea.unscaledFont != null) {
+            jSyntaxTextArea.setFont(jSyntaxTextArea.unscaledFont);
+        }
+        final Theme theme = themeFactory.apply(jSyntaxTextArea);
+        if (theme == null) {
+            return;
+        }
+        theme.apply(jSyntaxTextArea);
+        float scale = JMeterUIDefaults.INSTANCE.getScale();
+        if (Math.abs(scale - 1.0f) > 0.01) {
+            jSyntaxTextArea.setFont(scaleFont(jSyntaxTextArea.getFont(), scale));
+            Gutter gutter = RSyntaxUtilities.getGutter(jSyntaxTextArea);
+            if (gutter != null) {
+                gutter.setLineNumberFont(scaleFont(gutter.getLineNumberFont(), scale));
+            }
+        }
+    }
+
+    private static Font scaleFont(Font font, float scale) {
+        // RSyntaxTextArea rejects fonts that round to zero size
+        return font.deriveFont(Math.max(1f, font.getSize2D() * scale));
+    }
+
+    /**
      * Apply XML Theme to syntax text area
      * @param jSyntaxTextArea
      */
     private static void applyTheme(JSyntaxTextArea jSyntaxTextArea) {
         final boolean isDarklafTheme = LookAndFeelCommand.isDarklafTheme();
-        final Theme theme = isDarklafTheme ? new DarklafRSyntaxTheme(jSyntaxTextArea) : DEFAULT_THEME;
-        if (theme != null) {
-            theme.apply(jSyntaxTextArea);
-            Font font = jSyntaxTextArea.getFont();
-            float scale = JMeterUIDefaults.INSTANCE.getScale();
-            if (Math.abs(scale - 1.0f) > 0.01) {
-                font = font.deriveFont(font.getSize2D() * scale);
-                jSyntaxTextArea.setFont(font);
-            }
-        }
+        applyTheme(jSyntaxTextArea, isDarklafTheme ? DarklafRSyntaxTheme::new : textArea -> DEFAULT_THEME);
         if (!isDarklafTheme) {
             // Darklaf themes provide a custom background color for editors, so we don't overwrite it.
             Color color = UIManager.getColor("TextArea.background");
@@ -249,6 +278,7 @@ public class JSyntaxTextArea extends RSyntaxTextArea {
                 log.debug("Font is set to: {}", getFont());
             }
         }
+        unscaledFont = getFont();
         if(disableUndo) {
             TextComponentUI.uninstallUndo(this);
             // We need to do this to force recreation of undoManager which
