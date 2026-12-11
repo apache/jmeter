@@ -174,9 +174,9 @@ Summary
       failing with <code>Address already in use</code>. Contributed by Sander Yazıcıoglu (github.com/SanderYaz)</li>
     <li><pr>6934</pr><issue>6170</issue>Keep the name of a Test Fragment when saving it with <code>Save as Test Fragment</code>. Contributed by Ori Marko (github.com/orimarko)</li>
     <li><pr>6950</pr><issue>6244</issue>Fit the editor of the selected element to the window again after the window was maximized and restored. The <code>Comments</code> field kept the width of the maximized window, so the editor needed a horizontal scroll bar. Contributed by David Boxall (github.com/DavBox)</li>
-    <li><issue>5943</issue>Log at most 1000 of each of the <code>Thread started</code>, <code>Thread is done</code>, and <code>Thread finished</code> messages per second,
+    <li><pr>6952</pr><issue>5943</issue>Log at most 1000 of each of the <code>Thread started</code>, <code>Thread is done</code>, and <code>Thread finished</code> messages per second,
       so logging no longer slows down tests that start and finish threads at a high rate, for instance with Open Model Thread Group.
-      The limit is configured with the <code>jmeterthread.log.lifecycle.max_per_second</code> property, and <code>0</code> removes it.</li>
+      The limit is configured with the <code>jmeterthread.log.lifecycle.max_per_second</code> property, and <code>0</code> removes it. Contributed by siri1410 (github.com/siri1410)</li>
   </ul>
 
   <h3>Timers, Assertions, Config, Pre- &amp; Post-Processors</h3>
