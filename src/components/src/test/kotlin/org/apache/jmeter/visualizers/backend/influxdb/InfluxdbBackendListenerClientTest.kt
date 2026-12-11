@@ -17,9 +17,11 @@
 
 package org.apache.jmeter.visualizers.backend.influxdb
 
+import org.apache.jmeter.samplers.SampleResult
 import org.apache.jmeter.visualizers.backend.BackendListenerContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import java.util.concurrent.CopyOnWriteArrayList
 
 class InfluxdbBackendListenerClientTest {
 
@@ -53,5 +55,64 @@ class InfluxdbBackendListenerClientTest {
             ),
             sut.getDefaultParameters().getArgumentsAsMap()
         )
+    }
+
+    @Test
+    fun `Cumulated all metrics include all sample statuses`() {
+        CapturingMetricsSender.metrics.clear()
+        val parameters = sut.getDefaultParameters().getArgumentsAsMap().toMutableMap().apply {
+            this["influxdbMetricsSender"] = CapturingMetricsSender::class.java.name
+            this["influxdbToken"] = ""
+            this["summaryOnly"] = "true"
+        }
+        val context = BackendListenerContext(parameters)
+        val ok100 = SampleResult.createTestSample(1_000, 1_100).apply {
+            sampleLabel = "ok"
+            setSuccessful(true)
+        }
+        val ko500 = SampleResult.createTestSample(2_000, 2_500).apply {
+            sampleLabel = "ko"
+            setSuccessful(false)
+        }
+
+        sut.setupTest(context)
+        try {
+            sut.handleSampleResults(listOf(ok100, ko500), context)
+            sut.run()
+
+            val fields = CapturingMetricsSender.metrics.first {
+                it.tag.contains("transaction=all") && it.tag.contains("statut=all")
+            }.field.split(",").associate {
+                val (key, value) = it.split("=", limit = 2)
+                key to value
+            }
+            assertEquals("2", fields["count"])
+            assertEquals("1", fields["countError"])
+            assertEquals("300.0", fields["avg"])
+            assertEquals("100.0", fields["min"])
+            assertEquals("500.0", fields["max"])
+        } finally {
+            sut.teardownTest(context)
+        }
+    }
+}
+
+data class CapturedMetric(val measurement: String, val tag: String, val field: String)
+
+class CapturingMetricsSender : InfluxdbMetricsSender {
+    override fun addMetric(measurement: String, tag: String, field: String) {
+        metrics.add(CapturedMetric(measurement, tag, field))
+    }
+
+    override fun addMetric(measurement: String, tag: String, field: String, timestamp: Long) = Unit
+
+    override fun writeAndSendMetrics() = Unit
+
+    override fun setup(influxDBUrl: String, influxDBToken: String) = Unit
+
+    override fun destroy() = Unit
+
+    companion object {
+        val metrics = CopyOnWriteArrayList<CapturedMetric>()
     }
 }

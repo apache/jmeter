@@ -265,14 +265,14 @@ public class InfluxdbBackendListenerClient extends AbstractBackendListenerClient
         field.append(METRIC_COUNT).append(total);
         field.append(',').append(METRIC_COUNT_ERROR).append(metric.getFailures());
 
-        if (!Double.isNaN(metric.getOkMean())) {
-            field.append(',').append(METRIC_AVG).append(Double.toString(metric.getOkMean()));
+        if (!Double.isNaN(metric.getAllMean())) {
+            field.append(',').append(METRIC_AVG).append(Double.toString(metric.getAllMean()));
         }
-        if (!Double.isNaN(metric.getOkMinTime())) {
-            field.append(',').append(METRIC_MIN).append(Double.toString(metric.getOkMinTime()));
+        if (!Double.isNaN(metric.getAllMinTime())) {
+            field.append(',').append(METRIC_MIN).append(Double.toString(metric.getAllMinTime()));
         }
-        if (!Double.isNaN(metric.getOkMaxTime())) {
-            field.append(',').append(METRIC_MAX).append(Double.toString(metric.getOkMaxTime()));
+        if (!Double.isNaN(metric.getAllMaxTime())) {
+            field.append(',').append(METRIC_MAX).append(Double.toString(metric.getAllMaxTime()));
         }
 
         field.append(',').append(METRIC_HIT).append(metric.getHits());
