@@ -200,6 +200,11 @@ Summary
     <li><pr>6861</pr><issue>6345</issue>Separate the JDBC statement's maximum row limit from the client-side <code>Limit ResultSet</code> option, so users can limit rows read by JMeter without allowing the JDBC driver or database to optimize away query work.</li>
   </ul>
 
+  <h3>Functions</h3>
+  <ul>
+    <li><code>__RandomDate</code> now handles identical start and end dates without throwing an exception while preserving Java-like semantics (start inclusive, end exclusive).</li>
+  </ul>
+
  <!--  =================== Thanks =================== -->
 
 <ch_section>Thanks</ch_section>
