@@ -101,6 +101,9 @@ public abstract class HTTPSamplerBaseSchema : TestElementSchema() {
     public val responseTimeout: IntegerPropertyDescriptor<HTTPSamplerBaseSchema>
         by int("HTTPSampler.response_timeout")
 
+    public val honorRetryAfter: BooleanPropertyDescriptor<HTTPSamplerBaseSchema>
+        by boolean("HTTPSampler.honor_retry_after", default = false)
+
     public val followRedirects: BooleanPropertyDescriptor<HTTPSamplerBaseSchema>
         by boolean("HTTPSampler.follow_redirects")
 
