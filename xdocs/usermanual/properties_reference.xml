@@ -1569,6 +1569,14 @@ JMETER-SERVER</source>
     How often to check for shutdown during ramp-up (milliseconds).<br/>
     Defaults to: <code>1000</code>
 </property>
+<property name="jmeterthread.log.lifecycle.max_per_second">
+    Maximum number of each of the <code>Thread started</code>, <code>Thread is done</code>, and
+    <code>Thread finished</code> messages to write to the log per second.
+    Logging every thread slows the test down when threads start and finish at a high rate,
+    so the messages over the limit are skipped.<br/>
+    Set to <code>0</code> to log all the messages.<br/>
+    Defaults to: <code>1000</code>
+</property>
 <property name="onload.expandtree">
     Should JMeter expand the tree when loading a test plan?<br/>
     Default value is <code>false</code> since JMeter 2.7<br/>
