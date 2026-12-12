@@ -20,9 +20,9 @@ package org.apache.jmeter.testelement;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -715,8 +715,14 @@ public abstract class AbstractTestElement implements TestElement, Serializable, 
     public void setTemporary(JMeterProperty property) {
         try (ResourceLock ignored = writeLock()) {
             if (temporaryProperties == null) {
-                LinkedHashSet<JMeterProperty> set = new LinkedHashSet<>();
-                temporaryProperties = lock != null ? set : Collections.synchronizedSet(set) ;
+                // Use an identity-based set: a JMeterProperty's hashCode() may change while a test
+                // runs (e.g. a TestElementProperty delegates to the wrapped element, whose
+                // AbstractTestElement.hashCode() is propMap.hashCode()). A value-based set would then
+                // fail to find and remove the property in recoverRunningVersion(), leaking it into the
+                // next iteration (see #6457). The operations are guarded by the lock when the element
+                // is shared, so a plain identity set is safe here; otherwise it is synchronized.
+                Set<JMeterProperty> set = Collections.newSetFromMap(new IdentityHashMap<>());
+                temporaryProperties = lock != null ? set : Collections.synchronizedSet(set);
             }
             temporaryProperties.add(property);
             if (isMergingEnclosedProperties(property)) {
