@@ -256,6 +256,27 @@ public class ParseCurlCommandActionTest {
     }
 
     @Test
+    public void testCreateSamplerWithoutValidUrlFailsWithClearMessage() throws Exception {
+        ParseCurlCommandAction p = new ParseCurlCommandAction();
+        Request request = new BasicCurlParser().parse("curl 'http://${host}:${port}/'");
+        Method method = getMethodFor("createSampler", Request.class, String.class);
+        InvocationTargetException e = assertThrows(InvocationTargetException.class,
+                () -> method.invoke(p, request, ""));
+        assertEquals("No URL that can be imported was found in the cURL command, see jmeter.log",
+                e.getCause().getMessage());
+    }
+
+    @Test
+    public void testCreateSamplerWithPortOutOfRangeFails() throws Exception {
+        ParseCurlCommandAction p = new ParseCurlCommandAction();
+        Request request = new BasicCurlParser().parse("curl 'http://example.com:65536/'");
+        Method method = getMethodFor("createSampler", Request.class, String.class);
+        InvocationTargetException e = assertThrows(InvocationTargetException.class,
+                () -> method.invoke(p, request, ""));
+        assertEquals("Invalid port number :65536", e.getCause().getMessage());
+    }
+
+    @Test
     public void testDataFormException() throws Exception {
         ParseCurlCommandAction p = new ParseCurlCommandAction();
         HTTPSamplerProxy httpSampler = (HTTPSamplerProxy) HTTPSamplerFactory

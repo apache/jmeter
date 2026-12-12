@@ -123,6 +123,7 @@ import com.google.auto.service.AutoService;
 public class ParseCurlCommandAction extends AbstractAction implements MenuCreator, ActionListener { // NOSONAR
     private static final Logger LOGGER = LoggerFactory.getLogger(ParseCurlCommandAction.class);
     private static final String ACCEPT_ENCODING = "Accept-Encoding";
+    private static final int MAX_PORT = 65535;
     private static final Set<String> commands = new HashSet<>();
     public static final String IMPORT_CURL = "import_curl";
     private static final String CREATE_REQUEST = "CREATE_REQUEST";
@@ -293,7 +294,14 @@ public class ParseCurlCommandAction extends AbstractAction implements MenuCreato
         } else {
             httpSampler.setProperty(TestElement.COMMENTS, getDefaultComment());
         } // NOSONAR
+        if (request.getUrl() == null) {
+            throw new MalformedURLException("No URL that can be imported was found in the cURL command, see jmeter.log");
+        }
         URL url = new URL(request.getUrl());
+        if (url.getPort() > MAX_PORT) {
+            // URL accepts a port greater than 65535
+            throw new MalformedURLException("Invalid port number :" + url.getPort());
+        }
         httpSampler.setProtocol(url.getProtocol());
         if (url.getPort() != -1) {
             httpSampler.setPort(url.getPort());
