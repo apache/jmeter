@@ -27,7 +27,7 @@ import org.apache.jorphan.gui.JMeterUIDefaults;
 import com.google.auto.service.AutoService;
 
 /**
- * Zoom IN/OUT
+ * Zoom IN/OUT/RESET
  * @since 3.2
  */
 @AutoService(Command.class)
@@ -36,9 +36,12 @@ public class ZoomInOut extends AbstractAction {
 
     private static final float ZOOM_SCALE = JMeterUtils.getPropDefault("zoom_scale", 1.1f);
 
+    private static final float DEFAULT_SCALE = 1.0f;
+
     static {
         commands.add(ActionNames.ZOOM_IN);
         commands.add(ActionNames.ZOOM_OUT);
+        commands.add(ActionNames.ZOOM_RESET);
     }
 
     /**
@@ -47,14 +50,20 @@ public class ZoomInOut extends AbstractAction {
     @Override
     public void doAction(ActionEvent e) {
         final String actionCommand = e.getActionCommand();
-        float scale = JMeterUIDefaults.INSTANCE.getScale();
-        if (actionCommand.equals(ActionNames.ZOOM_IN)) {
-            scale *= ZOOM_SCALE;
-        } else if (actionCommand.equals(ActionNames.ZOOM_OUT)) {
-            scale /= ZOOM_SCALE;
-        }
+        float scale = computeScale(actionCommand, JMeterUIDefaults.INSTANCE.getScale());
         JMeterUIDefaults.INSTANCE.setScale(scale);
         JMeterUtils.refreshUI();
+    }
+
+    static float computeScale(String actionCommand, float currentScale) {
+        if (actionCommand.equals(ActionNames.ZOOM_IN)) {
+            return currentScale * ZOOM_SCALE;
+        } else if (actionCommand.equals(ActionNames.ZOOM_OUT)) {
+            return currentScale / ZOOM_SCALE;
+        } else if (actionCommand.equals(ActionNames.ZOOM_RESET)) {
+            return DEFAULT_SCALE;
+        }
+        return currentScale;
     }
 
     /**
