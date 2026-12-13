@@ -18,6 +18,7 @@
 package org.apache.jmeter.gui.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.awt.Font;
@@ -27,12 +28,16 @@ import java.lang.reflect.Modifier;
 import java.util.HashSet;
 import java.util.Properties;
 
+import javax.swing.UIManager;
+
 import org.apache.jmeter.junit.JMeterTestCase;
 import org.apache.jmeter.util.JMeterUtils;
 import org.apache.jorphan.gui.JMeterUIDefaults;
+import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
 import org.fife.ui.rsyntaxtextarea.SyntaxConstants;
 import org.fife.ui.rsyntaxtextarea.Theme;
 import org.fife.ui.rsyntaxtextarea.TokenTypes;
+import org.fife.ui.rtextarea.FontUtil;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
 
@@ -120,6 +125,55 @@ public class JSyntaxTextAreaTest extends JMeterTestCase {
                     + " does not work in headless mode");
         } finally {
             defaults.setScale(initialScale);
+        }
+    }
+
+    @Test
+    public void configuredFontFamilyAndSizeAreUsed() {
+        JMeterUIDefaults defaults = JMeterUIDefaults.INSTANCE;
+        float initialScale = defaults.getScale();
+        String initialFamily = JMeterUtils.getPropDefault("jsyntaxtextarea.font.family", "");
+        String initialSize = JMeterUtils.getPropDefault("jsyntaxtextarea.font.size", "");
+        Font platformDefault = RSyntaxTextArea.getDefaultFont();
+        try {
+            JMeterUtils.setProperty("jsyntaxtextarea.font.family", "Serif");
+            JMeterUtils.setProperty("jsyntaxtextarea.font.size", "20");
+            defaults.setScale(1f);
+
+            JSyntaxTextArea textArea = JSyntaxTextArea.getInstance(10, 10);
+            assertEquals("Serif", textArea.getFont().getFamily());
+            assertEquals(20f, textArea.getFont().getSize2D(), 0.01f);
+            assertEquals("Serif", textArea.getFontForTokenType(TokenTypes.COMMENT_EOL).getFamily(),
+                    "token fonts should use the configured family as well");
+
+            // The zoom scale applies on top of the configured font
+            defaults.setScale(2f);
+            JSyntaxTextArea zoomed = JSyntaxTextArea.getInstance(10, 10);
+            assertEquals("Serif", zoomed.getFont().getFamily());
+            assertEquals(40f, zoomed.getFont().getSize2D(), 0.01f);
+
+            // Family without size uses the platform default size
+            defaults.setScale(1f);
+            JMeterUtils.setProperty("jsyntaxtextarea.font.size", "");
+            JSyntaxTextArea familyOnly = JSyntaxTextArea.getInstance(10, 10);
+            assertEquals("Serif", familyOnly.getFont().getFamily());
+            assertEquals(platformDefault.getSize2D(), familyOnly.getFont().getSize2D(), 0.01f);
+
+            // Clearing the properties restores the platform default font
+            JMeterUtils.setProperty("jsyntaxtextarea.font.family", "");
+            JSyntaxTextArea cleared = JSyntaxTextArea.getInstance(10, 10);
+            assertNotEquals("Serif", cleared.getFont().getFamily());
+            assertEquals(platformDefault.getFamily(), cleared.getFont().getFamily());
+        } catch (HeadlessException he) {
+            // Does not work in headless mode, see testSetLanguage
+            System.out.println("WARNING for JSyntaxTextAreaTest.configuredFontFamilyAndSizeAreUsed test:"
+                    + " does not work in headless mode");
+        } finally {
+            JMeterUtils.setProperty("jsyntaxtextarea.font.family", initialFamily);
+            JMeterUtils.setProperty("jsyntaxtextarea.font.size", initialSize);
+            defaults.setScale(initialScale);
+            // Clear the font published to UIManager so that it does not leak into other tests
+            UIManager.put(FontUtil.DEFAULT_FONT_KEY, null);
         }
     }
 
