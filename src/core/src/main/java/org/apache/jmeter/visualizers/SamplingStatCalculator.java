@@ -69,7 +69,9 @@ public class SamplingStatCalculator {
      * Clear the counters (useful for differential stats)
      */
     public synchronized void clear() {
-        init();
+        synchronized (calculator) {
+            init();
+        }
     }
 
     public Sample getCurrentSample() {
@@ -202,13 +204,12 @@ public class SamplingStatCalculator {
             eCount = currentErrorCount;
             endTime = currentEndTime;
             throughput = currentThroughput;
+            long count = calculator.getCount();
+            Sample s =
+                new Sample( null, res.getTime(), cmean, cstdv, cmedian, cpercent, throughput, eCount, rbool, count, endTime );
+            currentSample = s;
+            return s;
         }
-
-        long count = calculator.getCount();
-        Sample s =
-            new Sample( null, res.getTime(), cmean, cstdv, cmedian, cpercent, throughput, eCount, rbool, count, endTime );
-        currentSample = s;
-        return s;
     }
 
     /**
