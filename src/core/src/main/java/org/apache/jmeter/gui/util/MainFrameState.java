@@ -53,7 +53,7 @@ public final class MainFrameState {
     private MainFrameState() {
     }
 
-    public static Rectangle fitToScreens(Rectangle saved, List<Rectangle> screens) {
+    static Rectangle fitToScreens(Rectangle saved, List<Rectangle> screens) {
         if (saved == null || saved.width <= 0 || saved.height <= 0) {
             return null;
         }
@@ -68,7 +68,7 @@ public final class MainFrameState {
         return null;
     }
 
-    public static void write(Preferences prefs, Rectangle normalBounds, boolean maximized) {
+    static void write(Preferences prefs, Rectangle normalBounds, boolean maximized) {
         prefs.putInt(X_KEY, normalBounds.x);
         prefs.putInt(Y_KEY, normalBounds.y);
         prefs.putInt(WIDTH_KEY, normalBounds.width);
@@ -76,7 +76,7 @@ public final class MainFrameState {
         prefs.putBoolean(MAXIMIZED_KEY, maximized);
     }
 
-    public static Rectangle readBounds(Preferences prefs) {
+    static Rectangle readBounds(Preferences prefs) {
         String x = prefs.get(X_KEY, null);
         String y = prefs.get(Y_KEY, null);
         String width = prefs.get(WIDTH_KEY, null);
@@ -96,7 +96,7 @@ public final class MainFrameState {
         }
     }
 
-    public static boolean readMaximized(Preferences prefs) {
+    static boolean readMaximized(Preferences prefs) {
         return prefs.getBoolean(MAXIMIZED_KEY, false);
     }
 
@@ -162,25 +162,30 @@ public final class MainFrameState {
         if (frame == null) {
             return;
         }
-        boolean maximized = (frame.getExtendedState() & Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH;
-        Rectangle bounds = frame.getBounds();
-        if (maximized) {
-            Object normalBounds = frame.getRootPane().getClientProperty(NORMAL_BOUNDS_PROPERTY);
-            if (normalBounds instanceof Rectangle rectangle) {
-                bounds = rectangle;
-            }
-        }
         try {
             Preferences prefs = Preferences.userNodeForPackage(MainFrameState.class);
-            write(prefs, bounds, maximized);
+            write(prefs, frame);
             prefs.flush();
         } catch (BackingStoreException | SecurityException | IllegalStateException e) {
             log.warn("Could not save main window state to preferences", e);
         }
     }
 
+    static void write(Preferences prefs, JFrame frame) {
+        int state = frame.getExtendedState();
+        boolean maximized = (state & Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH;
+        Rectangle bounds = frame.getBounds();
+        if (state != Frame.NORMAL) {
+            Object normalBounds = frame.getRootPane().getClientProperty(NORMAL_BOUNDS_PROPERTY);
+            if (normalBounds instanceof Rectangle rectangle) {
+                bounds = rectangle;
+            }
+        }
+        write(prefs, bounds, maximized);
+    }
+
     private static void rememberNormalBounds(JFrame frame) {
-        if ((frame.getExtendedState() & Frame.MAXIMIZED_BOTH) == 0) {
+        if (frame.getExtendedState() == Frame.NORMAL) {
             frame.getRootPane().putClientProperty(NORMAL_BOUNDS_PROPERTY, frame.getBounds());
         }
     }

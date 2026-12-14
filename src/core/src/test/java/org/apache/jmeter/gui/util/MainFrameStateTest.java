@@ -22,12 +22,19 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
+import java.awt.Frame;
+import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
+import java.awt.event.ComponentEvent;
 import java.util.List;
 import java.util.UUID;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
+
+import javax.swing.JFrame;
+import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -103,5 +110,36 @@ public class MainFrameStateTest {
 
         assertEquals(bounds, MainFrameState.readBounds(prefs));
         assertTrue(MainFrameState.readMaximized(prefs));
+    }
+
+    @Test
+    public void testIconifiedFrameKeepsNormalBounds() throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless());
+        SwingUtilities.invokeAndWait(() -> {
+            class TestFrame extends JFrame {
+                private int state = Frame.NORMAL;
+
+                @Override
+                public int getExtendedState() {
+                    return state;
+                }
+            }
+            TestFrame frame = new TestFrame();
+            try {
+                Rectangle bounds = new Rectangle(50, 50, 1000, 700);
+                frame.setBounds(bounds);
+                MainFrameState.track(frame);
+
+                frame.state = Frame.ICONIFIED;
+                frame.setLocation(-32000, -32000);
+                frame.dispatchEvent(new ComponentEvent(frame, ComponentEvent.COMPONENT_MOVED));
+
+                MainFrameState.write(prefs, frame);
+                assertEquals(bounds, MainFrameState.readBounds(prefs));
+                assertFalse(MainFrameState.readMaximized(prefs));
+            } finally {
+                frame.dispose();
+            }
+        });
     }
 }
