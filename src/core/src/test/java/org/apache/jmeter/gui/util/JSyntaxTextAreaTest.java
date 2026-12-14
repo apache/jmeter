@@ -20,8 +20,10 @@ package org.apache.jmeter.gui.util;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import java.awt.Font;
+import java.awt.GraphicsEnvironment;
 import java.awt.HeadlessException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -130,6 +132,7 @@ public class JSyntaxTextAreaTest extends JMeterTestCase {
 
     @Test
     public void configuredFontFamilyAndSizeAreUsed() {
+        assumeFalse(GraphicsEnvironment.isHeadless(), "getInstance returns a headless dummy without applying the configured font");
         JMeterUIDefaults defaults = JMeterUIDefaults.INSTANCE;
         float initialScale = defaults.getScale();
         String initialFamily = JMeterUtils.getPropDefault("jsyntaxtextarea.font.family", "");
