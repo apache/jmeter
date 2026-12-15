@@ -18,7 +18,6 @@
 package org.apache.jmeter.engine;
 
 import org.apache.jmeter.testelement.TestElement;
-import org.apache.jmeter.testelement.TestPlan;
 import org.apache.jorphan.collections.HashTree;
 import org.apache.jorphan.collections.HashTreeTraverser;
 
@@ -32,7 +31,7 @@ public class TurnElementsOn implements HashTreeTraverser {
      */
     @Override
     public void addNode(Object node, HashTree subTree) {
-        if (node instanceof TestElement testElement && !(node instanceof TestPlan)) {
+        if (node instanceof TestElement testElement) {
             testElement.setRunningVersion(true);
         }
 

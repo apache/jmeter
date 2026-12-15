@@ -120,6 +120,8 @@ public class StandardJMeterEngine implements JMeterEngine, Runnable {
     /** tearDown Thread Groups run after shutdown of main threads */
     private volatile boolean tearDownOnShutdown = false;
 
+    private volatile TestPlan testPlan;
+
     private HashTree test;
 
     private final String host;
@@ -136,6 +138,16 @@ public class StandardJMeterEngine implements JMeterEngine, Runnable {
         // Hack to allow external control
         initSingletonEngine(this);
     }
+
+    /**
+     * @return the {@link TestPlan} configured for this engine, or {@code null} if not configured yet
+     * @since 6.0
+     */
+    @API(status = API.Status.EXPERIMENTAL, since = "6.0.0")
+    public TestPlan getTestPlan() {
+        return testPlan;
+    }
+
     /**
      * Set the shared engine
      * @param standardJMeterEngine
@@ -185,13 +197,14 @@ public class StandardJMeterEngine implements JMeterEngine, Runnable {
     @Override
     public void configure(HashTree testTree) {
         // Is testplan serialised?
-        var testPlan = new SearchByClass<>(TestPlan.class);
-        testTree.traverse(testPlan);
-        var plan = testPlan.getSearchResults().toArray();
+        var testPlanSearcher = new SearchByClass<>(TestPlan.class);
+        testTree.traverse(testPlanSearcher);
+        var plan = testPlanSearcher.getSearchResults().toArray();
         if (plan.length == 0) {
             throw new IllegalStateException("Could not find the TestPlan class!");
         }
         var tp = (TestPlan) plan[0];
+        this.testPlan = tp;
         serialized = tp.isSerialized();
         tearDownOnShutdown = tp.isTearDownOnShutdown();
         active = true;
@@ -425,117 +438,126 @@ public class StandardJMeterEngine implements JMeterEngine, Runnable {
         testList.clear(); // no longer needed
 
         test.traverse(new TurnElementsOn());
-        notifyTestListenersOfStart(testListeners);
+        try {
+            if (testPlan != null) {
+                JMeterContextService.getContext().setTestPlan(testPlan);
+                serialized = testPlan.isSerialized();
+                tearDownOnShutdown = testPlan.isTearDownOnShutdown();
+            }
+            notifyTestListenersOfStart(testListeners);
 
-        var testLevelElements = new ArrayList<>(test.list(test.getArray()[0]));
-        removeThreadGroups(testLevelElements);
+            var testLevelElements = new ArrayList<>(test.list(test.getArray()[0]));
+            removeThreadGroups(testLevelElements);
 
-        var setupSearcher = new SearchByClass<>(SetupThreadGroup.class);
-        var searcher = new SearchByClass<>(AbstractThreadGroup.class);
-        var postSearcher = new SearchByClass<>(PostThreadGroup.class);
+            var setupSearcher = new SearchByClass<>(SetupThreadGroup.class);
+            var searcher = new SearchByClass<>(AbstractThreadGroup.class);
+            var postSearcher = new SearchByClass<>(PostThreadGroup.class);
 
-        test.traverse(setupSearcher);
-        test.traverse(searcher);
-        test.traverse(postSearcher);
+            test.traverse(setupSearcher);
+            test.traverse(searcher);
+            test.traverse(postSearcher);
 
-        TestCompiler.initialize();
-        // for each thread group, generate threads
-        // hand each thread the sampler controller
-        // and the listeners, and the timer
-        var setupIter = setupSearcher.getSearchResults().iterator();
-        var iter = searcher.getSearchResults().iterator();
-        var postIter = postSearcher.getSearchResults().iterator();
+            TestCompiler.initialize();
+            // for each thread group, generate threads
+            // hand each thread the sampler controller
+            // and the listeners, and the timer
+            var setupIter = setupSearcher.getSearchResults().iterator();
+            var iter = searcher.getSearchResults().iterator();
+            var postIter = postSearcher.getSearchResults().iterator();
 
-        var notifier = new ListenerNotifier();
+            var notifier = new ListenerNotifier();
 
-        int groupCount = 0;
-        JMeterContextService.clearTotalThreads();
+            int groupCount = 0;
+            JMeterContextService.clearTotalThreads();
 
-        if (setupIter.hasNext()) {
-            log.info("Starting setUp thread groups");
-            while (running && setupIter.hasNext()) {//for each setup thread group
-                var group = setupIter.next();
+            if (setupIter.hasNext()) {
+                log.info("Starting setUp thread groups");
+                while (running && setupIter.hasNext()) {//for each setup thread group
+                    var group = setupIter.next();
+                    groupCount++;
+                    var groupName = group.getName();
+                    log.info("Starting setUp ThreadGroup: {} : {} ", groupCount, groupName);
+                    startThreadGroup(group, groupCount, setupSearcher, testLevelElements, notifier);
+                    if (serialized && setupIter.hasNext()) {
+                        log.info("Waiting for setup thread group: {} to finish before starting next setup group",
+                                groupName);
+                        group.waitThreadsStopped();
+                    }
+                }
+                log.info("Waiting for all setup thread groups to exit");
+                //wait for all Setup Threads To Exit
+                waitThreadsStopped();
+                log.info("All Setup Threads have ended");
+                groupCount=0;
+                JMeterContextService.clearTotalThreads();
+            }
+
+            groups.clear(); // The groups have all completed now
+
+            // Here's where the test really starts. Run a Full GC now: it's no harm
+            // at all (just delays test start by a tiny amount) and hitting one too
+            // early in the test can impair results for short tests.
+            JMeterUtils.helpGC();
+
+            JMeterContextService.getContext().setSamplingStarted(true);
+            boolean mainGroups = running; // still running at this point, i.e. setUp was not cancelled
+            while (running && iter.hasNext()) {// for each thread group
+                var group = iter.next();
+                //ignore Setup and Post here.  We could have filtered the searcher. but then
+                //future Thread Group objects wouldn't execute.
+                if (group instanceof SetupThreadGroup ||
+                        group instanceof PostThreadGroup) {
+                    continue;
+                }
                 groupCount++;
                 var groupName = group.getName();
-                log.info("Starting setUp ThreadGroup: {} : {} ", groupCount, groupName);
-                startThreadGroup(group, groupCount, setupSearcher, testLevelElements, notifier);
-                if (serialized && setupIter.hasNext()) {
-                    log.info("Waiting for setup thread group: {} to finish before starting next setup group",
-                            groupName);
+                log.info("Starting ThreadGroup: {} : {}", groupCount, groupName);
+                startThreadGroup(group, groupCount, searcher, testLevelElements, notifier);
+                if (serialized && iter.hasNext()) {
+                    log.info("Waiting for thread group: {} to finish before starting next group", groupName);
                     group.waitThreadsStopped();
                 }
-            }
-            log.info("Waiting for all setup thread groups to exit");
-            //wait for all Setup Threads To Exit
-            waitThreadsStopped();
-            log.info("All Setup Threads have ended");
-            groupCount=0;
-            JMeterContextService.clearTotalThreads();
-        }
-
-        groups.clear(); // The groups have all completed now
-
-        // Here's where the test really starts. Run a Full GC now: it's no harm
-        // at all (just delays test start by a tiny amount) and hitting one too
-        // early in the test can impair results for short tests.
-        JMeterUtils.helpGC();
-
-        JMeterContextService.getContext().setSamplingStarted(true);
-        boolean mainGroups = running; // still running at this point, i.e. setUp was not cancelled
-        while (running && iter.hasNext()) {// for each thread group
-            var group = iter.next();
-            //ignore Setup and Post here.  We could have filtered the searcher. but then
-            //future Thread Group objects wouldn't execute.
-            if (group instanceof SetupThreadGroup ||
-                    group instanceof PostThreadGroup) {
-                continue;
-            }
-            groupCount++;
-            var groupName = group.getName();
-            log.info("Starting ThreadGroup: {} : {}", groupCount, groupName);
-            startThreadGroup(group, groupCount, searcher, testLevelElements, notifier);
-            if (serialized && iter.hasNext()) {
-                log.info("Waiting for thread group: {} to finish before starting next group", groupName);
-                group.waitThreadsStopped();
-            }
-        } // end of thread groups
-        if (groupCount == 0){ // No TGs found
-            log.info("No enabled thread groups found");
-        } else {
-            if (running) {
-                log.info("All thread groups have been started");
+            } // end of thread groups
+            if (groupCount == 0){ // No TGs found
+                log.info("No enabled thread groups found");
             } else {
-                log.info("Test stopped - no more thread groups will be started");
-            }
-        }
-
-        //wait for all Test Threads To Exit
-        waitThreadsStopped();
-        groups.clear(); // The groups have all completed now
-
-        if (postIter.hasNext()){
-            groupCount = 0;
-            JMeterContextService.clearTotalThreads();
-            log.info("Starting tearDown thread groups");
-            if (mainGroups && !running) { // i.e. shutdown/stopped during main thread groups
-                running = tearDownOnShutdown; // re-enable for tearDown if necessary
-            }
-            while (running && postIter.hasNext()) {//for each setup thread group
-                var group = postIter.next();
-                groupCount++;
-                var groupName = group.getName();
-                log.info("Starting tearDown ThreadGroup: {} : {}", groupCount, groupName);
-                startThreadGroup(group, groupCount, postSearcher, testLevelElements, notifier);
-                if (serialized && postIter.hasNext()) {
-                    log.info("Waiting for post thread group: {} to finish before starting next post group", groupName);
-                    group.waitThreadsStopped();
+                if (running) {
+                    log.info("All thread groups have been started");
+                } else {
+                    log.info("Test stopped - no more thread groups will be started");
                 }
             }
-            waitThreadsStopped(); // wait for Post threads to stop
-        }
 
-        notifyTestListenersOfEnd(testListeners);
-        JMeterContextService.endTest();
+            //wait for all Test Threads To Exit
+            waitThreadsStopped();
+            groups.clear(); // The groups have all completed now
+
+            if (postIter.hasNext()){
+                groupCount = 0;
+                JMeterContextService.clearTotalThreads();
+                log.info("Starting tearDown thread groups");
+                if (mainGroups && !running) { // i.e. shutdown/stopped during main thread groups
+                    running = tearDownOnShutdown; // re-enable for tearDown if necessary
+                }
+                while (running && postIter.hasNext()) {//for each setup thread group
+                    var group = postIter.next();
+                    groupCount++;
+                    var groupName = group.getName();
+                    log.info("Starting tearDown ThreadGroup: {} : {}", groupCount, groupName);
+                    startThreadGroup(group, groupCount, postSearcher, testLevelElements, notifier);
+                    if (serialized && postIter.hasNext()) {
+                        log.info("Waiting for post thread group: {} to finish before starting next post group", groupName);
+                        group.waitThreadsStopped();
+                    }
+                }
+                waitThreadsStopped(); // wait for Post threads to stop
+            }
+
+            notifyTestListenersOfEnd(testListeners);
+            JMeterContextService.endTest();
+        } finally {
+            JMeterContextService.getContext().setTestPlan(null);
+        }
         if (JMeter.isNonGUI() && SYSTEM_EXIT_FORCED) {
             log.info("Forced JVM shutdown requested at end of test");
             System.exit(0); // NOSONAR Intentional

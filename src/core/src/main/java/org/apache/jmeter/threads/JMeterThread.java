@@ -46,6 +46,7 @@ import org.apache.jmeter.testelement.AbstractScopedAssertion;
 import org.apache.jmeter.testelement.AbstractTestElement;
 import org.apache.jmeter.testelement.TestElement;
 import org.apache.jmeter.testelement.TestIterationListener;
+import org.apache.jmeter.testelement.TestPlan;
 import org.apache.jmeter.testelement.ThreadListener;
 import org.apache.jmeter.threads.JMeterContext.TestLogicalAction;
 import org.apache.jmeter.timers.Timer;
@@ -728,6 +729,9 @@ public class JMeterThread implements Runnable, Interruptible {
         threadContext.setThread(this);
         threadContext.setThreadGroup(threadGroup);
         threadContext.setEngine(engine);
+        if (engine != null && engine.getTestPlan() != null) {
+            threadContext.setTestPlan((TestPlan) engine.getTestPlan().clone());
+        }
         testTree.traverse(compiler);
         if (scheduler) {
             // set the scheduler to start

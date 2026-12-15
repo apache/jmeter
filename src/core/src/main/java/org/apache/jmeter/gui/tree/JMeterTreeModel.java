@@ -34,6 +34,8 @@ import org.apache.jmeter.gui.JMeterGUIComponent;
 import org.apache.jmeter.gui.util.MenuFactory;
 import org.apache.jmeter.testelement.TestElement;
 import org.apache.jmeter.testelement.TestPlan;
+import org.apache.jmeter.testelement.TestPlanSchema;
+import org.apache.jmeter.testelement.property.JMeterProperty;
 import org.apache.jorphan.collections.HashTree;
 import org.apache.jorphan.collections.ListedHashTree;
 
@@ -117,8 +119,9 @@ public class JMeterTreeModel extends DefaultTreeModel {
                 final TestPlan userObject = (TestPlan) current.getUserObject();
                 userObject.addTestElement(item);
                 userObject.setName(item.getName());
-                userObject.setFunctionalMode(tp.isFunctionalMode());
-                userObject.setSerialized(tp.isSerialized());
+                copyProperty(tp, userObject, TestPlanSchema.INSTANCE.getFunctionalMode().getName());
+                copyProperty(tp, userObject, TestPlanSchema.INSTANCE.getSerializeThreadgroups().getName());
+                copyProperty(tp, userObject, TestPlanSchema.INSTANCE.getTearDownOnShutdown().getName());
                 addSubTree(subTree.getTree(item), current);
             } else if (isWorkbench(item)) {
                 //Move item from WorkBench to TestPlan
@@ -131,6 +134,15 @@ public class JMeterTreeModel extends DefaultTreeModel {
             }
         }
         return getCurrentSubTree(current);
+    }
+
+    private static void copyProperty(TestPlan source, TestPlan target, String propertyName) {
+        JMeterProperty prop = source.getPropertyOrNull(propertyName);
+        if (prop != null) {
+            target.setProperty(prop.clone());
+        } else {
+            target.removeProperty(propertyName);
+        }
     }
 
     @SuppressWarnings("deprecation")

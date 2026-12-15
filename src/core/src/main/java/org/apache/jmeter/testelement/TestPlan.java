@@ -28,6 +28,7 @@ import org.apache.jmeter.services.FileServer;
 import org.apache.jmeter.testelement.property.JMeterProperty;
 import org.apache.jmeter.testelement.schema.PropertiesAccessor;
 import org.apache.jmeter.threads.AbstractThreadGroup;
+import org.apache.jmeter.threads.JMeterContextService;
 import org.apache.jorphan.util.JOrphanUtils;
 import org.apache.jorphan.util.StringUtilities;
 import org.slf4j.Logger;
@@ -41,9 +42,6 @@ public class TestPlan extends AbstractTestElement implements Serializable, TestS
     private static final String CLASSPATH_SEPARATOR = ","; //$NON-NLS-1$
 
     private static final String BASEDIR = "basedir";
-
-    // There's only 1 test plan, so can cache the mode here
-    private static volatile boolean functionalMode = false;
 
     public TestPlan() {
         super();
@@ -114,24 +112,16 @@ public class TestPlan extends AbstractTestElement implements Serializable, TestS
 
     public void setFunctionalMode(boolean funcMode) {
         set(getSchema().getFunctionalMode(), funcMode);
-        setGlobalFunctionalMode(funcMode);
     }
 
     /**
-     * Set JMeter in functional mode
-     * @param funcMode boolean functional mode
-     */
-    private static void setGlobalFunctionalMode(boolean funcMode) {
-        functionalMode = funcMode;
-    }
-
-    /**
-     * Gets the static copy of the functional mode
+     * Gets the functional mode of the current test plan
      *
      * @return mode
      */
     public static boolean getFunctionalMode() {
-        return functionalMode;
+        TestPlan testPlan = JMeterContextService.getContext().getTestPlan();
+        return testPlan != null && testPlan.isFunctionalMode();
     }
 
     public void setSerialized(boolean serializeTGs) {

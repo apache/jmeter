@@ -24,6 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.apache.jmeter.engine.StandardJMeterEngine;
 import org.apache.jmeter.samplers.SampleResult;
 import org.apache.jmeter.samplers.Sampler;
+import org.apache.jmeter.testelement.TestPlan;
 import org.apache.jmeter.util.JMeterUtils;
 import org.apiguardian.api.API;
 
@@ -50,6 +51,7 @@ public class JMeterContext {
     private StandardJMeterEngine engine;
     private JMeterThread thread;
     private AbstractThreadGroup threadGroup;
+    private TestPlan testPlan;
     private int threadNum;
     private TestLogicalAction testLogicalAction = TestLogicalAction.CONTINUE;
     private final ConcurrentHashMap<String, Object> samplerContext = new ConcurrentHashMap<>(5);
@@ -192,6 +194,30 @@ public class JMeterContext {
      */
     public void setEngine(StandardJMeterEngine engine) {
         this.engine = engine;
+    }
+
+    /**
+     * Gives access to the {@link TestPlan} for the current thread.
+     *
+     * @return the {@link TestPlan} for the current thread, or the client-side {@link TestPlan}
+     *         in distributed testing if none is set on the thread context
+     * @since 6.0
+     */
+    @API(status = API.Status.EXPERIMENTAL, since = "6.0.0")
+    public TestPlan getTestPlan() {
+        return (testPlan != null) ?
+                testPlan :
+                JMeterContextService.getClientSideTestPlan();
+    }
+
+    /**
+     * Internally called by JMeter, never call it directly
+     * @param testPlan {@link TestPlan} to use
+     * @since 6.0
+     */
+    @API(status = API.Status.EXPERIMENTAL, since = "6.0.0")
+    public void setTestPlan(TestPlan testPlan) {
+        this.testPlan = testPlan;
     }
 
     public boolean isSamplingStarted() {

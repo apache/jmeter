@@ -20,7 +20,9 @@ package org.apache.jmeter.threads;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
+import org.apache.jmeter.testelement.TestPlan;
 import org.apache.jmeter.util.JMeterUtils;
+import org.apiguardian.api.API;
 
 /**
  * Provides context service for JMeter threads.
@@ -40,6 +42,8 @@ public final class JMeterContextService {
     private static final AtomicInteger TOTAL_THREADS = new AtomicInteger();
 
     private static UnmodifiableJMeterVariables variables;
+
+    private static volatile TestPlan clientSideTestPlan;
 
 
     /**
@@ -125,6 +129,7 @@ public final class JMeterContextService {
     public static synchronized void endTest() {
         testStart.set(0);
         resetClientSideVariables();
+        resetClientSideTestPlan();
     }
 
     public static long getTestStartTime() {
@@ -194,5 +199,31 @@ public final class JMeterContextService {
      */
     public static void resetClientSideVariables() {
         JMeterContextService.variables = null;
+    }
+
+    /**
+     * Get the {@link TestPlan} accessible for JMeter client in a distributed test.
+     * @return {@link TestPlan} available for JMeter client
+     */
+    @API(status = API.Status.EXPERIMENTAL, since = "6.0.0")
+    public static TestPlan getClientSideTestPlan() {
+        return clientSideTestPlan;
+    }
+
+    /**
+     * Set {@link TestPlan} for JMeter client in a distributed test (INTERNAL API)
+     * @param clientSideTestPlan {@link TestPlan}
+     */
+    @API(status = API.Status.EXPERIMENTAL, since = "6.0.0")
+    public static void initClientSideTestPlan(TestPlan clientSideTestPlan) {
+        JMeterContextService.clientSideTestPlan = clientSideTestPlan;
+    }
+
+    /**
+     * Reset client side {@link TestPlan} in a distributed mode
+     */
+    @API(status = API.Status.EXPERIMENTAL, since = "6.0.0")
+    public static void resetClientSideTestPlan() {
+        JMeterContextService.clientSideTestPlan = null;
     }
 }

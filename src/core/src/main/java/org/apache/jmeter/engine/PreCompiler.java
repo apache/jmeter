@@ -50,6 +50,8 @@ public class PreCompiler implements HashTreeTraverser {
 
     private JMeterVariables clientSideVariables;
 
+    private TestPlan clientSideTestPlan;
+
     public PreCompiler() {
         replacer = new ValueReplacer();
         isClientSide = false;
@@ -74,6 +76,15 @@ public class PreCompiler implements HashTreeTraverser {
 
             if (node instanceof TestPlan testPlan) {
                 this.clientSideVariables = createVars(testPlan);
+                TestPlan clientPlan = (TestPlan) testPlan.clone();
+                clientPlan.setRunningVersion(false);
+                try {
+                    replacer.replaceValues(clientPlan);
+                } catch (InvalidVariableException e) {
+                    log.error("invalid variables in node {}", clientPlan.getName(), e);
+                }
+                clientPlan.setRunningVersion(true);
+                this.clientSideTestPlan = clientPlan;
             }
 
             if (node instanceof Arguments arguments) {
@@ -144,5 +155,12 @@ public class PreCompiler implements HashTreeTraverser {
      */
     public JMeterVariables getClientSideVariables() {
         return clientSideVariables;
+    }
+
+    /**
+     * @return the clientSideTestPlan
+     */
+    public TestPlan getClientSideTestPlan() {
+        return clientSideTestPlan;
     }
 }
