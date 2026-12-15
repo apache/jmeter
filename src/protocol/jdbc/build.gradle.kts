@@ -26,4 +26,5 @@ dependencies {
 
     testImplementation(testFixtures(projects.src.core))
     testImplementation("io.mockk:mockk")
+    testRuntimeOnly("org.hsqldb:hsqldb::jdk8")
 }
