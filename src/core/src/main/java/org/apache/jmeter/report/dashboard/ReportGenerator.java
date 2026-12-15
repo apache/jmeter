@@ -204,7 +204,16 @@ public class ReportGenerator {
 
         File tmpDir = configuration.getTempDirectory();
         boolean tmpDirCreated = createTempDir(tmpDir);
+        try {
+            generateReport(tmpDir);
+        } finally {
+            removeTempDir(tmpDir, tmpDirCreated);
+        }
 
+        log.debug("End of report generation");
+    }
+
+    private void generateReport(File tmpDir) throws GenerationException {
         // Build consumers chain
         SampleContext sampleContext = new SampleContext();
         sampleContext.setWorkingDirectory(tmpDir);
@@ -263,10 +272,6 @@ public class ReportGenerator {
         }
 
         log.debug("End of data exporting");
-
-        removeTempDir(tmpDir, tmpDirCreated);
-
-        log.debug("End of report generation");
     }
 
     /**
