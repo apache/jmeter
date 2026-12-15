@@ -179,7 +179,7 @@ JMeter is built using Gradle, and it uses [Gradle's Toolchains for JVM projects]
 for provisioning JDKs. It means the code would search for the needed JDKs locally, or download them
 if they are not found.
 
-By default, the code uses JDK 21 for build purposes, and sets the target release to 17,
+By default, the code uses JDK 25 for build purposes, and sets the target release to 17,
 so the resulting artifacts are compatible with Java 17.
 
 The following command builds and tests JMeter:

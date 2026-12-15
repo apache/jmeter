@@ -15,9 +15,14 @@
  * limitations under the License.
  */
 
+import com.diffplug.gradle.spotless.SpotlessExtension
+import com.diffplug.gradle.spotless.SpotlessTask
+import com.github.autostyle.gradle.AutostyleApplyTask
+
 plugins {
     `embedded-kotlin` apply false
     id("com.github.autostyle") version "4.0.1"
+    id("com.diffplug.spotless") version "8.12.0" apply false
 }
 
 allprojects {
@@ -25,9 +30,21 @@ allprojects {
     version = "1.0.0"
 
     apply(plugin = "com.github.autostyle")
+    apply(plugin = "com.diffplug.spotless")
+    configure<SpotlessExtension> {
+        kotlinGradle {
+            target("*.gradle.kts", "src/**/*.gradle.kts")
+            ktlint("1.8.0")
+        }
+    }
+    tasks.named("autostyleApply") { dependsOn("spotlessApply") }
+    tasks.named("autostyleCheck") { dependsOn("spotlessCheck") }
+    // Read the source after AutoStyle has applied license and whitespace fixes.
+    tasks.withType<SpotlessTask>().configureEach {
+        mustRunAfter(tasks.withType<AutostyleApplyTask>())
+    }
     autostyle {
         kotlinGradle {
-            ktlint("0.40.0")
             licenseHeader(
                 """
                 Licensed to the Apache Software Foundation (ASF) under one or more

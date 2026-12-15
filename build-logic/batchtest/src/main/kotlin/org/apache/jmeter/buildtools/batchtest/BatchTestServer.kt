@@ -60,7 +60,7 @@ abstract class BatchTestServer @Inject constructor(objects: ObjectFactory) : Bat
 
     private fun waitForPort(host: String, port: Int, timeout: Duration): Boolean {
         val start = System.nanoTime()
-        while (System.nanoTime() - start <  timeout.toNanos()) {
+        while (System.nanoTime() - start < timeout.toNanos()) {
             try {
                 Socket(host, port).close()
                 return true
