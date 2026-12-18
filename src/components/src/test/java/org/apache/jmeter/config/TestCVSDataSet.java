@@ -18,16 +18,26 @@
 package org.apache.jmeter.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
 
+import org.apache.jmeter.control.LoopController;
 import org.apache.jmeter.junit.JMeterTestCase;
 import org.apache.jmeter.services.FileServer;
+import org.apache.jmeter.threads.AbstractThreadGroup;
 import org.apache.jmeter.threads.JMeterContext;
 import org.apache.jmeter.threads.JMeterContextService;
+import org.apache.jmeter.threads.JMeterThread;
 import org.apache.jmeter.threads.JMeterVariables;
+import org.apache.jmeter.threads.ThreadGroup;
+import org.apache.jorphan.collections.ListedHashTree;
 import org.apache.jorphan.test.JMeterSerialTest;
 import org.apache.jorphan.util.JMeterStopThreadException;
 import org.junit.jupiter.api.AfterEach;
@@ -48,6 +58,9 @@ public class TestCVSDataSet extends JMeterTestCase implements JMeterSerialTest {
 
     @AfterEach
     public void tearDown() throws IOException {
+        JMeterContext jmcx = JMeterContextService.getContext();
+        jmcx.setThreadGroup(null);
+        jmcx.setThread(null);
         // Use of singleton requires this test run in serial
         FileServer.getFileServer().closeFiles();
     }
@@ -238,5 +251,76 @@ public class TestCVSDataSet extends JMeterTestCase implements JMeterSerialTest {
         assertEquals("a1", threadVars.get("a"));
         csv1.iterationStart(null);
         assertEquals("a4", threadVars.get("a"));
+    }
+
+    /**
+     * Creates objects until two of them have the same {@link System#identityHashCode(Object)}.
+     * It takes a single attempt with {@code -XX:hashCode=2}, and usually less than 100&nbsp;000
+     * attempts with the default identity hash code generator.
+     */
+    private static <T> List<T> sameIdentityHashCode(Supplier<T> factory) {
+        Map<Integer, T> seen = new HashMap<>();
+        for (int i = 0; i < 10_000_000; i++) {
+            T value = factory.get();
+            T previous = seen.putIfAbsent(System.identityHashCode(value), value);
+            if (previous != null) {
+                assertNotSame(previous, value);
+                return List.of(previous, value);
+            }
+        }
+        throw new IllegalStateException("Could not find two objects with the same identityHashCode");
+    }
+
+    @Test
+    public void testShareModeGroupWithSameIdentityHashCode() {
+        new CSVDataSetBeanInfo(); // needs to be initialised
+        List<AbstractThreadGroup> groups = sameIdentityHashCode(ThreadGroup::new);
+        JMeterContext jmcx = JMeterContextService.getContext();
+
+        jmcx.setThreadGroup(groups.get(0));
+        CSVDataSet group0 = initCSV();
+        group0.setShareMode(CSVDataSet.ShareMode.GROUP.toString());
+        group0.iterationStart(null);
+        assertEquals("a1", threadVars.get("a"));
+
+        jmcx.setThreadGroup(groups.get(1));
+        CSVDataSet group1 = initCSV();
+        group1.setShareMode(CSVDataSet.ShareMode.GROUP.toString());
+        group1.iterationStart(null);
+        assertEquals("a1", threadVars.get("a"),
+                "Thread groups with the same identityHashCode must not share the file");
+
+        jmcx.setThreadGroup(groups.get(0));
+        CSVDataSet otherGroup0 = initCSV();
+        otherGroup0.setShareMode(CSVDataSet.ShareMode.GROUP.toString());
+        otherGroup0.iterationStart(null);
+        assertEquals("a2", threadVars.get("a"), "The same thread group must share the file");
+    }
+
+    @Test
+    public void testShareModeThreadWithSameIdentityHashCode() {
+        new CSVDataSetBeanInfo(); // needs to be initialised
+        ListedHashTree tree = new ListedHashTree(new LoopController());
+        List<JMeterThread> threads = sameIdentityHashCode(() -> new JMeterThread(tree, null, null));
+        JMeterContext jmcx = JMeterContextService.getContext();
+
+        jmcx.setThread(threads.get(0));
+        CSVDataSet thread0 = initCSV();
+        thread0.setShareMode(CSVDataSet.ShareMode.THREAD.toString());
+        thread0.iterationStart(null);
+        assertEquals("a1", threadVars.get("a"));
+
+        jmcx.setThread(threads.get(1));
+        CSVDataSet thread1 = initCSV();
+        thread1.setShareMode(CSVDataSet.ShareMode.THREAD.toString());
+        thread1.iterationStart(null);
+        assertEquals("a1", threadVars.get("a"),
+                "Threads with the same identityHashCode must not share the file");
+
+        jmcx.setThread(threads.get(0));
+        CSVDataSet otherThread0 = initCSV();
+        otherThread0.setShareMode(CSVDataSet.ShareMode.THREAD.toString());
+        otherThread0.iterationStart(null);
+        assertEquals("a2", threadVars.get("a"), "The same thread must share the file");
     }
 }
