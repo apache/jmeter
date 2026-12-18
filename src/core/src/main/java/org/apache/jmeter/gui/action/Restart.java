@@ -34,6 +34,7 @@ import javax.swing.MenuElement;
 
 import org.apache.jmeter.gui.GuiPackage;
 import org.apache.jmeter.gui.plugin.MenuCreator;
+import org.apache.jmeter.gui.util.MainFrameState;
 import org.apache.jmeter.util.JMeterUtils;
 import org.apache.jorphan.util.StringUtilities;
 import org.slf4j.Logger;
@@ -158,6 +159,10 @@ public class Restart extends AbstractActionWithNoRunningTest implements MenuCrea
         // execute some custom code before restarting
         if (runBeforeRestart != null) {
             runBeforeRestart.run();
+        }
+        GuiPackage guiPackage = GuiPackage.getInstance();
+        if (guiPackage != null) {
+            MainFrameState.save(guiPackage.getMainFrame());
         }
         // exit
         System.exit(0); // NOSONAR Required

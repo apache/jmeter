@@ -33,6 +33,7 @@ import org.apache.jmeter.gui.action.LookAndFeelCommand
 import org.apache.jmeter.gui.tree.JMeterTreeListener
 import org.apache.jmeter.gui.tree.JMeterTreeModel
 import org.apache.jmeter.gui.util.FocusRequester
+import org.apache.jmeter.gui.util.MainFrameState
 import org.apache.jmeter.save.SaveService
 import org.apache.jmeter.services.FileServer
 import org.apache.jmeter.util.JMeterUtils
@@ -110,9 +111,15 @@ public object JMeterGuiLauncher {
         log.debug("constructing main frame")
         val main = MainFrame(treeModel, treeLis)
         setProgress(56)
-        ComponentUtil.centerComponentInWindow(main, 80)
+        val restored = MainFrameState.restore(main)
+        if (!restored) {
+            ComponentUtil.centerComponentInWindow(main, 80)
+        }
         setProgress(82)
-        main.setLocationRelativeTo(splash)
+        if (!restored) {
+            main.setLocationRelativeTo(splash)
+        }
+        MainFrameState.track(main)
         main.isVisible = true
         main.toFront()
         instance.actionPerformed(ActionEvent(main, 1, ActionNames.ADD_ALL))
