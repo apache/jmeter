@@ -246,16 +246,20 @@ public class GenericTestBeanCustomizer extends JPanel implements SharedCustomize
             if (guiType instanceof TypeEditor typeEditor) {
                 propertyEditor = typeEditor.getInstance(descriptor);
             } else if (guiType instanceof Class<?> aClass && Enum.class.isAssignableFrom(aClass)) {
-                    @SuppressWarnings("unchecked") // we check the class type above
-                    final Class<? extends Enum<?>> enumClass = (Class<? extends Enum<?>>) guiType;
-                    propertyEditor = new EnumEditor(descriptor, enumClass, (ResourceBundle) descriptor.getValue(GenericTestBeanCustomizer.RESOURCE_BUNDLE));
+                @SuppressWarnings("unchecked") // we check the class type above
+                final Class<? extends Enum<?>> enumClass = (Class<? extends Enum<?>>) guiType;
+                propertyEditor = new EnumEditor(descriptor, enumClass,
+                        (ResourceBundle) descriptor.getValue(GenericTestBeanCustomizer.RESOURCE_BUNDLE));
             } else {
                 Class<?> editorClass = descriptor.getPropertyEditorClass();
-                log.debug("Property {} has editor class {}", name, editorClass);
-
                 if (editorClass != null) {
+                    log.debug("Property {} has editor class {}", name, editorClass);
                     try {
-                        propertyEditor = (PropertyEditor) editorClass.getDeclaredConstructor().newInstance();
+                        if (editorClass == JSR223TextAreaEditor.class) {
+                            propertyEditor = new JSR223TextAreaEditor(descriptor);
+                        } else {
+                            propertyEditor = (PropertyEditor) editorClass.getDeclaredConstructor().newInstance();
+                        }
                     } catch (ReflectiveOperationException e) {
                         log.error("Can't create property editor.", e);
                         throw new Error(e.toString());
@@ -308,9 +312,10 @@ public class GenericTestBeanCustomizer extends JPanel implements SharedCustomize
         // In case of BSF and JSR elements i want to add textAreaEditor as a listener to scriptLanguage ComboBox.
         String beanName = this.beanInfo.getBeanDescriptor().getName();
         if (beanName.startsWith("BSF") || beanName.startsWith("JSR223")) { // $NON-NLS-1$ $NON-NLS-2$
-            WrapperEditor we = (WrapperEditor) editors[scriptLanguageIndex];
-            TextAreaEditor tae = (TextAreaEditor) editors[textAreaEditorIndex];
-            we.addChangeListener(tae);
+            if (editors[scriptLanguageIndex] instanceof WrapperEditor we
+                    && editors[textAreaEditorIndex] instanceof TextAreaEditor tae) {
+                we.addChangeListener(tae);
+            }
         }
 
         // Obtain message formats:

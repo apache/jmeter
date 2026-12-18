@@ -17,12 +17,13 @@
 
 package org.apache.jmeter.assertions;
 
+import org.apache.jmeter.gui.util.JSR223Completion;
 import org.apache.jmeter.util.JSR223BeanInfoSupport;
 
 public class JSR223AssertionBeanInfo extends JSR223BeanInfoSupport {
 
     public JSR223AssertionBeanInfo() {
-        super(JSR223Assertion.class);
+        super(JSR223Assertion.class, JSR223Completion.Binding.SAMPLE_RESULT, JSR223Completion.Binding.ASSERTION_RESULT);
     }
 
 }

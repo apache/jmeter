@@ -8,6 +8,7 @@ com.fasterxml.jackson.core:jackson-annotations
 com.fasterxml.jackson.core:jackson-core
 com.fasterxml.jackson.core:jackson-databind
 com.fasterxml.woodstox:woodstox-core
+com.fifesoft:autocomplete
 com.fifesoft:rsyntaxtextarea
 com.github.ben-manes.caffeine:caffeine
 com.github.weisj:darklaf-compatibility
