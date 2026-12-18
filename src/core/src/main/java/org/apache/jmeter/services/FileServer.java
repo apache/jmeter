@@ -29,6 +29,7 @@ import java.io.OutputStreamWriter;
 import java.io.Reader;
 import java.io.Writer;
 import java.nio.charset.Charset;
+import java.nio.charset.CodingErrorAction;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
@@ -429,14 +430,23 @@ public class FileServer {
         // If file encoding is specified, read using that encoding, otherwise use default platform encoding
         String charsetName = fileEntry.charSetEncoding;
         Path filePath = fileEntry.file.toPath();
-        if (StringUtilities.isNotBlank(charsetName)) {
-            return Files.newBufferedReader(filePath, Charset.forName(charsetName));
-        }
+        Charset charset = StringUtilities.isNotBlank(charsetName) ? Charset.forName(charsetName) : null;
         // InputStreamReader does not buffer reads, so we need to buffer file reads
         BufferedInputStream fis = new BufferedInputStream(Files.newInputStream(filePath));
-        // Detect BOM
-        Reader reader = BomInputStream.reader(fis);
-        return new BufferedReader(reader);
+        boolean success = false;
+        try {
+            // Detect and skip BOM; match Files.newBufferedReader strict decoding when encoding is specified
+            Reader reader = charset != null
+                    ? BomInputStream.reader(fis, charset, CodingErrorAction.REPORT)
+                    : BomInputStream.reader(fis);
+            BufferedReader bufferedReader = new BufferedReader(reader);
+            success = true;
+            return bufferedReader;
+        } finally {
+            if (!success) {
+                fis.close();
+            }
+        }
     }
 
     public synchronized void write(String filename, String value) throws IOException {
