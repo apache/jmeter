@@ -203,7 +203,7 @@ Summary
 
   <h3>Listeners</h3>
   <ul>
-    <li><issue>5724</issue>InfluxDB Backend Listener: the cumulated <code>all</code> metrics now report avg, min and max response times of all samples instead of only successful ones.</li>
+    <li><pr>6959</pr><issue>5724</issue>InfluxDB Backend Listener: the cumulated <code>all</code> metrics now report avg, min and max response times of all samples instead of only successful ones. Contributed by NaveenKumar Namachivayam (github.com/QAInsights)</li>
   </ul>
 
  <!--  =================== Thanks =================== -->
