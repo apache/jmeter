@@ -20,6 +20,7 @@ package org.apache.jmeter.samplers;
 import org.apache.jmeter.assertions.AssertionResult;
 import org.apache.jmeter.junit.JMeterTestCase;
 import org.apache.jmeter.testelement.TestPlan;
+import org.apache.jmeter.threads.JMeterContextService;
 import org.apache.jmeter.util.Calculator;
 import org.apache.jmeter.util.LogRecordingDelegatingLogger;
 import org.apache.jorphan.test.JMeterSerialTest;
@@ -468,8 +469,9 @@ class TestSampleResult implements JMeterSerialTest {
 
     @Test
     void testCompareSampleLabels() {
-        final boolean prevValue = TestPlan.getFunctionalMode();
+        TestPlan prevTestPlan = JMeterContextService.getContext().getTestPlan();
         TestPlan plan = new TestPlan();
+        JMeterContextService.getContext().setTestPlan(plan);
         plan.setFunctionalMode(true);
         try {
             SampleResult result = new SampleResult();
@@ -488,7 +490,7 @@ class TestSampleResult implements JMeterSerialTest {
             result.addRawSubResult(subResult);
             Assertions.assertEquals("parent label-0", subResult.getSampleLabel());
         } finally {
-            plan.setFunctionalMode(prevValue);
+            JMeterContextService.getContext().setTestPlan(prevTestPlan);
         }
     }
 

@@ -25,6 +25,7 @@ import java.util.stream.Stream;
 import org.apache.jmeter.junit.JMeterTestCase;
 import org.apache.jmeter.samplers.SampleResult;
 import org.apache.jmeter.testelement.TestPlan;
+import org.apache.jmeter.threads.JMeterContextService;
 import org.apache.jorphan.test.JMeterSerialTest;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -51,7 +52,8 @@ class SamplingNamingTest extends JMeterTestCase implements JMeterSerialTest {
         for (int i = 0; i < subResults.length; i++) {
             assertEquals(LABEL + "-" + i, subResults[i].getSampleLabel(), "Expected sample label to be " + LABEL + "-" + i);
         }
-        final boolean prevValue = TestPlan.getFunctionalMode();
+        TestPlan prevTestPlan = JMeterContextService.getContext().getTestPlan();
+        JMeterContextService.getContext().setTestPlan(plan);
         plan.setFunctionalMode(true);
         try {
             subResults = doSample(implementation);
@@ -60,7 +62,7 @@ class SamplingNamingTest extends JMeterTestCase implements JMeterSerialTest {
                 assertTrue(subResult.getSampleLabel().startsWith(JMETER_HOME_PAGE), "Expected sample label to start with " + JMETER_HOME_PAGE);
             }
         } finally {
-            plan.setFunctionalMode(prevValue);
+            JMeterContextService.getContext().setTestPlan(prevTestPlan);
         }
     }
 

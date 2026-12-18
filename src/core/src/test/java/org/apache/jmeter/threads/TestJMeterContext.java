@@ -19,7 +19,9 @@ package org.apache.jmeter.threads;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
+import org.apache.jmeter.testelement.TestPlan;
 import org.junit.jupiter.api.Test;
 
 class TestJMeterContext {
@@ -38,5 +40,34 @@ class TestJMeterContext {
         // JMeterThread clears the context before the thread listeners release what the thread state holds
         context.clear();
         assertEquals(state, context.getThreadState().get("state"), "thread state should be kept by clear()");
+    }
+
+    @Test
+    void testPlanContextAndClientSideFallback() {
+        JMeterContext context = new JMeterContext();
+        TestPlan clientPlan = new TestPlan("client");
+        TestPlan threadPlan = new TestPlan("thread");
+        try {
+            assertNull(context.getTestPlan(), "TestPlan should initially be null");
+
+            JMeterContextService.initClientSideTestPlan(clientPlan);
+            assertSame(clientPlan, context.getTestPlan(),
+                    "getTestPlan() should fall back to client-side TestPlan when thread TestPlan is null");
+
+            context.setTestPlan(threadPlan);
+            assertSame(threadPlan, context.getTestPlan(),
+                    "thread-local TestPlan should take precedence over client-side TestPlan");
+
+            // JMeterThread clears the context before threadFinished runs
+            context.clear();
+            assertSame(threadPlan, context.getTestPlan(),
+                    "TestPlan should survive context.clear() for threadFinished callbacks");
+
+            JMeterContextService.endTest();
+            assertNull(JMeterContextService.getClientSideTestPlan(),
+                    "endTest() should clear client-side TestPlan");
+        } finally {
+            JMeterContextService.endTest();
+        }
     }
 }
