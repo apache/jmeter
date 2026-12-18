@@ -123,11 +123,11 @@ public class StatVisualizer extends AbstractVisualizer implements Clearable, Act
                 });
         synchronized (row) {
             // Synch is needed because multiple threads can update the counts.
-            row.addSample(res);
+            row.updateStatistics(res);
         }
         SamplingStatCalculator tot = tableRows.get(TOTAL_ROW_LABEL);
         synchronized(lock) {
-            tot.addSample(res);
+            tot.updateStatistics(res);
         }
         dataChanged = true;
     }
