@@ -23,11 +23,13 @@ import org.apache.jmeter.samplers.SampleResult
 import org.apache.jmeter.threads.JMeterContextService
 import org.apache.jmeter.threads.JMeterVariables
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.parallel.ResourceLock
+import org.junit.jupiter.api.parallel.Resources
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import java.util.Locale
 
+@ResourceLock(value = Resources.LOCALE)
 class ChangeCaseTest : JMeterTestCase() {
     data class ExecuteCase(val input: String, val mode: String, val output: String)
 
@@ -38,6 +40,11 @@ class ChangeCaseTest : JMeterTestCase() {
             ExecuteCase("simple", "upper", "SIMPLE"),
             ExecuteCase("simple", "capitalize", "Simple"),
             ExecuteCase("simple", "", "SIMPLE"),
+            ExecuteCase("SIMPLE", "lower", "simple"),
+            ExecuteCase("istanbul", "capitalize", "Istanbul"),
+            ExecuteCase("iI", "upper", "II"),
+            ExecuteCase("iI", "lower", "ii"),
+            ExecuteCase("iI", "capitalize", "II"),
             ExecuteCase(" with space ", "lower", " with space "),
             ExecuteCase(" with space ", "upper", " WITH SPACE "),
             ExecuteCase(" with space ", "capitalize", " with space "),
@@ -56,17 +63,28 @@ class ChangeCaseTest : JMeterTestCase() {
             ExecuteCase(" ", "lower", " "),
             ExecuteCase(" ", "upper", " "),
             ExecuteCase(" ", "capitalize", " "),
-        ).also {
-            assumeTrue(
-                "i".uppercase(Locale.getDefault()) == "I" && "I".lowercase(Locale.getDefault()) == "i",
-                "ChangeCase does not behave well in tr_TR locale, see https://github.com/apache/jmeter/issues/5723"
-            )
-        }
+        )
     }
 
     @ParameterizedTest
     @MethodSource("executeCases")
     fun changeCase(case: ExecuteCase) {
+        assertEquals(case.output, executeChangeCase(case))
+    }
+
+    @ParameterizedTest
+    @MethodSource("executeCases")
+    fun changeCaseInTurkishLocale(case: ExecuteCase) {
+        val previousLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"))
+            assertEquals(case.output, executeChangeCase(case))
+        } finally {
+            Locale.setDefault(previousLocale)
+        }
+    }
+
+    private fun executeChangeCase(case: ExecuteCase): String {
         val changeCase = ChangeCase()
         val jMCtx = JMeterContextService.getContext()
         val result = SampleResult()
@@ -74,7 +92,6 @@ class ChangeCaseTest : JMeterTestCase() {
         jMCtx.variables = JMeterVariables()
         jMCtx.previousResult = result
         changeCase.setParameters(listOf(CompoundVariable(case.input), CompoundVariable(case.mode)))
-
-        assertEquals(case.output, changeCase.execute(result, null))
+        return changeCase.execute(result, null)
     }
 }
