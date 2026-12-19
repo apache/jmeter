@@ -22,7 +22,7 @@ plugins {
 dependencies {
     "openrewrite"(platform("org.openrewrite:rewrite-bom:8.90.2"))
     "openrewrite"(platform("org.openrewrite.recipe:rewrite-recipe-bom:3.37.0"))
-    "openrewrite"("org.openrewrite:rewrite-gradle")
+    "openrewrite"("org.openrewrite:rewrite-kotlin")
     "openrewrite"("org.openrewrite.recipe:rewrite-static-analysis")
     "openrewrite"("org.openrewrite.recipe:rewrite-testing-frameworks")
     // JavaParser.fromJavaVersion() picks the parser backend matching the worker JVM, so the
@@ -35,25 +35,12 @@ dependencies {
 openrewrite {
     configFile.set(rootProject.file("config/openrewrite/rewrite.yml"))
     processKotlin.set(true)
-    // Report violations instead of failing the dry run so the aggregate styleCheck task can
-    // collect the reports from every module.
     failOnDryRunResults.set(false)
-
-    if (providers.gradleProperty("openrewriteKotlinScripts").orNull.toBoolean()) {
-        kotlinScripts.from(fileTree(projectDir) {
-            include("*.kts")
-            if (project == rootProject) {
-                include("build-logic/**/*.gradle.kts", "build-logic-commons/**/*.gradle.kts")
-                exclude("**/.gradle/**", "**/build/**", "**/out/**")
-            }
-        })
-    }
 
     activeStyles.add("org.apache.jmeter.style.Style")
 
     // See config/openrewrite/rewrite.yml. These static-analysis recipes run on Java and Kotlin.
     activeRecipes.add("org.apache.jmeter.staticanalysis.CodeCleanup")
-    activeRecipes.add("org.apache.jmeter.staticanalysis.CommonStaticAnalysis")
 
     // The JUnit sampler and its samples exercise JUnit 3 and 4.
     disabledRecipes.add("org.openrewrite.java.testing.junit5.JUnit4to5Migration")

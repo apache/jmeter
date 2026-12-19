@@ -24,8 +24,10 @@ plugins {
     id("com.github.vlsi.stage-vote-release")
 }
 
-if (!buildParameters.skipOpenrewrite && providers.gradleProperty("openrewriteKotlinScripts").orNull.toBoolean()) {
-    apply(plugin = "build-logic.openrewrite")
+if (!buildParameters.skipAutostyle) {
+    apply(plugin = "build-logic.format")
+    tasks.register("styleCheck") { dependsOn("formatCheck") }
+    tasks.register("style") { dependsOn("formatApply") }
 }
 
 fun Project.boolProp(name: String) =
@@ -89,7 +91,6 @@ println("Building JMeter $version")
 fun reportsForHumans() = !(System.getenv()["CI"]?.toBoolean() ?: boolProp("CI") ?: false)
 
 val lastEditYear by extra(lastEditYear().toString())
-
 
 tasks.validateBeforeBuildingReleaseArtifacts {
     dependsOn(tasks.rat)

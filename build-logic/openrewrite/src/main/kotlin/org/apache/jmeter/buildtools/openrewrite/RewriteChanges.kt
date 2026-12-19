@@ -30,7 +30,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
-internal object RewriteChanges {
+object RewriteChanges {
     fun write(archive: File, before: Map<Path, ByteArray>, after: Map<Path, ByteArray>) {
         archive.parentFile.mkdirs()
         ZipOutputStream(archive.outputStream().buffered()).use { zip ->

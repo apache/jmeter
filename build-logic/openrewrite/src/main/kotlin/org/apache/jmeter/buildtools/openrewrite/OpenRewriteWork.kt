@@ -47,13 +47,11 @@ import org.openrewrite.config.Environment
 import org.openrewrite.config.OptionDescriptor
 import org.openrewrite.config.RecipeDescriptor
 import org.openrewrite.config.YamlResourceLoader
-import org.openrewrite.gradle.GradleParser
 import org.openrewrite.internal.InMemoryLargeSourceSet
 import org.openrewrite.java.JavaParser
 import org.openrewrite.java.internal.JavaTypeCache
 import org.openrewrite.java.marker.JavaVersion
 import org.openrewrite.kotlin.KotlinParser
-import org.openrewrite.kotlin.format.AutoFormat
 import org.openrewrite.tree.ParseError
 import org.slf4j.LoggerFactory
 import java.io.File
@@ -121,7 +119,6 @@ interface OpenRewriteParameters : WorkParameters {
     val rewriteClasspath: SetProperty<File>
     val logCompilationWarningsAndErrors: Property<Boolean>
     val processKotlin: Property<Boolean>
-    val kotlinScripts: SetProperty<File>
 }
 
 abstract class OpenRewriteWork : WorkAction<OpenRewriteParameters> {
@@ -147,7 +144,7 @@ abstract class OpenRewriteWork : WorkAction<OpenRewriteParameters> {
         }
 
         val recipe = activated.withoutRecipes(disabled)
-        val changes = recipe.runForChanges(sourceFiles, ctx, errors) + formatScripts(ctx, errors)
+        val changes = recipe.runForChanges(sourceFiles, ctx, errors)
         val results = changes.sortedBy { (it.before ?: it.after)!!.sourcePath.toString() }
         writePatch(results)
         RewriteChanges.write(
@@ -173,26 +170,6 @@ abstract class OpenRewriteWork : WorkAction<OpenRewriteParameters> {
                 else "OpenRewrite could not parse: $files"
             throw GradleException(message, errors.firstOrNull() ?: failed.first().toException())
         }
-    }
-
-    private fun formatScripts(ctx: ExecutionContext, errors: List<Throwable>): List<Result> {
-        val scripts = parameters.kotlinScripts.get().map { it.toPath() }.sorted()
-        if (scripts.isEmpty()) {
-            return emptyList()
-        }
-        val root = parameters.projectRoot.get().asFile.toPath()
-        val (gradleScripts, kotlinScripts) = scripts.partition { it.toString().endsWith(".gradle.kts") }
-        val sources = buildList {
-            if (gradleScripts.isNotEmpty()) {
-                addAll(GradleParser.builder().build().parse(gradleScripts, root, ctx).toList())
-            }
-            if (kotlinScripts.isNotEmpty()) {
-                val parser = KotlinParser.builder().isKotlinScript(true).build()
-                addAll(parser.parse(kotlinScripts, root, ctx).toList())
-            }
-        }
-        requireParsed(sources, errors)
-        return AutoFormat().runForChanges(sources, ctx, errors)
     }
 
     private fun Recipe.runForChanges(

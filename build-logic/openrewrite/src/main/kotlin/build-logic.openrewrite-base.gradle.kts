@@ -69,7 +69,6 @@ fun configureCommon(task: OpenRewriteBaseTask) {
     task.activeStyles.set(openrewriteExtension.activeStyles)
     task.rewriteClasspath.from(openrewriteClasspath)
     task.configFile.set(openrewriteExtension.configFile)
-    task.kotlinScripts.from(openrewriteExtension.kotlinScripts)
     task.projectRootDir.set(layout.projectDirectory)
     task.logCompilationWarningsAndErrors.convention(false)
     // Allow flipping Kotlin processing from the command line, e.g. -PopenrewriteKotlin=true

@@ -140,7 +140,7 @@ develocity {
 
 buildscript {
     dependencies {
-        // Remove when Autostyle updates jgit dependency
+        // Grgit needs a JGit version that resolves HEAD in linked worktrees.
         classpath("org.eclipse.jgit:org.eclipse.jgit:7.8.0.202609011348-r")
     }
     repositories {

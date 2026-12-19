@@ -68,7 +68,7 @@ buildParameters {
     }
     bool("skipAutostyle") {
         defaultValue.set(false)
-        description.set("Skip AutoStyle verifications")
+        description.set("Skip file formatting checks")
     }
     bool("skipCheckstyle") {
         defaultValue.set(false)

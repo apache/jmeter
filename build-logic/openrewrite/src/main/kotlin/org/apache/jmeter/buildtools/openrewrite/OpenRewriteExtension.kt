@@ -29,9 +29,6 @@ open class OpenRewriteExtension @Inject constructor(objects: ObjectFactory) {
 
     val configFile = objects.fileProperty()
 
-    /** Kotlin scripts formatted by OpenRewrite's Kotlin AutoFormat recipe. */
-    val kotlinScripts = objects.fileCollection()
-
     val activeStyles = objects.setProperty<String>()
 
     val activeRecipes = objects.setProperty<String>()

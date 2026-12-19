@@ -66,7 +66,7 @@ However, it might be useful to perform a "clean" build:
 
 ### Code Formatting
 
-      # Run autostyleApply and checkstyleAll
+      # Run formatApply and checkstyleAll
       gw style
 
       # Run checkstyle for all
@@ -80,11 +80,19 @@ However, it might be useful to perform a "clean" build:
       # Run checkstyle for test code
       gw checkstyleTest
 
-      # Run Autostyle checks
-      gw autostyleCheck
+      # Check file formatting without compiling the project
+      gw formatCheck
 
-      # Fix any issues found by Autostyle
-      gw autostyleApply
+      # Apply formatting without running semantic cleanup
+      gw formatApply
+
+The formatter checks ASF headers, trailing whitespace and final newlines on source files, Gradle scripts,
+shell and batch scripts, properties, YAML and XML files. It also orders Java and Groovy imports, expands
+indentation tabs and runs ktlint on Kotlin sources and scripts. Markdown keeps intentional trailing spaces.
+After the initial run, Gradle passes only changed files to the formatter.
+
+Use `:src:jorphan:formatCheck` to check one project. The former `autostyleCheck` and `autostyleApply` names
+remain available as aliases. `-PskipAutostyle=true` skips the formatting tasks.
 
 #### OpenRewrite cleanup
 
@@ -98,14 +106,9 @@ The preview writes `build/reports/openrewrite/rewrite.patch` under the selected 
 ./gradlew --quiet -PskipOpenrewrite=false :src:jorphan:rewriteRun
 ```
 
-Use `-PopenrewriteKotlinScripts=true` to preview Kotlin script formatting with OpenRewrite's `AutoFormat` recipe.
-The root task covers the root scripts and the scripts in `build-logic` and `build-logic-commons`.
-Each subproject task covers that subproject's top-level scripts.
-The formatter uses OpenRewrite's Kotlin style, which can produce different indentation from ktlint.
-
-```bash
-./gradlew --quiet -PskipOpenrewrite=false -PopenrewriteKotlinScripts=true :rewriteDryRun
-```
+The preview reports proposed changes without failing the build. Review the patch before applying it.
+OpenRewrite needs compiled types and reprocesses affected projects. Run it explicitly when refactoring.
+Neither `style` nor `styleCheck` runs it, even when the tasks are enabled. Use `formatCheck` for routine edits.
 
 ## Compiling Code
 

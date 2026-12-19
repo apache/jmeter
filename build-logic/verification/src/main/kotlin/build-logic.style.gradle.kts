@@ -15,21 +15,19 @@
  * limitations under the License.
  */
 
-import com.github.autostyle.gradle.AutostyleTask
 import org.gradle.kotlin.dsl.apply
 import org.gradle.language.base.plugins.LifecycleBasePlugin
 
 plugins {
     id("build-logic.build-params")
+    id("com.github.vlsi.ide")
 }
 
 if (!buildParameters.skipAutostyle) {
-    apply(plugin = "build-logic.autostyle")
+    apply(plugin = "build-logic.format")
 }
 
-val skipOpenrewrite = buildParameters.skipOpenrewrite
-
-if (!skipOpenrewrite) {
+if (!buildParameters.skipOpenrewrite) {
     apply(plugin = "build-logic.openrewrite")
 }
 
@@ -54,37 +52,20 @@ plugins.withId("java-base") {
     }
 }
 
-// Autostyle produces more meaningful error messages, so we ensure it is executed before Checkstyle
+// Report formatting errors before Checkstyle.
 if (!skipCheckstyle && !buildParameters.skipAutostyle) {
     tasks.withType<Checkstyle>().configureEach {
-        mustRunAfter("autostyleApply")
-        mustRunAfter("autostyleCheck")
+        mustRunAfter("formatApply")
+        mustRunAfter("formatCheck")
     }
 }
 
-// OpenRewrite fixes many warnings, so it should run before the other verifications
-if (!skipOpenrewrite) {
-    if (!buildParameters.skipAutostyle) {
-        tasks.withType<AutostyleTask>().configureEach {
-            mustRunAfter("rewriteRun", "rewriteDryRun")
-        }
-    }
-    if (!skipCheckstyle) {
-        tasks.withType<Checkstyle>().configureEach {
-            mustRunAfter("rewriteRun", "rewriteDryRun")
-        }
-    }
-}
-
-if (!buildParameters.skipAutostyle || !skipCheckstyle || !buildParameters.skipForbiddenApis || !skipOpenrewrite) {
+if (!buildParameters.skipAutostyle || !skipCheckstyle || !buildParameters.skipForbiddenApis) {
     tasks.register("style") {
         group = LifecycleBasePlugin.VERIFICATION_GROUP
         description = "Formats code (license header, import order, whitespace at end of line, ...) and executes Checkstyle verifications"
-        if (!skipOpenrewrite) {
-            dependsOn("rewriteRun")
-        }
         if (!buildParameters.skipAutostyle) {
-            dependsOn("autostyleApply")
+            dependsOn("formatApply")
         }
         if (!skipCheckstyle) {
             dependsOn("checkstyleAll")
@@ -96,11 +77,8 @@ if (!buildParameters.skipAutostyle || !skipCheckstyle || !buildParameters.skipFo
     tasks.register("styleCheck") {
         group = LifecycleBasePlugin.VERIFICATION_GROUP
         description = "Reports code style violations (license header, import order, whitespace at end of line, ...)"
-        if (!skipOpenrewrite) {
-            dependsOn("rewriteDryRun")
-        }
         if (!buildParameters.skipAutostyle) {
-            dependsOn("autostyleCheck")
+            dependsOn("formatCheck")
         }
         if (!skipCheckstyle) {
             dependsOn("checkstyleAll")
@@ -118,7 +96,7 @@ tasks.register("checkstyle") {
         dependsOn("checkstyleAll")
     }
     if (!buildParameters.skipAutostyle) {
-        dependsOn("autostyleCheck")
+        dependsOn("formatCheck")
     }
     if (!buildParameters.skipForbiddenApis) {
         dependsOn("forbiddenApis")

@@ -15,7 +15,6 @@
  * limitations under the License.
  */
 
-import com.github.autostyle.gradle.AutostyleTask
 import com.github.vlsi.gradle.ide.IdeExtension
 import java.util.jar.JarFile
 
@@ -177,7 +176,7 @@ tasks.withType<Checkstyle>().matching { it.name == "checkstyleMain" }
         mustRunAfter(versionClass)
     }
 
-tasks.withType<AutostyleTask>().configureEach {
+tasks.matching { it.name == "formatPlan" || it.name == "formatApply" }.configureEach {
     mustRunAfter(versionClass)
 }
 // </editor-fold>

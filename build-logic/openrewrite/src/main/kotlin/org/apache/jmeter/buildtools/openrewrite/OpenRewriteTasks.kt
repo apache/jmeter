@@ -30,7 +30,6 @@ import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
-import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Nested
 import org.gradle.api.tasks.OutputFile
@@ -73,10 +72,6 @@ abstract class OpenRewriteBaseTask @Inject constructor(
     @get:Input
     abstract val processKotlin: Property<Boolean>
 
-    @get:InputFiles
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val kotlinScripts: ConfigurableFileCollection
-
     @get:Input
     val parserRuntime: String
         get() = "${System.getProperty("java.runtime.version")} (${System.getProperty("java.vm.vendor")})"
@@ -90,7 +85,7 @@ abstract class OpenRewriteBaseTask @Inject constructor(
         get() {
             val root = projectRootDir.get().asFile.toPath()
             val sources = sourceSets.flatMap { sourceSet -> sourceSet.srcDirSets.flatMap { it.files.files } }
-            return (sources + kotlinScripts.files)
+            return sources
                 .map { root.relativize(it.toPath()).invariantSeparatorsPathString }
                 .sorted()
         }
@@ -113,7 +108,6 @@ abstract class OpenRewriteBaseTask @Inject constructor(
             this.rewriteClasspath.set(rewriteCp)
             this.logCompilationWarningsAndErrors.set(this@OpenRewriteBaseTask.logCompilationWarningsAndErrors)
             this.processKotlin.set(this@OpenRewriteBaseTask.processKotlin)
-            this.kotlinScripts.set(this@OpenRewriteBaseTask.kotlinScripts.files)
         }
         queue.await()
     }
