@@ -62,6 +62,11 @@ public class JSyntaxTextArea extends RSyntaxTextArea {
     /** Size of the platform default font, captured before the configured font is published to {@link UIManager}. */
     private static final int DEFAULT_FONT_SIZE = RSyntaxTextArea.getDefaultFont().getSize();
 
+    /** Default theme loaded for {@link #cachedDefaultThemeFont}, so themes/default.xml is not re-parsed on every apply. */
+    private static Theme cachedDefaultTheme;
+    /** Configured font {@link #cachedDefaultTheme} was loaded with, or {@code null} for the platform default. */
+    private static Font cachedDefaultThemeFont;
+
     private final Properties languageProperties = JMeterUtils.loadProperties("org/apache/jmeter/gui/util/textarea.properties"); //$NON-NLS-1$
 
     private final boolean disableUndo;
@@ -210,23 +215,40 @@ public class JSyntaxTextArea extends RSyntaxTextArea {
     }
 
     /**
+     * Default theme for the given configured font, loaded once and cached by font.
+     * The theme takes its base font from the font published to {@link UIManager} before
+     * loading, so a cached theme is only reused while the configured font is unchanged.
+     * @param configuredFont font published to {@link UIManager}, or {@code null} for the platform default
+     * @return the default theme loaded with that font as its base font
+     */
+    private static Theme defaultTheme(Font configuredFont) {
+        if (cachedDefaultTheme == null || !Objects.equals(cachedDefaultThemeFont, configuredFont)) {
+            cachedDefaultTheme = loadTheme(Theme.class, "themes/default.xml");
+            cachedDefaultThemeFont = configuredFont;
+        }
+        return cachedDefaultTheme;
+    }
+
+    /**
      * Apply XML Theme to syntax text area
      * @param jSyntaxTextArea
      */
     private static void applyTheme(JSyntaxTextArea jSyntaxTextArea) {
-        // RSyntaxTextArea themes take their base font from RTextArea.getDefaultFont(), which reads
-        // this UIManager key, so publish the configured font there before creating the theme.
-        // Otherwise the default theme replaces the font set in the constructor with the platform
-        // default, and the Darklaf theme loads its bold and italic token fonts in the platform
-        // default family. The font is published unscaled; the zoom scale is applied once below.
+        /*
+         * RSyntaxTextArea themes take their base font from RTextArea.getDefaultFont(), which reads
+         * this UIManager key, so publish the configured font there before creating the theme.
+         * Otherwise the default theme replaces the font set in the constructor with the platform
+         * default, and the Darklaf theme loads its bold and italic token fonts in the platform
+         * default family. The font is published unscaled; the zoom scale is applied once below.
+         * Publishing it is intentionally JVM-wide (plugins included) so all syntax editors use
+         * the configured font. Publishing null restores the platform default.
+         */
         Font configuredFont = configuredFont();
         UIManager.put(FontUtil.DEFAULT_FONT_KEY, configuredFont);
         jSyntaxTextArea.unscaledFont = configuredFont != null ? configuredFont : RSyntaxTextArea.getDefaultFont();
         final boolean isDarklafTheme = LookAndFeelCommand.isDarklafTheme();
-        // The default theme is loaded on every apply, so that its base font picks up
-        // the font published above instead of the one from when the class was loaded.
         applyTheme(jSyntaxTextArea, isDarklafTheme ? DarklafRSyntaxTheme::new
-                : textArea -> loadTheme(Theme.class, "themes/default.xml"));
+                : textArea -> defaultTheme(configuredFont));
         if (!isDarklafTheme) {
             // Darklaf themes provide a custom background color for editors, so we don't overwrite it.
             Color color = UIManager.getColor("TextArea.background");

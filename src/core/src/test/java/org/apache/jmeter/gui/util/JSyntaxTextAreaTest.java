@@ -167,10 +167,6 @@ public class JSyntaxTextAreaTest extends JMeterTestCase {
             JSyntaxTextArea cleared = JSyntaxTextArea.getInstance(10, 10);
             assertNotEquals("Serif", cleared.getFont().getFamily());
             assertEquals(platformDefault.getFamily(), cleared.getFont().getFamily());
-        } catch (HeadlessException he) {
-            // Does not work in headless mode, see testSetLanguage
-            System.out.println("WARNING for JSyntaxTextAreaTest.configuredFontFamilyAndSizeAreUsed test:"
-                    + " does not work in headless mode");
         } finally {
             JMeterUtils.setProperty("jsyntaxtextarea.font.family", initialFamily);
             JMeterUtils.setProperty("jsyntaxtextarea.font.size", initialSize);
