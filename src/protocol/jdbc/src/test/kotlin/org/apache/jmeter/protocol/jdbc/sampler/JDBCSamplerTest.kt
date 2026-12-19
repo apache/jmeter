@@ -27,6 +27,8 @@ import org.apache.jmeter.config.gui.SimpleConfigGui
 import org.apache.jmeter.protocol.jdbc.executeForTest
 import org.apache.jmeter.samplers.SampleResult
 import org.apache.jmeter.testelement.TestElementSchema
+import org.apache.jmeter.threads.JMeterContextService
+import org.apache.jmeter.threads.JMeterVariables
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -36,11 +38,13 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import java.nio.charset.StandardCharsets
 import java.sql.Connection
 import java.sql.ResultSet
 import java.sql.ResultSetMetaData
 import java.sql.SQLException
 import java.sql.Statement
+import javax.sql.rowset.serial.SerialClob
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class JDBCSamplerTest {
@@ -145,6 +149,52 @@ class JDBCSamplerTest {
         }
         verify(exactly = 1) { rs.next() }
         verify(exactly = 0) { stmt.maxRows = any() }
+    }
+
+    @Test
+    fun `SELECT returns CLOB columns as text`() {
+        val body = """{"name":"jmeter"}"""
+        val response = executeSelectReturning(SerialClob(body.toCharArray()))
+
+        assertEquals("BODY\n$body\n", response, "response")
+        assertEquals(body, JMeterContextService.getContext().variables["body_1"], "variable body_1")
+    }
+
+    @Test
+    fun `SELECT cuts off CLOB columns larger than the retain size`() {
+        val retainSize = 64 * 1024
+        val response = executeSelectReturning(SerialClob("x".repeat(retainSize + 1).toCharArray()))
+
+        assertEquals("BODY\n${"x".repeat(retainSize)}<result cut off, it is too big>\n", response)
+    }
+
+    private fun executeSelectReturning(value: Any): String {
+        JMeterContextService.getContext().variables = JMeterVariables()
+        val meta = mockk<ResultSetMetaData> {
+            every { columnCount } returns 1
+            every { getColumnLabel(1) } returns "BODY"
+        }
+        val rs = mockk<ResultSet> {
+            every { metaData } returns meta
+            every { next() } returnsMany listOf(true, false)
+            every { getObject(1) } returns value
+            justRun { close() }
+        }
+        val stmt = mockk<Statement> {
+            every { executeQuery(any()) } returns rs
+            justRun { queryTimeout = any() }
+            justRun { close() }
+        }
+        val conn = mockk<Connection> {
+            every { createStatement() } returns stmt
+        }
+        val sample = mockk<SampleResult> {
+            justRun { latencyEnd() }
+        }
+
+        sut.query = "SELECT"
+        sut.variableNames = "body"
+        return String(sut.executeForTest(conn, sample), StandardCharsets.UTF_8)
     }
 
     @Test
