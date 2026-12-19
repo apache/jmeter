@@ -48,6 +48,9 @@ openrewrite {
         "org.openrewrite.java.testing.junit5.AssertThrowsOnLastStatement",
         "org.openrewrite.java.testing.junit5.UseAssertSame",
         "org.openrewrite.java.testing.cleanup.RemoveTestPrefix",
+        // Re-enable once these recipes are rebuilt with https://github.com/openrewrite/rewrite-templating/pull/205
+        "org.openrewrite.java.testing.cleanup.AssertLiteralBooleanRemovedRecipe",
+        "org.openrewrite.java.testing.cleanup.AssertLiteralBooleanToFailRecipes",
     )
 
     plugins.withId("build-logic.test-junit5") {
