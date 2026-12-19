@@ -28,14 +28,21 @@ import java.io.PrintStream;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
+import javax.xml.XMLConstants;
+import javax.xml.namespace.NamespaceContext;
 import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.stream.FactoryConfigurationError;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.transform.TransformerException;
 import javax.xml.transform.stream.StreamSource;
+import javax.xml.xpath.XPath;
+import javax.xml.xpath.XPathFactory;
 
 import org.apache.jmeter.assertions.AssertionResult;
 import org.junit.jupiter.api.Test;
@@ -46,6 +53,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
+import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
 import net.sf.saxon.s9api.Processor;
@@ -73,6 +81,30 @@ public class XPathUtilTest {
         XdmValue nodes = selector.evaluate();
         XdmItem item = nodes.itemAt(0);
         assertEquals("<age:ag xmlns:age=\"http://www.w3.org/2003/01/geo/wgs84_pos#\">29</age:ag>", item.toString());
+    }
+
+    @Test
+    public void testXPathNamespaceContextWithoutXalanResolver() throws Exception {
+        XPath xpath = XPathFactory.newInstance().newXPath();
+        Map<String, String> namespaces = Map.of("age", "http://www.w3.org/2003/01/geo/wgs84_pos#");
+        xpath.setNamespaceContext(new NamespaceContext() {
+            @Override
+            public String getNamespaceURI(String prefix) {
+                return namespaces.getOrDefault(prefix, XMLConstants.NULL_NS_URI);
+            }
+
+            @Override
+            public String getPrefix(String namespaceURI) {
+                return null;
+            }
+
+            @Override
+            public Iterator<String> getPrefixes(String namespaceURI) {
+                return Collections.emptyIterator();
+            }
+        });
+
+        assertEquals("29", xpath.evaluate("//Employees/Employee[1]/age:ag", new InputSource(new StringReader(xmlDoc))));
     }
 
     @Test
