@@ -27,6 +27,7 @@ import java.awt.event.KeyEvent;
 import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;
+import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.MessageFormat;
@@ -80,7 +81,6 @@ import org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui;
 import org.apache.jmeter.protocol.http.curl.ArgumentHolder;
 import org.apache.jmeter.protocol.http.curl.BasicCurlParser;
 import org.apache.jmeter.protocol.http.curl.BasicCurlParser.Request;
-import org.apache.jmeter.protocol.http.curl.BasicCurlParser.UrlParts;
 import org.apache.jmeter.protocol.http.curl.FileArgumentHolder;
 import org.apache.jmeter.protocol.http.gui.AuthPanel;
 import org.apache.jmeter.protocol.http.gui.CookiePanel;
@@ -123,6 +123,7 @@ import com.google.auto.service.AutoService;
 public class ParseCurlCommandAction extends AbstractAction implements MenuCreator, ActionListener { // NOSONAR
     private static final Logger LOGGER = LoggerFactory.getLogger(ParseCurlCommandAction.class);
     private static final String ACCEPT_ENCODING = "Accept-Encoding";
+    private static final int MAX_PORT = 65535;
     private static final Set<String> commands = new HashSet<>();
     public static final String IMPORT_CURL = "import_curl";
     private static final String CREATE_REQUEST = "CREATE_REQUEST";
@@ -293,20 +294,27 @@ public class ParseCurlCommandAction extends AbstractAction implements MenuCreato
         } else {
             httpSampler.setProperty(TestElement.COMMENTS, getDefaultComment());
         } // NOSONAR
-        UrlParts url = BasicCurlParser.splitUrl(request.getUrl());
-        httpSampler.setProtocol(url.protocol());
-        if (url.port() != -1) {
-            httpSampler.setPort(url.port());
+        if (request.getUrl() == null) {
+            throw new MalformedURLException("No URL that can be imported was found in the cURL command, see jmeter.log");
         }
-        String path = url.path();
-        String query = url.query();
+        URL url = new URL(request.getUrl());
+        if (url.getPort() > MAX_PORT) {
+            // URL accepts a port greater than 65535
+            throw new MalformedURLException("Invalid port number :" + url.getPort());
+        }
+        httpSampler.setProtocol(url.getProtocol());
+        if (url.getPort() != -1) {
+            httpSampler.setPort(url.getPort());
+        }
+        String path = url.getPath();
+        String query = url.getQuery();
         if (StringUtilities.isNotEmpty(query)) {
             path += "?" + query;
         }
         // setMethod must be before setPath as setPath uses method to determine if parameters should be parsed or not
         httpSampler.setMethod(request.getMethod());
         httpSampler.setPath(path);
-        httpSampler.setDomain(url.host());
+        httpSampler.setDomain(url.getHost());
         httpSampler.setUseKeepAlive(request.isKeepAlive());
         httpSampler.setFollowRedirects(true);
         HeaderManager headerManager = createHeaderManager(request);
