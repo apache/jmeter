@@ -116,6 +116,52 @@ public class PreciseThroughputTimerTest {
         verifyExactThroughput(/*seed=*/ 4389853422207095555L, /*testDuration=*/ 21, /*throughput=*/ 26, /*throughputInterval=*/ 79, /*batchSize=*/ 1);
     }
 
+    @Test
+    public void batchThreadDelaySpreadsDeparturesWithinBatch() {
+        // 6 samples per second in batches of 3 means 2 batches per second, so the generator
+        // prepares 10 batches for 5 seconds, and it has to generate new events during the test
+        final int batchSize = 3;
+        final int batchThreadDelay = 42;
+        ConstantPoissonProcessGenerator gen = new ConstantPoissonProcessGenerator(
+                () -> 6.0, batchSize, batchThreadDelay, () -> 5, 42L, false);
+        for (int batch = 0; batch < 25; batch++) {
+            double first = gen.next();
+            assertEquals(first + 0.042, gen.next(), 1e-9,
+                    "Thread #2 of batch #" + batch + " should depart 42 ms after thread #1");
+            assertEquals(first + 0.084, gen.next(), 1e-9,
+                    "Thread #3 of batch #" + batch + " should depart 84 ms after thread #1");
+        }
+    }
+
+    @Test
+    public void batchThreadDelayDoesNotMoveBatchStarts() {
+        final int batchSize = 3;
+        ConstantPoissonProcessGenerator withDelay = new ConstantPoissonProcessGenerator(
+                () -> 6.0, batchSize, 42, () -> 5, 42L, false);
+        ConstantPoissonProcessGenerator withoutDelay = getConstantPoissonProcessGenerator(6.0, 5, 42L, batchSize);
+        for (int batch = 0; batch < 25; batch++) {
+            double first = withoutDelay.next();
+            assertEquals(first, withDelay.next(), 0.0,
+                    "Batch #" + batch + " should start at the same time with and without the delay between threads");
+            for (int i = 1; i < batchSize; i++) {
+                assertEquals(first, withoutDelay.next(), 0.0,
+                        "Threads of batch #" + batch + " should depart at the same time when the delay is 0");
+                withDelay.next();
+            }
+        }
+    }
+
+    @Test
+    public void batchThreadDelayIsIgnoredWithoutBatching() {
+        ConstantPoissonProcessGenerator withDelay = new ConstantPoissonProcessGenerator(
+                () -> 2.0, 1, 42, () -> 5, 42L, false);
+        ConstantPoissonProcessGenerator withoutDelay = getConstantPoissonProcessGenerator(2.0, 5, 42L, 1);
+        for (int i = 0; i < 31; i++) {
+            assertEquals(withoutDelay.next(), withDelay.next(), 0.0,
+                    "Event #" + i + " should not be delayed when the batch size is 1");
+        }
+    }
+
     private void verifyExactThroughput(
             long seed, int testDuration, int throughput, int throughputInterval, int batchSize) {
         // 5 per second, and we specify the test duration as 1 second

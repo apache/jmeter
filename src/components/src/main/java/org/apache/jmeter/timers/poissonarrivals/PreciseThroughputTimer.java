@@ -79,8 +79,7 @@ public class PreciseThroughputTimer extends AbstractTestElement implements Clone
     private Long randomSeed;
 
     /**
-     * This enables to generate events in batches (e.g. pairs of events with {@link #batchThreadDelay} sec in between)
-     * TODO: this should be either rewritten to double / ms, or dropped in favour of other approach
+     * This enables to generate events in batches (e.g. pairs of events with {@link #batchThreadDelay} ms in between)
      */
     private int batchSize;
     private int batchThreadDelay;
