@@ -21,6 +21,7 @@ import org.apache.jmeter.buildtools.openrewrite.OpenRewriteDryRunTask
 import org.apache.jmeter.buildtools.openrewrite.OpenRewriteExtension
 import org.apache.jmeter.buildtools.openrewrite.OpenRewritePlanTask
 import org.apache.jmeter.buildtools.openrewrite.OpenRewriteRunTask
+import org.apache.jmeter.buildtools.openrewrite.OpenRewriteWorkerLimit
 import org.gradle.api.attributes.Bundling
 import org.gradle.api.attributes.Category
 import org.gradle.api.attributes.Usage
@@ -56,7 +57,13 @@ val openrewriteClasspath by configurations.creating {
 
 val openrewriteExtension = extensions.create<OpenRewriteExtension>(OpenRewriteExtension.NAME)
 
+// Reuse warm compiler JVMs instead of starting a Java and Kotlin compiler for every available worker.
+val workerLimit = gradle.sharedServices.registerIfAbsent("openrewriteWorkerLimit", OpenRewriteWorkerLimit::class.java) {
+    maxParallelUsages.set(providers.gradleProperty("openrewriteMaxWorkers").map { it.toInt() }.orElse(3))
+}
+
 fun configureCommon(task: OpenRewriteBaseTask) {
+    task.usesService(workerLimit)
     task.activeRecipes.set(openrewriteExtension.activeRecipes)
     task.disabledRecipes.set(openrewriteExtension.disabledRecipes)
     // Additively disable more recipes from the command line, e.g.

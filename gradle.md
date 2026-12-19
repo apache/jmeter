@@ -99,6 +99,8 @@ remain available as aliases. `-PskipAutostyle=true` skips the formatting tasks.
 OpenRewrite is opt-in and processes Java and Kotlin sources by default.
 Preview the changes for one project with `rewriteDryRun`, or apply them with `rewriteRun`.
 Use `-PopenrewriteKotlin=false` to skip `.kt` files.
+OpenRewrite runs up to three projects in parallel so the Java and Kotlin compilers can reuse warm worker JVMs.
+Use `-PopenrewriteMaxWorkers=2` to change this limit without limiting other Gradle tasks.
 The preview writes `build/reports/openrewrite/rewrite.patch` under the selected project.
 
 ```bash

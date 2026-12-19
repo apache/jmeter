@@ -26,6 +26,8 @@ import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
+import org.gradle.api.services.BuildService
+import org.gradle.api.services.BuildServiceParameters
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Input
@@ -41,6 +43,8 @@ import org.gradle.work.DisableCachingByDefault
 import org.gradle.workers.WorkerExecutor
 import javax.inject.Inject
 import kotlin.io.path.invariantSeparatorsPathString
+
+abstract class OpenRewriteWorkerLimit : BuildService<BuildServiceParameters.None>
 
 @DisableCachingByDefault(because = "Subclasses define the output and caching policy")
 abstract class OpenRewriteBaseTask @Inject constructor(
