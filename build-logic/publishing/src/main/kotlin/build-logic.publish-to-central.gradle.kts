@@ -1,7 +1,3 @@
-import groovy.util.Node
-import groovy.util.NodeList
-import java.lang.IllegalStateException
-
 /*
  * Licensed to the Apache Software Foundation (ASF) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -18,6 +14,10 @@ import java.lang.IllegalStateException
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+import groovy.util.Node
+import groovy.util.NodeList
+import java.lang.IllegalStateException
 
 plugins {
     id("maven-publish")
@@ -61,14 +61,16 @@ publishing {
                     for (dependency in (dependenciesNode["dependency"] as NodeList)) {
                         dependency as Node
                         if ((dependency["optional"] as NodeList).firstOrNull()?.let { it as? Node }
-                                ?.text() == "true") {
+                            ?.text() == "true"
+                        ) {
                             dependenciesNode.remove(dependency)
                             continue
                         }
                         if ((dependency["version"] as NodeList).isEmpty()) {
                             throw IllegalStateException(
-                                "Generated pom.xml contains a dependency without <version> for dependency ${dependency}. " +
-                                "Technically speaking, the version is not mandatory, however, having explicit versions would make it easier to review the dependencies in pom")
+                                "Generated pom.xml contains a dependency without <version> for dependency $dependency. " +
+                                    "Technically speaking, the version is not mandatory, however, having explicit versions would make it easier to review the dependencies in pom"
+                            )
                         }
                     }
                 }

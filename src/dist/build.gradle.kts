@@ -15,7 +15,6 @@
  * limitations under the License.
  */
 
-import com.github.autostyle.gradle.AutostyleTask
 import com.github.gradle.node.yarn.task.YarnTask
 import com.github.vlsi.gradle.crlf.CrLfSpec
 import com.github.vlsi.gradle.crlf.LineEndings
@@ -402,11 +401,11 @@ fun CopySpec.docFontsAndCss() {
 }
 
 tasks.yarnSetup {
-    mustRunAfter(tasks.withType<AutostyleTask>())
+    mustRunAfter(tasks.matching { it.name == "formatPlan" || it.name == "formatApply" })
 }
 
 tasks.nodeSetup {
-    mustRunAfter(tasks.withType<AutostyleTask>())
+    mustRunAfter(tasks.matching { it.name == "formatPlan" || it.name == "formatApply" })
 }
 
 val yarn_install = tasks.named<YarnTask>("yarn_install") {

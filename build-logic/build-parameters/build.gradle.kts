@@ -68,7 +68,7 @@ buildParameters {
     }
     bool("skipAutostyle") {
         defaultValue.set(false)
-        description.set("Skip AutoStyle verifications")
+        description.set("Skip file formatting checks")
     }
     bool("skipCheckstyle") {
         defaultValue.set(false)
@@ -81,6 +81,10 @@ buildParameters {
     bool("skipForbiddenApis") {
         defaultValue.set(true)
         description.set("Skip forbidden-apis verifications")
+    }
+    bool("skipOpenrewrite") {
+        defaultValue.set(true)
+        description.set("Skip OpenRewrite code cleanup (rewriteRun/rewriteDryRun)")
     }
     bool("suppressPomMetadataWarnings") {
         defaultValue.set(true)

@@ -20,10 +20,15 @@ import org.gradle.language.base.plugins.LifecycleBasePlugin
 
 plugins {
     id("build-logic.build-params")
+    id("com.github.vlsi.ide")
 }
 
 if (!buildParameters.skipAutostyle) {
-    apply(plugin = "build-logic.autostyle")
+    apply(plugin = "build-logic.format")
+}
+
+if (!buildParameters.skipOpenrewrite) {
+    apply(plugin = "build-logic.openrewrite")
 }
 
 val skipCheckstyle = buildParameters.skipCheckstyle || run {
@@ -47,11 +52,11 @@ plugins.withId("java-base") {
     }
 }
 
-// Autostyle produces more meaningful error messages, so we ensure it is executed before Checkstyle
+// Report formatting errors before Checkstyle.
 if (!skipCheckstyle && !buildParameters.skipAutostyle) {
     tasks.withType<Checkstyle>().configureEach {
-        mustRunAfter("autostyleApply")
-        mustRunAfter("autostyleCheck")
+        mustRunAfter("formatApply")
+        mustRunAfter("formatCheck")
     }
 }
 
@@ -60,7 +65,20 @@ if (!buildParameters.skipAutostyle || !skipCheckstyle || !buildParameters.skipFo
         group = LifecycleBasePlugin.VERIFICATION_GROUP
         description = "Formats code (license header, import order, whitespace at end of line, ...) and executes Checkstyle verifications"
         if (!buildParameters.skipAutostyle) {
-            dependsOn("autostyleApply")
+            dependsOn("formatApply")
+        }
+        if (!skipCheckstyle) {
+            dependsOn("checkstyleAll")
+        }
+        if (!buildParameters.skipForbiddenApis) {
+            dependsOn("forbiddenApis")
+        }
+    }
+    tasks.register("styleCheck") {
+        group = LifecycleBasePlugin.VERIFICATION_GROUP
+        description = "Reports code style violations (license header, import order, whitespace at end of line, ...)"
+        if (!buildParameters.skipAutostyle) {
+            dependsOn("formatCheck")
         }
         if (!skipCheckstyle) {
             dependsOn("checkstyleAll")
@@ -78,7 +96,7 @@ tasks.register("checkstyle") {
         dependsOn("checkstyleAll")
     }
     if (!buildParameters.skipAutostyle) {
-        dependsOn("autostyleCheck")
+        dependsOn("formatCheck")
     }
     if (!buildParameters.skipForbiddenApis) {
         dependsOn("forbiddenApis")
