@@ -43,15 +43,13 @@ public class ErrorMetric {
     }
 
     public ErrorMetric(SampleResult result) {
-        // TODO: responseCode is known to be empty here, so condition seems useless
-        if (MetricUtils.isSuccessCode(responseCode) ||
-                (StringUtilities.isEmpty(responseCode) &&
-                        StringUtilities.isNotEmpty(result.getFirstAssertionFailureMessage()))) {
+        responseCode = result.getResponseCode();
+        responseMessage = result.getResponseMessage();
+        String assertionMessage = result.getFirstAssertionFailureMessage();
+        if (StringUtilities.isNotEmpty(assertionMessage)
+                && (StringUtilities.isEmpty(responseCode) || MetricUtils.isSuccessCode(responseCode))) {
             responseCode = MetricUtils.ASSERTION_FAILED;
-            responseMessage = result.getFirstAssertionFailureMessage();
-        } else {
-            responseCode = result.getResponseCode();
-            responseMessage = result.getResponseMessage();
+            responseMessage = assertionMessage;
         }
     }
 
