@@ -41,6 +41,7 @@ import org.fife.ui.rsyntaxtextarea.Style;
 import org.fife.ui.rsyntaxtextarea.SyntaxConstants;
 import org.fife.ui.rsyntaxtextarea.SyntaxScheme;
 import org.fife.ui.rsyntaxtextarea.Theme;
+import org.fife.ui.rtextarea.FontUtil;
 import org.fife.ui.rtextarea.Gutter;
 import org.fife.ui.rtextarea.RUndoManager;
 import org.slf4j.Logger;
@@ -58,7 +59,13 @@ public class JSyntaxTextArea extends RSyntaxTextArea {
     private static final long serialVersionUID = 211L;
     private static final Logger log = LoggerFactory.getLogger(JSyntaxTextArea.class);
 
-    private static final Theme DEFAULT_THEME = loadTheme(Theme.class, "themes/default.xml");
+    /** Size of the platform default font, captured before the configured font is published to {@link UIManager}. */
+    private static final int DEFAULT_FONT_SIZE = RSyntaxTextArea.getDefaultFont().getSize();
+
+    /** Default theme loaded for {@link #cachedDefaultThemeFont}, so themes/default.xml is not re-parsed on every apply. */
+    private static Theme cachedDefaultTheme;
+    /** Configured font {@link #cachedDefaultTheme} was loaded with, or {@code null} for the platform default. */
+    private static Font cachedDefaultThemeFont;
 
     private final Properties languageProperties = JMeterUtils.loadProperties("org/apache/jmeter/gui/util/textarea.properties"); //$NON-NLS-1$
 
@@ -70,8 +77,6 @@ public class JSyntaxTextArea extends RSyntaxTextArea {
     private static final boolean LINE_WRAP = JMeterUtils.getPropDefault("jsyntaxtextarea.linewrap", true);
     private static final boolean CODE_FOLDING = JMeterUtils.getPropDefault("jsyntaxtextarea.codefolding", true);
     private static final int MAX_UNDOS = JMeterUtils.getPropDefault("jsyntaxtextarea.maxundos", 50);
-    private static final String USER_FONT_FAMILY = JMeterUtils.getPropDefault("jsyntaxtextarea.font.family", null);
-    private static final int USER_FONT_SIZE = JMeterUtils.getPropDefault("jsyntaxtextarea.font.size", -1);
 
     private static final HierarchyListener GUTTER_THEME_PATCHER = e -> {
         if ((e.getChangeFlags() & HierarchyEvent.PARENT_CHANGED) != 0
@@ -192,12 +197,58 @@ public class JSyntaxTextArea extends RSyntaxTextArea {
     }
 
     /**
+     * Font configured via the {@code jsyntaxtextarea.font.family} and {@code jsyntaxtextarea.font.size}
+     * properties, or {@code null} when no family is configured (the size alone is ignored, as documented).
+     * The properties are read on every call, so changes take effect when the theme is reapplied.
+     * @return the configured font, or {@code null} to use the platform default font
+     */
+    private static Font configuredFont() {
+        String family = JMeterUtils.getPropDefault("jsyntaxtextarea.font.family", null);
+        if (family == null || family.isEmpty()) {
+            return null;
+        }
+        int size = JMeterUtils.getPropDefault("jsyntaxtextarea.font.size", -1);
+        if (size <= 0) {
+            size = DEFAULT_FONT_SIZE;
+        }
+        return JMeterUIDefaults.createFont(family, Font.PLAIN, size);
+    }
+
+    /**
+     * Default theme for the given configured font, loaded once and cached by font.
+     * The theme takes its base font from the font published to {@link UIManager} before
+     * loading, so a cached theme is only reused while the configured font is unchanged.
+     * @param configuredFont font published to {@link UIManager}, or {@code null} for the platform default
+     * @return the default theme loaded with that font as its base font
+     */
+    private static Theme defaultTheme(Font configuredFont) {
+        if (cachedDefaultTheme == null || !Objects.equals(cachedDefaultThemeFont, configuredFont)) {
+            cachedDefaultTheme = loadTheme(Theme.class, "themes/default.xml");
+            cachedDefaultThemeFont = configuredFont;
+        }
+        return cachedDefaultTheme;
+    }
+
+    /**
      * Apply XML Theme to syntax text area
      * @param jSyntaxTextArea
      */
     private static void applyTheme(JSyntaxTextArea jSyntaxTextArea) {
+        /*
+         * RSyntaxTextArea themes take their base font from RTextArea.getDefaultFont(), which reads
+         * this UIManager key, so publish the configured font there before creating the theme.
+         * Otherwise the default theme replaces the font set in the constructor with the platform
+         * default, and the Darklaf theme loads its bold and italic token fonts in the platform
+         * default family. The font is published unscaled; the zoom scale is applied once below.
+         * Publishing it is intentionally JVM-wide (plugins included) so all syntax editors use
+         * the configured font. Publishing null restores the platform default.
+         */
+        Font configuredFont = configuredFont();
+        UIManager.put(FontUtil.DEFAULT_FONT_KEY, configuredFont);
+        jSyntaxTextArea.unscaledFont = configuredFont != null ? configuredFont : RSyntaxTextArea.getDefaultFont();
         final boolean isDarklafTheme = LookAndFeelCommand.isDarklafTheme();
-        applyTheme(jSyntaxTextArea, isDarklafTheme ? DarklafRSyntaxTheme::new : textArea -> DEFAULT_THEME);
+        applyTheme(jSyntaxTextArea, isDarklafTheme ? DarklafRSyntaxTheme::new
+                : textArea -> defaultTheme(configuredFont));
         if (!isDarklafTheme) {
             // Darklaf themes provide a custom background color for editors, so we don't overwrite it.
             Color color = UIManager.getColor("TextArea.background");
@@ -287,9 +338,9 @@ public class JSyntaxTextArea extends RSyntaxTextArea {
         super.setLineWrap(LINE_WRAP);
         super.setWrapStyleWord(WRAP_STYLE_WORD);
         this.disableUndo = disableUndo;
-        if (USER_FONT_FAMILY != null) {
-            int fontSize = USER_FONT_SIZE > 0 ? USER_FONT_SIZE : getFont().getSize();
-            setFont(JMeterUIDefaults.createFont(USER_FONT_FAMILY, Font.PLAIN, fontSize));
+        Font configuredFont = configuredFont();
+        if (configuredFont != null) {
+            setFont(configuredFont);
             if (log.isDebugEnabled()) {
                 log.debug("Font is set to: {}", getFont());
             }
