@@ -72,13 +72,13 @@ dependencies {
     findProject(":src:bom")?.let {
         api(platform(it))
     }
-    findProject(":src:bom-testing")?.let{
+    findProject(":src:bom-testing")?.let {
         testImplementation(platform(it))
         plugins.withId("java-test-fixtures") {
             "testFixturesImplementation"(platform(it))
         }
     }
-    findProject(":src:bom-thirdparty")?.let{
+    findProject(":src:bom-thirdparty")?.let {
         api(platform(it))
         annotationProcessor(platform(it))
         compileOnlyApi(platform(it))
