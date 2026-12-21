@@ -439,8 +439,30 @@ public abstract class AbstractTestElement implements TestElement, Serializable, 
                     propMapConcurrent.put(property.getName(), propertyToPut);
                 }
             }
+        } else if (isRunningVersion() && isMergingEnclosedProperties(prop) && isTemporary(prop)) {
+            mergeIntoCopy(prop, propertyToPut);
         } else {
             prop.mergeIn(propertyToPut);
+        }
+    }
+
+    /**
+     * A temporary property was taken over from another element (for instance a
+     * configuration element) without cloning it, so merging into it would modify
+     * that element. Merge into a copy instead.
+     */
+    private void mergeIntoCopy(JMeterProperty shared, JMeterProperty added) {
+        try (ResourceLock ignored = writeLock()) {
+            // Remove the mark before the merge, as it changes the hash code of the copy
+            clearTemporary(shared);
+            JMeterProperty copy = shared.clone();
+            copy.mergeIn(added);
+            propMap.put(copy.getName(), copy);
+            Map<String, JMeterProperty> propMapConcurrent = this.propMapConcurrent;
+            if (propMapConcurrent != null) {
+                propMapConcurrent.put(copy.getName(), copy);
+            }
+            setTemporary(copy);
         }
     }
 
