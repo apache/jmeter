@@ -30,16 +30,22 @@ import org.apache.jmeter.testelement.TestElementSchema
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
+import java.sql.CallableStatement
 import java.sql.Connection
+import java.sql.PreparedStatement
 import java.sql.ResultSet
 import java.sql.ResultSetMetaData
 import java.sql.SQLException
+import java.sql.SQLFeatureNotSupportedException
 import java.sql.Statement
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -68,8 +74,9 @@ class JDBCSamplerTest {
 
     /* AbstractJDBCTestElement tests */
 
-    @Test
-    fun `execute with SELECT query`() {
+    @ParameterizedTest
+    @ValueSource(ints = [0, 10, Int.MAX_VALUE])
+    fun `select passes the statement row limit to JDBC`(limit: Int) {
         val meta = mockk<ResultSetMetaData> {
             every { columnCount } returns 0
         }
@@ -92,13 +99,13 @@ class JDBCSamplerTest {
         }
 
         sut.query = "SELECT"
-        sut.maxRows = "10"
+        sut.maxRows = limit.toString()
         val response = sut.executeForTest(conn, sample)
 
         verifyOrder {
             conn.createStatement()
             stmt.queryTimeout = 0
-            stmt.maxRows = 10
+            stmt.maxRows = limit
             stmt.executeQuery(any())
             sample.latencyEnd()
             // getStringFromResultSet
@@ -119,13 +126,13 @@ class JDBCSamplerTest {
         }
         val rs = mockk<ResultSet> {
             every { metaData } returns meta
-            every { next() } returns true
+            every { next() } returnsMany listOf(true, true, false)
             justRun { close() }
         }
         val stmt = mockk<Statement> {
             every { executeQuery(any()) } returns rs
             justRun { queryTimeout = any() }
-            justRun { maxRows = any() }
+            every { maxRows = any() } throws SQLFeatureNotSupportedException()
             justRun { close() }
         }
         val conn = mockk<Connection> {
@@ -145,6 +152,153 @@ class JDBCSamplerTest {
         }
         verify(exactly = 1) { rs.next() }
         verify(exactly = 0) { stmt.maxRows = any() }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = [0, 2])
+    fun `failed prepared select restores the previous statement limit before returning the statement`(limit: Int) {
+        val executionError = SQLException("Query failed")
+        val stmt = mockk<PreparedStatement> {
+            justRun { queryTimeout = any() }
+            every { maxRows } returns 7
+            justRun { maxRows = any() }
+            every { executeQuery() } throws executionError
+            justRun { close() }
+        }
+        val conn = mockk<Connection> {
+            every { prepareStatement("SELECT") } returns stmt
+        }
+
+        sut.query = "SELECT"
+        sut.queryType = "Prepared Select Statement"
+        sut.maxRows = limit.toString()
+        val error = assertThrows(SQLException::class.java) {
+            sut.executeForTest(conn, SampleResult())
+        }
+
+        assertSame(executionError, error)
+        verifyOrder {
+            stmt.maxRows = limit
+            stmt.executeQuery()
+            stmt.maxRows = 7
+            stmt.close()
+        }
+    }
+
+    @Test
+    fun `a blank prepared select row limit leaves the driver's row limit alone`() {
+        val meta = mockk<ResultSetMetaData> {
+            every { columnCount } returns 0
+        }
+        val resultSet = mockk<ResultSet> {
+            every { metaData } returns meta
+            every { next() } returns false
+            justRun { close() }
+        }
+        val stmt = mockk<PreparedStatement> {
+            justRun { queryTimeout = any() }
+            every { maxRows } throws SQLFeatureNotSupportedException()
+            every { maxRows = any() } throws SQLFeatureNotSupportedException()
+            every { executeQuery() } returns resultSet
+            justRun { close() }
+        }
+        val conn = mockk<Connection> {
+            every { prepareStatement("SELECT") } returns stmt
+        }
+        val sample = mockk<SampleResult> {
+            justRun { latencyEnd() }
+        }
+
+        sut.query = "SELECT"
+        sut.queryType = "Prepared Select Statement"
+        sut.executeForTest(conn, sample)
+
+        verify(exactly = 1) { stmt.executeQuery() }
+        verify(exactly = 0) { stmt.maxRows }
+        verify(exactly = 0) { stmt.maxRows = any() }
+    }
+
+    @Test
+    fun `prepared updates work when the driver rejects statement row limits`() {
+        val stmt = mockk<PreparedStatement> {
+            justRun { queryTimeout = any() }
+            every { maxRows = any() } throws SQLFeatureNotSupportedException()
+            every { executeUpdate() } returns 1
+            every { updateCount } returnsMany listOf(1, -1)
+            every { moreResults } returns false
+            justRun { close() }
+        }
+        val conn = mockk<Connection> {
+            every { prepareStatement("INSERT") } returns stmt
+        }
+        val sample = mockk<SampleResult> {
+            justRun { latencyEnd() }
+        }
+
+        sut.query = "INSERT"
+        sut.queryType = "Prepared Update Statement"
+        sut.maxRows = "2"
+        val response = sut.executeForTest(conn, sample)
+
+        assertEquals("1 updates.\n", response.decodeToString())
+        verify(exactly = 1) { stmt.executeUpdate() }
+        verify(exactly = 0) { stmt.maxRows = any() }
+    }
+
+    @Test
+    fun `a rejected callable row limit prevents execution`() {
+        val unsupported = SQLFeatureNotSupportedException("Row limit unsupported")
+        val resetFailure = SQLFeatureNotSupportedException("Row limit reset unsupported")
+        val stmt = mockk<CallableStatement> {
+            justRun { queryTimeout = any() }
+            every { maxRows } returns 0
+            every { maxRows = 2 } throws unsupported
+            every { maxRows = 0 } throws resetFailure
+            every { execute() } returns false
+            justRun { close() }
+        }
+        val conn = mockk<Connection> {
+            every { prepareCall("CALL") } returns stmt
+        }
+        val sample = mockk<SampleResult> {
+            justRun { latencyEnd() }
+        }
+
+        sut.query = "CALL"
+        sut.queryType = "Callable Statement"
+        sut.maxRows = "2"
+        val error = assertThrows(SQLFeatureNotSupportedException::class.java) {
+            sut.executeForTest(conn, sample)
+        }
+
+        assertSame(unsupported, error)
+        assertEquals(listOf(resetFailure), error.suppressed.toList())
+        verify(exactly = 0) { stmt.execute() }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["1,000", "2147483648", "-1"])
+    fun `an invalid statement limit fails before the query`(limit: String) {
+        val stmt = mockk<Statement> {
+            justRun { queryTimeout = any() }
+            every { executeQuery("SELECT") } throws SQLException("Query executed")
+            justRun { close() }
+        }
+        val conn = mockk<Connection> {
+            every { createStatement() } returns stmt
+        }
+
+        sut.query = "SELECT"
+        sut.maxRows = limit
+        val error = assertThrows(SQLException::class.java) {
+            sut.executeForTest(conn, SampleResult())
+        }
+
+        assertEquals(
+            "Invalid Statement Max Rows value \"$limit\". Enter a whole number from 0 to 2147483647, or leave the field blank.",
+            error.message,
+        )
+        verify(exactly = 0) { stmt.executeQuery(any()) }
     }
 
     @Test

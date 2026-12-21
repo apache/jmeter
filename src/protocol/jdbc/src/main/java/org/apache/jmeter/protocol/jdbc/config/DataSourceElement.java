@@ -204,6 +204,22 @@ public class DataSourceElement extends AbstractTestElement
         }
     }
 
+    /**
+     * Captures the operation that discards a connection from its pool.
+     *
+     * @param poolName the JMeter variable that identifies the connection pool
+     * @param connection the connection to discard
+     * @return the invalidation operation, or an empty operation if the pool is absent
+     */
+    public static Runnable connectionInvalidator(String poolName, Connection connection) {
+        JMeterVariables variables = JMeterContextService.getContext().getVariables();
+        if (variables != null && variables.getObject(poolName) instanceof DataSourceComponentImpl pool) {
+            BasicDataSource dataSource = pool.getConfiguredDataSource();
+            return () -> dataSource.invalidateConnection(connection);
+        }
+        return () -> { };
+    }
+
     /*/
      * Set up the DataSource - maxPool is a parameter, so the same code can
      * also be used for setting up the per-thread pools.
