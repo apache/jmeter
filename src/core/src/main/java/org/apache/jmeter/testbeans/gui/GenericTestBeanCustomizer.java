@@ -344,14 +344,14 @@ public class GenericTestBeanCustomizer extends JPanel implements SharedCustomize
         T value;
         if (property instanceof IntegerProperty intProperty) {
             int index = intProperty.getIntValue();
-            if (index >= 0 && index <= values.size()) {
+            if (index >= 0 && index < values.size()) {
                 value = values.get(index);
             } else {
                 return null;
             }
         } else if (property instanceof LongProperty longProperty) {
             long index = longProperty.getLongValue();
-            if (index >= 0 && index <= values.size()) {
+            if (index >= 0 && index < values.size()) {
                 value = values.get((int) index);
             } else {
                 return null;
