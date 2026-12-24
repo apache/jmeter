@@ -206,6 +206,7 @@ Summary
   <h3>Listeners</h3>
   <ul>
     <li><pr>6959</pr><issue>5724</issue>InfluxDB Backend Listener: the cumulated <code>all</code> metrics now report avg, min and max response times of all samples instead of only successful ones. Contributed by NaveenKumar Namachivayam (github.com/QAInsights)</li>
+    <li><pr>6964</pr>InfluxDB Backend Listener: report the response code and message of a failed request, for example <code>500</code> or a connection error, also when an assertion failed on it. They used to be replaced by <code>Assertion failed</code>. Contributed by Navaneeth (github.com/NavAneEth777)</li>
   </ul>
 
  <!--  =================== Thanks =================== -->
