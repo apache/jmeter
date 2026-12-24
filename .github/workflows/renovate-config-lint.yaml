@@ -1,0 +1,33 @@
+name: Validate Renovate Config
+
+on:
+  push:
+    branches:
+      - master
+      - 'release/**'
+    paths:
+      - renovate.json
+      - .github/workflows/renovate-config-lint.yaml
+  pull_request:
+    branches:
+      - master
+      - 'release/**'
+    paths:
+      - renovate.json
+      - .github/workflows/renovate-config-lint.yaml
+
+# Declare default permissions as read-only.
+permissions: read-all
+
+jobs:
+  validate-renovate-config:
+    name: Validate renovate.json
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Validate renovate.json
+        run: docker run --rm -v "$PWD":/work -w /work renovate/renovate:latest renovate-config-validator renovate.json
