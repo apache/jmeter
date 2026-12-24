@@ -52,105 +52,61 @@ JMeter 5.6.x requires Java 8 or later for execution (Java 17 or later recommende
 <b>The next major release would require Java 17 or later.</b>
 </note>
 
-<!--  =================== 5.6.3 =================== -->
+<!--  =================== 5.6.4 =================== -->
 
-<h1>Version 5.6.3 </h1>
+<h1>Version 5.6.4 </h1>
 <p>
 Summary
 </p>
 <ul>
-<li><a href="#Bug fixes">Bug fixes</a></li>
+<li><a href="#Incompatible changes">Incompatible changes</a></li>
+<li><a href="#Non-functional changes">Non-functional changes</a></li>
+<li><a href="#Dependency upgrades">Dependency upgrades</a></li>
 </ul>
 
-  <ch_section>Improvements</ch_section>
-  <h3>General</h3>
-  <ul>
-    <li><pr>6199</pr>Enable use of <code>${...}</code> expressions for <code>TransactionController</code> "generate parent sample", and "include timers" checkboxes</li>
-    <li><pr>6199</pr>Enable use of <code>${...}</code> expressions for <code>ThreadGroupGui</code> "scheduler" checkbox</li>
-    <li><pr>6199</pr>Enable use of <code>${...}</code> expressions for <code>HTTP Request</code> "retrieve embedded resources", "download resources concurrently", and "store as MD5" checkboxes</li>
-  </ul>
-
- <!-- =================== Bug fixes =================== -->
-
-<ch_section>Bug fixes</ch_section>
-
-<h3>General</h3>
+<ch_section>Incompatible changes</ch_section>
 <ul>
-  <li><issue>6043</issue><pr>6044</pr>JMeter 5.6 shows 0 as a min response time in summary report</li>
-  <li>Restored binary API compatibility with pre-5.6.2: restore public methods to non-static as they were before 5.6.2 <code>JavaSamplerContext.getJMeterVariables</code>,
-    <code>JavaSamplerContext.getJMeterProperties</code>, <code>BoundaryExtractor.extractAll</code>,
-    <code>AuthManager.setupCredentials</code>, <code>HttpRequestHdr.getMultipartConfig</code>, (regression since 5.6.2)</li>
-  <li><issue>6165</issue><pr>6192</pr>The Constant Throughput Timer is throwing a NullPointerException when using variables (vars.get) in "Target Throughput"-field</li>
-  <li><issue>6162</issue>The Constant Timer is throwing a NullPointerException when using variables (vars.get) in "delay"-field</li>
-  <li><pr>6193</pr>Log errors happening while JMeter starts the test (previously, errors from TestStateListener.testStarted were not logged)</li>
-  <li><pr>6216</pr>Pass JDBCSampler.maxRows to Statement.setMaxRows so the driver does not fetch extra rows from the database</li>
+  <li><pr>6701</pr><code>org.apache.tika:tika-parsers</code> is removed from the binary distribution and <code>org.apache.tika:tika-core</code> is upgraded from 1.28.5 to 2.9.4.
+    Users who add <code>tika-app</code> to <code>lib/</code> for the <complink name="View Results Tree"/> <code>Document</code> view must replace 1.x jars;
+    matching <code>tika-app</code> 2.9.x releases are affected by CVE-2025-66516 (fixed in Tika 3.2.2 on Java 11+), so do not open untrusted PDF documents with them.</li>
+  <li><pr>6701</pr><code>dnsjava:dnsjava</code> is upgraded from 2.1.9 to 3.6.5. The custom DNS resolver of <complink name="DNS Cache Manager"/>
+    reads the system hosts file before querying configured DNS servers, so entries such as <code>localhost</code> resolve locally.
+    Third-party plugins calling <code>ResolverConfig</code> must be updated: <code>servers()</code> returns <code>List&lt;InetSocketAddress&gt;</code> instead of <code>String[]</code>,
+    <code>server()</code> returns <code>InetSocketAddress</code>, and <code>searchPath()</code> returns <code>List&lt;Name&gt;</code>.</li>
 </ul>
 
 <ch_section>Non-functional changes</ch_section>
 <ul>
-  <li><pr>6166</pr>Use Gradle to 8.5 for building JMeter</li>
-  <li>Require Java 17 for building JMeter </li>
-  <li><pr>6199</pr>Improved API for programmatic test plan creation, see default implementations of <code>createTestElement</code>, <code>modifyTestElement</code>,
-    and new <code>makeTestElement</code> and <code>assignDefaultValues</code> methods in <code>JMeterGUIComponent</code>.
-    <code>AbstractJMeterGuiComponent.configureTestElement</code> is now discouraged</li>
-  <li><pr>6212</pr>Refactor: migrate existing Groovy tests to Kotlin, remove Groovy compiler from the build pipeline</li>
-  <li><pr>6214</pr>Refactor JUnit 3 and JUnit 4 tests to JUnit 5, remove JUnit 4 test dependency</li>
+  <li><pr>6863</pr>Verify release jars by module coordinates and a total size limit</li>
 </ul>
 
   <ch_section>Dependency upgrades</ch_section>
+  <p>Security-focused dependency updates (<pr>6701</pr>, <pr>6967</pr>):</p>
   <ul>
-    <li>Update com.fasterxml.jackson.core:jackson-annotations to 2.16.1 (was 2.15.2)</li>
-    <li>Update com.fasterxml.jackson.core:jackson-core to 2.16.1 (was 2.15.2)</li>
-    <li>Update com.fasterxml.jackson.core:jackson-databind to 2.16.1 (was 2.15.2)</li>
-    <li>Update com.fifesoft:rsyntaxtextarea to 3.3.4 (was 3.3.3)</li>
-    <li>Update com.google.errorprone:error_prone_annotations to 2.24.0 (was 2.20.0)</li>
-    <li>Update commons-codec:commons-codec to 1.16.0 (was 1.15)</li>
-    <li>Update commons-io:commons-io to 2.15.1 (was 2.12.0)</li>
-    <li>Update commons-logging:commons-logging to 1.3.0 (was 1.2)</li>
-    <li>Update commons-net:commons-net to 3.9.0 (was 3.10.0)</li>
-    <li>Update io.burt:jmespath-core to 0.6.0 (was 0.5.1)</li>
-    <li>Update io.burt:jmespath-jackson to 0.6.0 (was 0.5.1)</li>
-    <li>Update net.minidev:accessors-smart to 2.5.0 (was 2.4.11)</li>
-    <li>Update net.minidev:json-smart to 2.5.0 (was 2.4.11)</li>
-    <li>Update net.sf.saxon:Saxon-HE to 11.6 (was 11.5)</li>
-    <li>Update org.apache.commons:commons-lang3 to 3.14.0 (was 3.12.0)</li>
-    <li>Update org.apache.commons:commons-pool2 to 2.12.0 (was 2.11.1)</li>
-    <li>Update org.apache.commons:commons-text to 1.11.0 (was 1.10.0)</li>
-    <li>Update org.apache.httpcomponents.client5:httpclient5 to 5.3 (was 5.2.1)</li>
-    <li>Update org.apache.httpcomponents.core5:httpcore5-h2 to 5.2.4 (was 5.2)</li>
-    <li>Update org.apache.httpcomponents.core5:httpcore5 to 5.2.4 (was 5.2)</li>
-    <li>Update org.apache.logging.log4j:log4j-1.2-api to 2.22.1 (was 2.20.0)</li>
-    <li>Update org.apache.logging.log4j:log4j-api to 2.22.1 (was 2.20.0)</li>
-    <li>Update org.apache.logging.log4j:log4j-core to 2.22.1 (was 2.20.0)</li>
-    <li>Update org.apache.logging.log4j:log4j-slf4j-impl to 2.22.1 (was 2.20.0)</li>
-    <li>Update org.apache.xmlgraphics:xmlgraphics-commons to 2.9 (was 2.8)</li>
-    <li>Update org.checkerframework:checker-qual to 3.42.0 (was 3.35.0)</li>
-    <li>Update org.codehaus.groovy:groovy-datetime to 3.0.20 (was 3.0.17)</li>
-    <li>Update org.codehaus.groovy:groovy-dateutil to 3.0.20 (was 3.0.17)</li>
-    <li>Update org.codehaus.groovy:groovy-jmx to 3.0.20 (was 3.0.17)</li>
-    <li>Update org.codehaus.groovy:groovy-json to 3.0.20 (was 3.0.17)</li>
-    <li>Update org.codehaus.groovy:groovy-jsr223 to 3.0.20 (was 3.0.17)</li>
-    <li>Update org.codehaus.groovy:groovy-sql to 3.0.20 (was 3.0.17)</li>
-    <li>Update org.codehaus.groovy:groovy-templates to 3.0.20 (was 3.0.17)</li>
-    <li>Update org.codehaus.groovy:groovy-xml to 3.0.20 (was 3.0.17)</li>
-    <li>Update org.codehaus.groovy:groovy to 3.0.20 (was 3.0.17)</li>
-    <li>Remove org.jetbrains.kotlin:kotlin-stdlib-common:1.8.22</li>
-    <li>Update org.jetbrains.kotlin:kotlin-stdlib-jdk7 to 1.9.10 (was 1.8.22)</li>
-    <li>Update org.jetbrains.kotlin:kotlin-stdlib-jdk8 to 1.9.10 (was 1.8.22)</li>
-    <li>Update org.jetbrains.kotlin:kotlin-stdlib to 1.9.22 (was 1.8.22)</li>
-    <li>Update org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm to 1.7.3 (was 1.7.1)</li>
-    <li>Update org.jetbrains.kotlinx:kotlinx-coroutines-swing to 1.7.3 (was 1.7.1)</li>
-    <li>Update org.jetbrains.lets-plot:base-portable-jvm to 4.1.0 (was 3.2.0)</li>
-    <li>Update org.jetbrains.lets-plot:lets-plot-common to 4.1.0 (was 3.2.0)</li>
-    <li>Update org.jetbrains.lets-plot:lets-plot-kotlin-jvm to 4.5.0 (was 4.4.1)</li>
-    <li>Update org.jetbrains.lets-plot:plot-common-portable-jvm to 4.1.0 (was 3.2.0)</li>
-    <li>Update org.jetbrains:annotations to 24.1.0 (was 24.0.1)</li>
-    <li>Update org.jsoup:jsoup to 1.17.1 (was 1.16.1)</li>
-    <li>Update org.mongodb:mongo-java-driver to 2.14.3 (was 2.11.3)</li>
-    <li>Update org.neo4j.driver:neo4j-java-driver to 4.4.13 (was 4.4.11)</li>
-    <li>Update org.ow2.asm:asm to 9.6 (was 9.5)</li>
-    <li>Update org.xmlresolver:xmlresolver to 5.2.1 (was 4.6.4)</li>
-    <li>Update org.xmlresolver:xmlresolver:data to 5.2.1 (was 4.6.4)</li>
+    <li>Update com.fasterxml.jackson.core:jackson-annotations to 2.22 (was 2.16.1)</li>
+    <li>Update com.fasterxml.jackson.core:jackson-core to 2.22.4 (was 2.16.1)</li>
+    <li>Update com.fasterxml.jackson.core:jackson-databind to 2.22.4 (was 2.16.1) (GHSA-72hv-8253-57qq, CVE-2026-19032, CVE-2026-54512, CVE-2026-54513, CVE-2026-54514, CVE-2026-54515, CVE-2026-68497, CVE-2026-83557, CVE-2026-89407, CVE-2026-89425, CVE-2026-91776, CVE-2026-91777)</li>
+    <li>Update com.jayway.jsonpath:json-path to 2.9.0 (was 2.8.0) (CVE-2023-51074)</li>
+    <li>Update com.thoughtworks.xstream:xstream to 1.4.21 (was 1.4.20) (CVE-2024-47072)</li>
+    <li>Update dnsjava:dnsjava to 3.6.5 (was 2.1.9) (CVE-2024-25638)</li>
+    <li>Update net.minidev:accessors-smart to 2.6.1 (was 2.5.0)</li>
+    <li>Update net.minidev:json-smart to 2.6.1 (was 2.5.0) (CVE-2024-57699)</li>
+    <li>Update org.apache.commons:commons-lang3 to 3.20.0 (was 3.14.0) (CVE-2025-48924)</li>
+    <li>Update org.apache.httpcomponents.client5:httpclient5 to 5.6.5 (was 5.3) (CVE-2026-54399, CVE-2026-54428, CVE-2026-64607)</li>
+    <li>Update org.apache.httpcomponents.core5:httpcore5 to 5.4.4 (was 5.2.4)</li>
+    <li>Update org.apache.httpcomponents.core5:httpcore5-h2 to 5.4.4 (was 5.2.4)</li>
+    <li>Update org.apache.logging.log4j:log4j-1.2-api to 2.25.5 (was 2.22.1)</li>
+    <li>Update org.apache.logging.log4j:log4j-api to 2.25.5 (was 2.22.1)</li>
+    <li>Update org.apache.logging.log4j:log4j-core to 2.25.5 (was 2.22.1) (CVE-2025-68161, CVE-2026-34477, CVE-2026-34478, CVE-2026-34479, CVE-2026-34480, CVE-2026-49844)</li>
+    <li>Update org.apache.logging.log4j:log4j-slf4j-impl to 2.25.5 (was 2.22.1)</li>
+    <li>Update org.apache.tika:tika-core to 2.9.4 (was 1.28.5) and remove org.apache.tika:tika-parsers:1.28.5 (CVE-2025-54988, GHSA-p72g-pv48-7w9x)</li>
+    <li>Update org.apache.xmlgraphics:batik-* (18 artifacts) to 1.20 (was 1.16) (CVE-2022-44729, CVE-2022-44730, CVE-2026-40853, CVE-2026-44929, CVE-2026-49236)</li>
+    <li>Update org.apache.xmlgraphics:xmlgraphics-commons to 2.12 (was 2.9)</li>
+    <li>Update org.freemarker:freemarker to 2.3.35 (was 2.3.32) (CVE-2026-84939)</li>
+    <li>Update org.jsoup:jsoup to 1.23.2 (was 1.17.1) (CVE-2026-71497, CVE-2026-75140)</li>
+    <li>Update org.mozilla:rhino to 1.7.14.1 (was 1.7.14) (CVE-2025-66453)</li>
+    <li>Update org.neo4j.driver:neo4j-java-driver to 4.4.27 (was 4.4.13) (shaded Netty: CVE-2025-24970, CVE-2026-42583, CVE-2026-44249, CVE-2026-45416, CVE-2026-50010, CVE-2026-59901, CVE-2026-75595, CVE-2026-75596)</li>
+    <li>Update org.ow2.asm:asm to 9.11.1 (was 9.6)</li>
   </ul>
 
  <!--  =================== Thanks =================== -->
