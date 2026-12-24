@@ -84,7 +84,9 @@ matrix.exclude({java_distribution: {value: 'semeru'}, hash: {value: 'same'}});
 matrix.exclude({java_distribution: {value: 'semeru'}, java_version: '8'});
 // Microsoft Java has no distribution for 8
 matrix.exclude({java_distribution: {value: 'microsoft'}, java_version: '8'});
-// Oracle JDK is only supported for JDK 17 and later
+// download.oracle.com serves Oracle JDK 17 and later. When the free updates for a release end, Oracle removes it from
+// /latest/, and actions/setup-java falls back to /archive/jdk-<major>, the first GA build of the release (17.0.0,
+// 21.0.0), so this line needs no update.
 matrix.exclude({java_distribution: {value: 'oracle'}, java_version: ['8', '11']});
 // Ignore builds with JAVA EA for now, see https://github.com/apache/jmeter/issues/6114
 matrix.exclude({java_version: eaJava})
@@ -142,8 +144,11 @@ include.forEach(v => {
   jvmArgs.push(`-Duser.language=${v.locale.language}`);
   v.java_distribution = v.java_distribution.value;
   v.java_vendor = v.java_distribution.vendor;
-  if (v.java_distribution === 'oracle') {
-      v.oracle_java_website = v.java_version === eaJava ? 'jdk.java.net' : 'oracle.com';
+  // oracle-actions/setup-java is used for the EA build only. With the default version: latest it downloads a GA
+  // release from /latest/ alone and fails once Oracle removes the release from there, so GA Oracle JDK comes from
+  // actions/setup-java instead.
+  if (v.java_version === eaJava) {
+      v.oracle_java_website = 'jdk.java.net';
   }
   v.non_ea_java_version = v.java_version === eaJava ? '' : v.java_version;
   if (v.java_distribution !== 'semeru' && Math.random() > 0.5) {
