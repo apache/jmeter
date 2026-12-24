@@ -2861,9 +2861,11 @@ Match[9]=#__counter
 <td>The <i>Document view</i> will show the extract text from various type of documents like Microsoft Office
 (Word, Excel, PowerPoint 97-2003, 2007-2010 (openxml), Apache OpenOffice (writer, calc, impress), HTML,
 gzip, jar/zip files (list of content), and some meta-data on "multimedia" files like mp3, mp4, flv, etc. The complete list of
-support format is available on <a href="http://tika.apache.org/1.2/formats.html">Apache Tika format page.</a>
-<note>A requirement to the <code>Document view</code> is to download the <a href="http://tika.apache.org/download.html">
-Apache Tika binary package</a> (<code>tika-app-x.x.jar</code>) and put this in <code>JMETER_HOME/lib</code> directory.
+support format is available on <a href="https://tika.apache.org/formats.html">Apache Tika format page.</a>
+<note>The <code>Document view</code> requires the <a href="https://tika.apache.org/download.html">Apache Tika binary package</a>
+(<code>tika-app</code>) in <code>JMETER_HOME/lib</code>. JMeter 5.6.4 bundles <code>tika-core</code> 2.9.4 for Java 8 compatibility;
+matching <code>tika-app</code> 2.9.x releases include <code>tika-parser-pdf-module</code>, which is affected by <code>CVE-2025-66516</code>
+(XXE in PDF XFA forms, fixed in Tika 3.2.2 on Java 11+), so do not open untrusted PDF documents with it.
 </note>
 If the document is larger than 10 MB, then it won't be displayed.
 To change this limit, set the JMeter property <code>document.max_size</code> (unit is byte) or set to <code>0</code> to remove the limit.
@@ -3693,7 +3695,8 @@ By default, a Graphite implementation is provided.
     <property name="Use system DNS resolver" required="N/A">System DNS resolver will be used. For correct work edit
        <code>$JAVA_HOME/jre/lib/security/java.security</code> and add <code>networkaddress.cache.ttl=0</code>
     </property>
-    <property name="Use custom DNS resolver" required="N/A">Custom DNS resolver (from dnsjava library) will be used.</property>
+    <property name="Use custom DNS resolver" required="N/A">Custom DNS resolver (from the <code>dnsjava</code> library) is used.
+    It resolves names against the system hosts file before querying the configured DNS servers.</property>
     <property name="Hostname or IP address" required="No">List of DNS servers to use. If empty, network configuration DNS will used.</property>
     <property name="Add Button" required="N/A">Add an entry to the DNS servers table.</property>
     <property name="Delete Button" required="N/A">Delete the currently selected table entry.</property>
