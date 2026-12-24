@@ -104,10 +104,6 @@ val gatherBinaryLicenses by tasks.registering(GatherLicenseTask::class) {
     // That enables to have "version-independent" MIT license in licenses/slf4j-api, and
     // it would be copied provided the detected license for slf4j-api is MIT.
 
-    overrideLicense("dnsjava:dnsjava:2.1.9") {
-        expectedLicense = SpdxLicense.BSD_2_Clause
-    }
-
     overrideLicense("com.formdev:svgSalamander") {
         // See https://github.com/blackears/svgSalamander/blob/d6b6fe9a8ece7d0e0e7aeb3de82f027a38a6fe25/www/license/license-bsd.txt
         effectiveLicense = SpdxLicense.BSD_3_Clause
