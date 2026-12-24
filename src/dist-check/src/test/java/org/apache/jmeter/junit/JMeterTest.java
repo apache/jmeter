@@ -99,6 +99,7 @@ import org.apache.jorphan.reflect.ClassFinder;
 import org.apache.jorphan.util.JOrphanUtils;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.ExtensionContext;
@@ -272,6 +273,22 @@ public class JMeterTest extends JMeterTestCase {
 
     static final class RunOnEdtExtension implements InvocationInterceptor {
         @Override
+        public void interceptBeforeAllMethod(
+                Invocation<Void> invocation,
+                ReflectiveInvocationContext<Method> invocationContext,
+                ExtensionContext extensionContext) throws Throwable {
+            runOnEdt(invocation::proceed);
+        }
+
+        @Override
+        public void interceptBeforeEachMethod(
+                Invocation<Void> invocation,
+                ReflectiveInvocationContext<Method> invocationContext,
+                ExtensionContext extensionContext) throws Throwable {
+            runOnEdt(invocation::proceed);
+        }
+
+        @Override
         public void interceptTestMethod(
                 Invocation<Void> invocation,
                 ReflectiveInvocationContext<Method> invocationContext,
@@ -286,6 +303,28 @@ public class JMeterTest extends JMeterTestCase {
                 ExtensionContext extensionContext) throws Throwable {
             runOnEdt(invocation::proceed);
         }
+
+        @Override
+        public void interceptAfterEachMethod(
+                Invocation<Void> invocation,
+                ReflectiveInvocationContext<Method> invocationContext,
+                ExtensionContext extensionContext) throws Throwable {
+            runOnEdt(invocation::proceed);
+        }
+
+        @Override
+        public void interceptAfterAllMethod(
+                Invocation<Void> invocation,
+                ReflectiveInvocationContext<Method> invocationContext,
+                ExtensionContext extensionContext) throws Throwable {
+            runOnEdt(invocation::proceed);
+        }
+    }
+
+    @Test
+    void testsRunOnEventDispatchThread() {
+        assertTrue(SwingUtilities.isEventDispatchThread(),
+                "JMeterTest methods should run on the Swing EDT");
     }
 
     @FunctionalInterface
@@ -699,14 +738,15 @@ public class JMeterTest extends JMeterTestCase {
             try {
                 // Construct classes in the AWT thread, as we may have found classes, that
                 // assume to be constructed in the AWT thread.
-                SwingUtilities.invokeAndWait(() -> {
+                runOnEdt(() -> {
                     Object object = instantiateClass(className);
                     if (object != null) {
                         objects.add(object);
                     }
                 });
-            } catch (InvocationTargetException e) {
-                Throwable cause = e.getCause();
+            } catch (InterruptedException e) {
+                throw e;
+            } catch (Throwable cause) {
                 if (cause instanceof IllegalStateException && cause.getMessage().startsWith("Unable to instantiate ")) {
                     cause = cause.getCause();
                 }
