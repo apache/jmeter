@@ -34,6 +34,7 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -47,6 +48,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -97,7 +99,12 @@ import org.apache.jorphan.reflect.ClassFinder;
 import org.apache.jorphan.util.JOrphanUtils;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.extension.ExtensionContext;
+import org.junit.jupiter.api.extension.InvocationInterceptor;
+import org.junit.jupiter.api.extension.ReflectiveInvocationContext;
 import org.junit.jupiter.api.parallel.Isolated;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -109,6 +116,7 @@ import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
 @Isolated("changes default locale")
+@ExtendWith(JMeterTest.RunOnEdtExtension.class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS) // maps must persist across test method executions
 public class JMeterTest extends JMeterTestCase {
     private static final Logger log = LoggerFactory.getLogger(JMeterTest.class);
@@ -127,6 +135,7 @@ public class JMeterTest extends JMeterTestCase {
 
     @BeforeAll
     public static void setLocale() {
+        assertOnEventDispatchThread();
         JMeterUtils.setLocale(TEST_LOCALE);
         Locale.setDefault(TEST_LOCALE);
     }
@@ -134,6 +143,7 @@ public class JMeterTest extends JMeterTestCase {
     // Restore the original Locale
     @AfterAll
     public static void resetLocale() {
+        assertOnEventDispatchThread();
         JMeterUtils.setLocale(DEFAULT_LOCALE);
         Locale.setDefault(DEFAULT_LOCALE);
     }
@@ -258,10 +268,93 @@ public class JMeterTest extends JMeterTestCase {
         List<GuiComponentHolder> components = new ArrayList<>(customGuiComponents());
         for (Object o : getObjects(TestBean.class)) {
             Class<?> c = o.getClass();
-            JMeterGUIComponent item = new TestBeanGUI(c);
-            components.add(new GuiComponentHolder(item));
+            runOnEdt(() -> components.add(new GuiComponentHolder(new TestBeanGUI(c))));
         }
         return components;
+    }
+
+    static final class RunOnEdtExtension implements InvocationInterceptor {
+        @Override
+        public void interceptBeforeAllMethod(
+                Invocation<Void> invocation,
+                ReflectiveInvocationContext<Method> invocationContext,
+                ExtensionContext extensionContext) throws Throwable {
+            runOnEdt(invocation::proceed);
+        }
+
+        @Override
+        public void interceptBeforeEachMethod(
+                Invocation<Void> invocation,
+                ReflectiveInvocationContext<Method> invocationContext,
+                ExtensionContext extensionContext) throws Throwable {
+            runOnEdt(invocation::proceed);
+        }
+
+        @Override
+        public void interceptTestMethod(
+                Invocation<Void> invocation,
+                ReflectiveInvocationContext<Method> invocationContext,
+                ExtensionContext extensionContext) throws Throwable {
+            runOnEdt(invocation::proceed);
+        }
+
+        @Override
+        public void interceptTestTemplateMethod(
+                Invocation<Void> invocation,
+                ReflectiveInvocationContext<Method> invocationContext,
+                ExtensionContext extensionContext) throws Throwable {
+            runOnEdt(invocation::proceed);
+        }
+
+        @Override
+        public void interceptAfterEachMethod(
+                Invocation<Void> invocation,
+                ReflectiveInvocationContext<Method> invocationContext,
+                ExtensionContext extensionContext) throws Throwable {
+            runOnEdt(invocation::proceed);
+        }
+
+        @Override
+        public void interceptAfterAllMethod(
+                Invocation<Void> invocation,
+                ReflectiveInvocationContext<Method> invocationContext,
+                ExtensionContext extensionContext) throws Throwable {
+            runOnEdt(invocation::proceed);
+        }
+    }
+
+    private static void assertOnEventDispatchThread() {
+        assertTrue(SwingUtilities.isEventDispatchThread(),
+                () -> "Expected Swing EDT, actual thread: " + Thread.currentThread().getName());
+    }
+
+    @Test
+    void testsRunOnEventDispatchThread() {
+        assertOnEventDispatchThread();
+    }
+
+    @FunctionalInterface
+    private interface ThrowingRunnable {
+        void run() throws Throwable;
+    }
+
+    private static void runOnEdt(ThrowingRunnable action) throws Throwable {
+        if (SwingUtilities.isEventDispatchThread()) {
+            action.run();
+            return;
+        }
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                action.run();
+            } catch (Throwable t) {
+                failure.set(t);
+            }
+        });
+        Throwable t = failure.get();
+        if (t != null) {
+            throw t;
+        }
     }
 
     /*
@@ -490,6 +583,7 @@ public class JMeterTest extends JMeterTestCase {
     @ParameterizedTest
     @MethodSource("guiComponents")
     public void elementShouldNotBeModifiedWithConfigureModify(GuiComponentHolder componentHolder) {
+        assertOnEventDispatchThread();
         JMeterGUIComponent guiItem = componentHolder.getComponent();
         TestElement expected = guiItem.createTestElement();
         TestElement actual = guiItem.createTestElement();
@@ -651,14 +745,15 @@ public class JMeterTest extends JMeterTestCase {
             try {
                 // Construct classes in the AWT thread, as we may have found classes, that
                 // assume to be constructed in the AWT thread.
-                SwingUtilities.invokeAndWait(() -> {
+                runOnEdt(() -> {
                     Object object = instantiateClass(className);
                     if (object != null) {
                         objects.add(object);
                     }
                 });
-            } catch (InvocationTargetException e) {
-                Throwable cause = e.getCause();
+            } catch (InterruptedException e) {
+                throw e;
+            } catch (Throwable cause) {
                 if (cause instanceof IllegalStateException && cause.getMessage().startsWith("Unable to instantiate ")) {
                     cause = cause.getCause();
                 }
