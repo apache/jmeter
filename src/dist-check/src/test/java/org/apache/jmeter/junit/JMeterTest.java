@@ -135,6 +135,7 @@ public class JMeterTest extends JMeterTestCase {
 
     @BeforeAll
     public static void setLocale() {
+        assertOnEventDispatchThread();
         JMeterUtils.setLocale(TEST_LOCALE);
         Locale.setDefault(TEST_LOCALE);
     }
@@ -142,6 +143,7 @@ public class JMeterTest extends JMeterTestCase {
     // Restore the original Locale
     @AfterAll
     public static void resetLocale() {
+        assertOnEventDispatchThread();
         JMeterUtils.setLocale(DEFAULT_LOCALE);
         Locale.setDefault(DEFAULT_LOCALE);
     }
@@ -321,10 +323,14 @@ public class JMeterTest extends JMeterTestCase {
         }
     }
 
+    private static void assertOnEventDispatchThread() {
+        assertTrue(SwingUtilities.isEventDispatchThread(),
+                () -> "Expected Swing EDT, actual thread: " + Thread.currentThread().getName());
+    }
+
     @Test
     void testsRunOnEventDispatchThread() {
-        assertTrue(SwingUtilities.isEventDispatchThread(),
-                "JMeterTest methods should run on the Swing EDT");
+        assertOnEventDispatchThread();
     }
 
     @FunctionalInterface
@@ -578,6 +584,7 @@ public class JMeterTest extends JMeterTestCase {
     @ParameterizedTest
     @MethodSource("guiComponents")
     public void elementShouldNotBeModifiedWithConfigureModify(GuiComponentHolder componentHolder) {
+        assertOnEventDispatchThread();
         JMeterGUIComponent guiItem = componentHolder.getComponent();
         TestElement expected = guiItem.createTestElement();
         TestElement actual = guiItem.createTestElement();
