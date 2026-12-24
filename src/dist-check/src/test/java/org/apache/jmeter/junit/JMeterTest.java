@@ -34,6 +34,7 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -99,6 +100,10 @@ import org.apache.jorphan.util.StringUtilities;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.extension.ExtensionContext;
+import org.junit.jupiter.api.extension.InvocationInterceptor;
+import org.junit.jupiter.api.extension.ReflectiveInvocationContext;
 import org.junit.jupiter.api.parallel.Isolated;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -110,6 +115,7 @@ import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
 @Isolated("changes default locale")
+@ExtendWith(JMeterTest.RunOnEdtExtension.class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS) // maps must persist across test method executions
 public class JMeterTest extends JMeterTestCase {
     private static final Logger log = LoggerFactory.getLogger(JMeterTest.class);
@@ -264,37 +270,45 @@ public class JMeterTest extends JMeterTestCase {
         return components;
     }
 
-    @FunctionalInterface
-    private interface ThrowingRunnable {
-        void run() throws Exception;
+    static final class RunOnEdtExtension implements InvocationInterceptor {
+        @Override
+        public void interceptTestMethod(
+                Invocation<Void> invocation,
+                ReflectiveInvocationContext<Method> invocationContext,
+                ExtensionContext extensionContext) throws Throwable {
+            runOnEdt(invocation::proceed);
+        }
+
+        @Override
+        public void interceptTestTemplateMethod(
+                Invocation<Void> invocation,
+                ReflectiveInvocationContext<Method> invocationContext,
+                ExtensionContext extensionContext) throws Throwable {
+            runOnEdt(invocation::proceed);
+        }
     }
 
-    private static void runOnEdt(ThrowingRunnable action) throws Exception {
+    @FunctionalInterface
+    private interface ThrowingRunnable {
+        void run() throws Throwable;
+    }
+
+    private static void runOnEdt(ThrowingRunnable action) throws Throwable {
         if (SwingUtilities.isEventDispatchThread()) {
             action.run();
             return;
         }
         AtomicReference<Throwable> failure = new AtomicReference<>();
-        try {
-            SwingUtilities.invokeAndWait(() -> {
-                try {
-                    action.run();
-                } catch (Throwable t) {
-                    failure.set(t);
-                }
-            });
-        } catch (InvocationTargetException e) {
-            failure.set(e.getCause());
-        }
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                action.run();
+            } catch (Throwable t) {
+                failure.set(t);
+            }
+        });
         Throwable t = failure.get();
-        if (t instanceof Error) {
-            throw (Error) t;
-        }
-        if (t instanceof Exception) {
-            throw (Exception) t;
-        }
         if (t != null) {
-            throw new RuntimeException(t);
+            throw t;
         }
     }
 
@@ -304,31 +318,29 @@ public class JMeterTest extends JMeterTestCase {
     @ParameterizedTest
     @MethodSource("guiComponents")
     public void runGUITitle(GuiComponentHolder componentHolder) throws Exception {
-        runOnEdt(() -> {
-            JMeterGUIComponent guiItem = componentHolder.getComponent();
-            if (!guiTitles.isEmpty()) {
-                String title = guiItem.getDocAnchor();
-                boolean ct = guiTitles.containsKey(title);
-                if (ct) {
-                    guiTitles.put(title, true);// So we can detect extra entries
-                }
-                String name = guiItem.getClass().getName();
-                if (// Is this a work in progress or an internal GUI component?
-                    StringUtilities.isNotEmpty(title) // Will be "" for internal components
-                    && !title.toUpperCase(Locale.ENGLISH).contains("(ALPHA")
-                    && !title.toUpperCase(Locale.ENGLISH).contains("(BETA")
-                    && !title.toUpperCase(Locale.ENGLISH).contains("(DEPRECATED")
-                    && !title.matches("Example\\d+") // Skip the example samplers ...
-                    && !name.startsWith("org.apache.jmeter.examples."))
-                {// No, not a work in progress ...
-                    String s = "component_reference.xml needs '" + title + "' anchor for " + name;
-                    if (!ct) {
-                        log.warn(s); // Record in log as well
-                    }
-                    assertTrue(ct, s);
-                }
+        JMeterGUIComponent guiItem = componentHolder.getComponent();
+        if (!guiTitles.isEmpty()) {
+            String title = guiItem.getDocAnchor();
+            boolean ct = guiTitles.containsKey(title);
+            if (ct) {
+                guiTitles.put(title, true);// So we can detect extra entries
             }
-        });
+            String name = guiItem.getClass().getName();
+            if (// Is this a work in progress or an internal GUI component?
+                StringUtilities.isNotEmpty(title) // Will be "" for internal components
+                && !title.toUpperCase(Locale.ENGLISH).contains("(ALPHA")
+                && !title.toUpperCase(Locale.ENGLISH).contains("(BETA")
+                && !title.toUpperCase(Locale.ENGLISH).contains("(DEPRECATED")
+                && !title.matches("Example\\d+") // Skip the example samplers ...
+                && !name.startsWith("org.apache.jmeter.examples."))
+            {// No, not a work in progress ...
+                String s = "component_reference.xml needs '" + title + "' anchor for " + name;
+                if (!ct) {
+                    log.warn(s); // Record in log as well
+                }
+                assertTrue(ct, s);
+            }
+        }
     }
 
     /**
@@ -337,26 +349,24 @@ public class JMeterTest extends JMeterTestCase {
     @ParameterizedTest
     @MethodSource("guiComponents")
     public void GUIComponents1(GuiComponentHolder componentHolder) throws Exception {
-        runOnEdt(() -> {
-            JMeterGUIComponent guiItem = componentHolder.getComponent();
-            String name = componentHolder.toString();
+        JMeterGUIComponent guiItem = componentHolder.getComponent();
+        String name = componentHolder.toString();
 
-            if (guiItem.getClass().getName().startsWith("org.apache.jmeter.examples.")){
-                return;
+        if (guiItem.getClass().getName().startsWith("org.apache.jmeter.examples.")){
+            return;
+        }
+        if (guiItem.getClass() != TestBeanGUI.class) {
+            try {
+                String label = guiItem.getLabelResource();
+                assertNotNull(label, () -> "Label should not be null for " + name);
+                assertFalse(label.isEmpty(), () -> "Label should not be empty for " + name);
+                assertFalse(JMeterUtils.getResString(
+                        label).startsWith(JMeterUtils.RES_KEY_PFX), () -> "'" + label + "' should be in resource file for " + name);
+            } catch (UnsupportedOperationException uoe) {
+                log.warn("Class has not yet implemented getLabelResource {}", name);
             }
-            if (guiItem.getClass() != TestBeanGUI.class) {
-                try {
-                    String label = guiItem.getLabelResource();
-                    assertNotNull(label, () -> "Label should not be null for " + name);
-                    assertFalse(label.isEmpty(), () -> "Label should not be empty for " + name);
-                    assertFalse(JMeterUtils.getResString(
-                            label).startsWith(JMeterUtils.RES_KEY_PFX), () -> "'" + label + "' should be in resource file for " + name);
-                } catch (UnsupportedOperationException uoe) {
-                    log.warn("Class has not yet implemented getLabelResource {}", name);
-                }
-            }
-            checkElementAlias(guiItem);
-        });
+        }
+        checkElementAlias(guiItem);
     }
 
     /**
@@ -365,44 +375,42 @@ public class JMeterTest extends JMeterTestCase {
     @ParameterizedTest
     @MethodSource("guiComponents")
     public void GUIComponents2(GuiComponentHolder componentHolder) throws Exception {
-        runOnEdt(() -> {
-            JMeterGUIComponent guiItem = componentHolder.getComponent();
-            String name = guiItem.getClass().getName();
+        JMeterGUIComponent guiItem = componentHolder.getComponent();
+        String name = guiItem.getClass().getName();
 
-            // TODO these assertions should be separate tests
+        // TODO these assertions should be separate tests
 
-            TestElement el = guiItem.createTestElement();
-            assertNotNull(el, name + ".createTestElement should be non-null ");
-            assertEquals(name, el.getPropertyAsString(TestElement.GUI_CLASS), "GUI-CLASS: Failed on " + name);
+        TestElement el = guiItem.createTestElement();
+        assertNotNull(el, name + ".createTestElement should be non-null ");
+        assertEquals(name, el.getPropertyAsString(TestElement.GUI_CLASS), "GUI-CLASS: Failed on " + name);
 
-            assertEquals(guiItem.getName(), el.getName(), () -> "NAME: Failed on " + name);
-            if (StringUtilities.isEmpty(el.getName())) {
-                fail("Name of the element must not be blank. Gui class " + name + ", element class " + el.getClass().getName());
-            }
-            assertEquals(el.getClass().getName(), el
-                    .getPropertyAsString(TestElement.TEST_CLASS), "TEST-CLASS: Failed on " + name);
-            if (guiItem.getClass() != TestFragmentControllerGui.class) {
-                assertTrue(el.isEnabled(), "Should be enabled by default: " + name);
-            }
-            TestElement el2 = guiItem.createTestElement();
-            el.setName("hey, new name!:");
-            el.setProperty("NOT", "Shouldn't be here");
-            if (!(guiItem instanceof UnsharedComponent)) {
-                assertEquals("", el2.getPropertyAsString("NOT"), () -> "SHARED: Failed on " + name);
-            }
-            log.debug("Saving element: {}", el.getClass());
-            ByteArrayOutputStream bos = new ByteArrayOutputStream();
-            SaveService.saveElement(el, bos);
-            ByteArrayInputStream bis = new ByteArrayInputStream(bos.toByteArray());
-            bos.close();
-            el = (TestElement) SaveService.loadElement(bis);
-            bis.close();
-            assertNotNull(el, "Load element failed on: "+name);
-            guiItem.configure(el);
-            assertEquals(el.getName(), guiItem.getName(), () -> "CONFIGURE-TEST: Failed on " + name);
-            guiItem.modifyTestElement(el2);
-            assertEquals("hey, new name!:", el2.getName(), () -> "Modify Test: Failed on " + name);
-        });
+        assertEquals(guiItem.getName(), el.getName(), () -> "NAME: Failed on " + name);
+        if (StringUtilities.isEmpty(el.getName())) {
+            fail("Name of the element must not be blank. Gui class " + name + ", element class " + el.getClass().getName());
+        }
+        assertEquals(el.getClass().getName(), el
+                .getPropertyAsString(TestElement.TEST_CLASS), "TEST-CLASS: Failed on " + name);
+        if (guiItem.getClass() != TestFragmentControllerGui.class) {
+            assertTrue(el.isEnabled(), "Should be enabled by default: " + name);
+        }
+        TestElement el2 = guiItem.createTestElement();
+        el.setName("hey, new name!:");
+        el.setProperty("NOT", "Shouldn't be here");
+        if (!(guiItem instanceof UnsharedComponent)) {
+            assertEquals("", el2.getPropertyAsString("NOT"), () -> "SHARED: Failed on " + name);
+        }
+        log.debug("Saving element: {}", el.getClass());
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        SaveService.saveElement(el, bos);
+        ByteArrayInputStream bis = new ByteArrayInputStream(bos.toByteArray());
+        bos.close();
+        el = (TestElement) SaveService.loadElement(bis);
+        bis.close();
+        assertNotNull(el, "Load element failed on: "+name);
+        guiItem.configure(el);
+        assertEquals(el.getName(), guiItem.getName(), () -> "CONFIGURE-TEST: Failed on " + name);
+        guiItem.modifyTestElement(el2);
+        assertEquals("hey, new name!:", el2.getName(), () -> "Modify Test: Failed on " + name);
     }
 
     private static final Set<PropertyDescriptor<?, ?>> IGNORED_PROPERTIES = new HashSet<>();
@@ -438,139 +446,133 @@ public class JMeterTest extends JMeterTestCase {
      */
     @ParameterizedTest
     @MethodSource("customGuiComponents")
-    public void allPropertiesAreStoredInUI(GuiComponentHolder componentHolder) throws Exception {
-        runOnEdt(() -> {
-            JMeterGUIComponent guiItem = componentHolder.getComponent();
-            assumeFalse(
-                    improperlyUsesUiPlaceholders(guiItem.getClass()),
-                    () -> "UI " + componentHolder + " does not use placeholders properly, so the test is skipped");
-            assumeFalse(guiItem.getClass() == JMSSamplerGui.class,
-                    "JMSSamplerGui does not seem to use default values vs placeholders properly");
-            assumeFalse(guiItem.getClass() == AjpSamplerGui.class,
-                    "AjpSamplerGui hides some fields from HTTP (e.g. proxy), so we skip testing AJP");
-            TestElement el = guiItem.createTestElement();
-            TestElementSchema schema = el.getSchema();
-            // UI might set properties in a different order which makes it harder to compare
-            Collection<PropertyDescriptor<?, ?>> properties = schema.getProperties().values();
-            for (PropertyDescriptor<?, ?> property : properties) {
-                if (IGNORED_PROPERTIES.contains(property)) {
-                    continue;
-                }
-                if (property instanceof CollectionPropertyDescriptor || property instanceof TestElementPropertyDescriptor) {
-                    continue;
-                }
-                if (guiItem.getClass() == NamePanel.class && property.equals(TestElementSchema.INSTANCE.getComments())) {
-                    // NamePanel does not configure description
-                    continue;
-                }
-                if ((guiItem.getClass() == SetupThreadGroupGui.class || guiItem.getClass() == PostThreadGroupGui.class) &&
-                        property.equals(ThreadGroupSchema.INSTANCE.getDelayedStart())) {
-                    // Setup and Post thread groups do not show "delay thread creation" checkbox
-                    continue;
-                }
-                if (guiItem.getClass() == OpenModelThreadGroupGui.class && (
-                        property.equals(ThreadGroupSchema.INSTANCE.getNumThreads()) ||
-                                property.equals(ThreadGroupSchema.INSTANCE.getSameUserOnNextIteration()))) {
-                    continue;
-                }
-                el.set(property, "${test_" + property.getName() + "}");
+    public void allPropertiesAreStoredInUI(GuiComponentHolder componentHolder) {
+        JMeterGUIComponent guiItem = componentHolder.getComponent();
+        assumeFalse(
+                improperlyUsesUiPlaceholders(guiItem.getClass()),
+                () -> "UI " + componentHolder + " does not use placeholders properly, so the test is skipped");
+        assumeFalse(guiItem.getClass() == JMSSamplerGui.class,
+                "JMSSamplerGui does not seem to use default values vs placeholders properly");
+        assumeFalse(guiItem.getClass() == AjpSamplerGui.class,
+                "AjpSamplerGui hides some fields from HTTP (e.g. proxy), so we skip testing AJP");
+        TestElement el = guiItem.createTestElement();
+        TestElementSchema schema = el.getSchema();
+        // UI might set properties in a different order which makes it harder to compare
+        Collection<PropertyDescriptor<?, ?>> properties = schema.getProperties().values();
+        for (PropertyDescriptor<?, ?> property : properties) {
+            if (IGNORED_PROPERTIES.contains(property)) {
+                continue;
             }
-            // Configure UI with the modified properties
-            guiItem.configure(el);
-            // Assign the values from the UI to another element
-            TestElement el2 = guiItem.createTestElement();
-            guiItem.modifyTestElement(el2);
+            if (property instanceof CollectionPropertyDescriptor || property instanceof TestElementPropertyDescriptor) {
+                continue;
+            }
+            if (guiItem.getClass() == NamePanel.class && property.equals(TestElementSchema.INSTANCE.getComments())) {
+                // NamePanel does not configure description
+                continue;
+            }
+            if ((guiItem.getClass() == SetupThreadGroupGui.class || guiItem.getClass() == PostThreadGroupGui.class) &&
+                    property.equals(ThreadGroupSchema.INSTANCE.getDelayedStart())) {
+                // Setup and Post thread groups do not show "delay thread creation" checkbox
+                continue;
+            }
+            if (guiItem.getClass() == OpenModelThreadGroupGui.class && (
+                    property.equals(ThreadGroupSchema.INSTANCE.getNumThreads()) ||
+                            property.equals(ThreadGroupSchema.INSTANCE.getSameUserOnNextIteration()))) {
+                continue;
+            }
+            el.set(property, "${test_" + property.getName() + "}");
+        }
+        // Configure UI with the modified properties
+        guiItem.configure(el);
+        // Assign the values from the UI to another element
+        TestElement el2 = guiItem.createTestElement();
+        guiItem.modifyTestElement(el2);
 
-            // Remove all ignored properties
-            for (PropertyDescriptor<?, ?> property : IGNORED_PROPERTIES) {
-                if (property.equals(TestElementSchema.INSTANCE.getGuiClass())) {
-                    continue;
-                }
-                el.removeProperty(property);
-                el2.removeProperty(property);
+        // Remove all ignored properties
+        for (PropertyDescriptor<?, ?> property : IGNORED_PROPERTIES) {
+            if (property.equals(TestElementSchema.INSTANCE.getGuiClass())) {
+                continue;
             }
-            if (guiItem.getClass() == GraphQLHTTPSamplerGui.class) {
-                el.removeProperty(HTTPSamplerBaseSchema.INSTANCE.getArguments());
-                el2.removeProperty(HTTPSamplerBaseSchema.INSTANCE.getArguments());
-                el.removeProperty(HTTPSamplerBaseSchema.INSTANCE.getUseBrowserCompatibleMultipart());
-                el2.removeProperty(HTTPSamplerBaseSchema.INSTANCE.getUseBrowserCompatibleMultipart());
-                el.removeProperty(HTTPSamplerBaseSchema.INSTANCE.getUseMultipartPost());
-                el2.removeProperty(HTTPSamplerBaseSchema.INSTANCE.getUseMultipartPost());
-            }
+            el.removeProperty(property);
+            el2.removeProperty(property);
+        }
+        if (guiItem.getClass() == GraphQLHTTPSamplerGui.class) {
+            el.removeProperty(HTTPSamplerBaseSchema.INSTANCE.getArguments());
+            el2.removeProperty(HTTPSamplerBaseSchema.INSTANCE.getArguments());
+            el.removeProperty(HTTPSamplerBaseSchema.INSTANCE.getUseBrowserCompatibleMultipart());
+            el2.removeProperty(HTTPSamplerBaseSchema.INSTANCE.getUseBrowserCompatibleMultipart());
+            el.removeProperty(HTTPSamplerBaseSchema.INSTANCE.getUseMultipartPost());
+            el2.removeProperty(HTTPSamplerBaseSchema.INSTANCE.getUseMultipartPost());
+        }
 
-            compareAllProperties(el, el2,
-                    () -> "GUI element " + componentHolder + " be able to pass all the properties to a different TestElement");
-        });
+        compareAllProperties(el, el2,
+                () -> "GUI element " + componentHolder + " be able to pass all the properties to a different TestElement");
     }
 
     @ParameterizedTest
     @MethodSource("guiComponents")
-    public void propertiesShouldNotBeInitializedToNullValues(GuiComponentHolder componentHolder) throws Exception {
-        runOnEdt(() -> {
-            JMeterGUIComponent guiItem = componentHolder.getComponent();
-            TestElement el = guiItem.createTestElement();
+    public void propertiesShouldNotBeInitializedToNullValues(GuiComponentHolder componentHolder) {
+        JMeterGUIComponent guiItem = componentHolder.getComponent();
+        TestElement el = guiItem.createTestElement();
 
-            assertFalse(
-                    StringUtilities.isEmpty(el.getName()),
-                    () -> "Name should be non-blank for element " + componentHolder);
-            PropertyIterator it = el.propertyIterator();
-            while (it.hasNext()) {
-                JMeterProperty property = it.next();
-                if (property.getObjectValue() == null) {
-                    fail("Property " + property.getName() + " is initialized with NULL OBJECT value in " +
-                            " test element " + el + " created with " + guiItem + ".createTestElement() " +
-                            "Please refrain from that since null properties consume memory, and they will be " +
-                            "removed when saving and loading the plan anyway");
-                }
-                if (property.getStringValue() == null) {
-                    fail("Property " + property.getName() + " is initialized with NULL STRING value in " +
-                            " test element " + el + " created with " + guiItem + ".createTestElement() " +
-                            "Please refrain from that since null properties consume memory, and they will be " +
-                            "removed when saving and loading the plan anyway");
-                }
+        assertFalse(
+                StringUtilities.isEmpty(el.getName()),
+                () -> "Name should be non-blank for element " + componentHolder);
+        PropertyIterator it = el.propertyIterator();
+        while (it.hasNext()) {
+            JMeterProperty property = it.next();
+            if (property.getObjectValue() == null) {
+                fail("Property " + property.getName() + " is initialized with NULL OBJECT value in " +
+                        " test element " + el + " created with " + guiItem + ".createTestElement() " +
+                        "Please refrain from that since null properties consume memory, and they will be " +
+                        "removed when saving and loading the plan anyway");
             }
-        });
+            if (property.getStringValue() == null) {
+                fail("Property " + property.getName() + " is initialized with NULL STRING value in " +
+                        " test element " + el + " created with " + guiItem + ".createTestElement() " +
+                        "Please refrain from that since null properties consume memory, and they will be " +
+                        "removed when saving and loading the plan anyway");
+            }
+        }
     }
 
     @ParameterizedTest
     @MethodSource("guiComponents")
-    public void elementShouldNotBeModifiedWithConfigureModify(GuiComponentHolder componentHolder) throws Exception {
-        runOnEdt(() -> {
-            JMeterGUIComponent guiItem = componentHolder.getComponent();
-            TestElement expected = guiItem.createTestElement();
-            TestElement actual = guiItem.createTestElement();
-            guiItem.configure(actual);
-            if (!Objects.equals(expected, actual)) {
-                boolean breakpointForDebugging = Objects.equals(expected, actual);
-                String expectedStr = new DslPrinterTraverser(DslPrinterTraverser.DetailLevel.ALL).append(expected).toString();
-                String actualStr = new DslPrinterTraverser(DslPrinterTraverser.DetailLevel.ALL).append(actual).toString();
-                assertEquals(
-                        expectedStr,
-                        actualStr,
-                        () -> "TestElement should not be modified by " + guiItem.getClass().getName() + ".configure(element)"
-                );
+    public void elementShouldNotBeModifiedWithConfigureModify(GuiComponentHolder componentHolder) {
+        JMeterGUIComponent guiItem = componentHolder.getComponent();
+        TestElement expected = guiItem.createTestElement();
+        TestElement actual = guiItem.createTestElement();
+        guiItem.configure(actual);
+        if (!Objects.equals(expected, actual)) {
+            boolean breakpointForDebugging = Objects.equals(expected, actual);
+            String expectedStr = new DslPrinterTraverser(DslPrinterTraverser.DetailLevel.ALL).append(expected).toString();
+            String actualStr = new DslPrinterTraverser(DslPrinterTraverser.DetailLevel.ALL).append(actual).toString();
+            assertEquals(
+                    expectedStr,
+                    actualStr,
+                    () -> "TestElement should not be modified by " + guiItem.getClass().getName() + ".configure(element)"
+            );
+        }
+        guiItem.modifyTestElement(actual);
+        if (guiItem.getClass() == GraphQLHTTPSamplerGui.class) {
+            // GraphQL sampler computes its arguments, so we don't compare them
+            // See org.apache.jmeter.protocol.http.config.gui.GraphQLUrlConfigGui.modifyTestElement
+            expected.removeProperty(HTTPSamplerBaseSchema.INSTANCE.getArguments());
+            actual.removeProperty(HTTPSamplerBaseSchema.INSTANCE.getArguments());
+        }
+        if (!Objects.equals(expected, actual)) {
+            if (improperlyUsesUiPlaceholders(guiItem.getClass())) {
+                return;
             }
-            guiItem.modifyTestElement(actual);
-            if (guiItem.getClass() == GraphQLHTTPSamplerGui.class) {
-                // GraphQL sampler computes its arguments, so we don't compare them
-                // See org.apache.jmeter.protocol.http.config.gui.GraphQLUrlConfigGui.modifyTestElement
-                expected.removeProperty(HTTPSamplerBaseSchema.INSTANCE.getArguments());
-                actual.removeProperty(HTTPSamplerBaseSchema.INSTANCE.getArguments());
-            }
-            if (!Objects.equals(expected, actual)) {
-                if (improperlyUsesUiPlaceholders(guiItem.getClass())) {
-                    return;
-                }
-                boolean breakpointForDebugging = Objects.equals(expected, actual);
-                String expectedStr = new DslPrinterTraverser(DslPrinterTraverser.DetailLevel.ALL).append(expected).toString();
-                String actualStr = new DslPrinterTraverser(DslPrinterTraverser.DetailLevel.ALL).append(actual).toString();
-                assertEquals(
-                        expectedStr,
-                        actualStr,
-                        () -> "TestElement should not be modified by " + guiItem.getClass().getName() + ".configure(element); gui.modifyTestElement(element)"
-                );
-            }
-        });
+            boolean breakpointForDebugging = Objects.equals(expected, actual);
+            String expectedStr = new DslPrinterTraverser(DslPrinterTraverser.DetailLevel.ALL).append(expected).toString();
+            String actualStr = new DslPrinterTraverser(DslPrinterTraverser.DetailLevel.ALL).append(actual).toString();
+            assertEquals(
+                    expectedStr,
+                    actualStr,
+                    () -> "TestElement should not be modified by " + guiItem.getClass().getName() + ".configure(element); gui.modifyTestElement(element)"
+            );
+        }
     }
 
     private static boolean improperlyUsesUiPlaceholders(Class<? extends JMeterGUIComponent> klass) {
