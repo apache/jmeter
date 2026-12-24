@@ -60,5 +60,20 @@
     Committers should read a <a href="https://www.apache.org/security/committers.html">more detailed description of the process</a>. Reporters of security vulnerabilities may also find it useful.
   </p>
 </section>
+<section name="Vulnerability Exploitability eXchange (VEX)">
+  <p>
+    Where a third-party dependency in a JMeter release triggers automated scanner alerts for a CVE
+    that is not reachable in the default JMeter binary distribution, we publish machine-readable
+    <a href="https://openvex.dev/">OpenVEX</a> statements:
+  </p>
+  <ul>
+    <li>
+      JMeter 5.6.4:
+      <a href="./security/vex/apache-jmeter-5.6.4.openvex.json"><code>apache-jmeter-5.6.4.openvex.json</code></a>
+      (documents <code>CVE-2025-66516</code> in <code>org.apache.tika:tika-core:2.9.4</code> as
+      <code>not_affected</code> when running the default distribution without <code>tika-parser-pdf-module</code> / <code>tika-app</code>).
+    </li>
+  </ul>
+</section>
 </body>
 </document>
