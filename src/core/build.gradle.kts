@@ -91,6 +91,9 @@ dependencies {
     implementation("commons-codec:commons-codec") {
         because("DigestUtils")
     }
+    implementation("commons-io:commons-io") {
+        because("FileUtils, FilenameUtils, BOMInputStream")
+    }
     runtimeOnly("commons-collections:commons-collections") {
         because("Compatibility for old plugins")
     }
