@@ -1,0 +1,40 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://jmeter.apache.org/security/vex/apache-jmeter-5.6.4.openvex.json",
+  "author": "Apache JMeter Project (https://jmeter.apache.org)",
+  "role": "upstream_vendor",
+  "timestamp": "2026-12-26T00:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "CVE-2025-66516",
+        "description": "Critical XXE in Apache Tika tika-core, tika-parser-pdf-module, and tika-parsers when parsing crafted XFA inside a PDF",
+        "aliases": [
+          "GHSA-f58c-gq56-vjjf"
+        ]
+      },
+      "products": [
+        {
+          "@id": "pkg:maven/org.apache.jmeter/ApacheJMeter_core@5.6.4",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/org.apache.tika/tika-core@2.9.4"
+            }
+          ]
+        },
+        {
+          "@id": "pkg:maven/org.apache.jmeter/ApacheJMeter_http@5.6.4",
+          "subcomponents": [
+            {
+              "@id": "pkg:maven/org.apache.tika/tika-core@2.9.4"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Apache JMeter 5.6.4 ships org.apache.tika:tika-core:2.9.4 (Tika 3.2.2+ requires Java 11), which contains the vulnerable code. That code is reached when a Tika PDF parser processes a PDF with XFA content, and the default binary distribution ships no Tika PDF parser. This statement no longer applies if tika-app or tika-parsers 1.13 to 1.28.5, tika-app 2.0.0 to 3.2.1, or any version of tika-parser-pdf-module is added to the classpath, for example in lib/ to enable the Document view, extractors or assertions."
+    }
+  ]
+}

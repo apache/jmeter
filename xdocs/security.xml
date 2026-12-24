@@ -60,5 +60,24 @@
     Committers should read a <a href="https://www.apache.org/security/committers.html">more detailed description of the process</a>. Reporters of security vulnerabilities may also find it useful.
   </p>
 </section>
+<section name="Vulnerability Exploitability eXchange (VEX)">
+  <p>
+    Where a third-party dependency in a JMeter release triggers automated scanner alerts for a CVE
+    that is not reachable in the default JMeter binary distribution, we publish machine-readable
+    <a href="https://openvex.dev/">OpenVEX</a> statements:
+  </p>
+  <ul>
+    <li>
+      JMeter 5.6.4:
+      <a href="https://jmeter.apache.org/security/vex/apache-jmeter-5.6.4.openvex.json"><code>apache-jmeter-5.6.4.openvex.json</code></a>.
+      Marks <code>CVE-2025-66516</code> in <code>org.apache.tika:tika-core:2.9.4</code> as <code>not_affected</code>
+      in the default distribution. The bundled <code>tika-core</code> jar contains the vulnerable code, which is
+      reached only when a Tika PDF parser processes a PDF with XFA content, and the default distribution ships no
+      Tika PDF parser. This statement does not apply if <code>tika-app</code> or <code>tika-parsers</code> 1.13 to
+      1.28.5, <code>tika-app</code> 2.0.0 to 3.2.1, or any version of <code>tika-parser-pdf-module</code> is added to
+      the classpath, for example in <code>lib/</code> for the Document view, extractors, or assertions.
+    </li>
+  </ul>
+</section>
 </body>
 </document>
