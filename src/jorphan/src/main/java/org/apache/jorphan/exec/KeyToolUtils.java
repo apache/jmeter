@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeoutException;
+import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -60,6 +61,7 @@ public class KeyToolUtils {
 
     private static final String ROOTCA_ALIAS = ":root_ca:";  // $NON-NLS-1$
     private static final String INTERMEDIATE_CA_ALIAS = ":intermediate_ca:";  // $NON-NLS-1$
+    private static final Pattern DIGITS_AND_DOTS = Pattern.compile("[0-9.]+"); // $NON-NLS-1$
 
 
     /**
@@ -323,12 +325,15 @@ public class KeyToolUtils {
     /**
      * The SAN (subject alternative name) includes the IP address or hostname of the service, but the types
      * are different for IP address and hostname.
+     * <p>
+     * A hostname may start with a digit (RFC 1123), so the first character does not tell the two apart.
+     * An IPv4 address consists of digits and dots only, and only an IPv6 address contains a colon.
      *
      * @param subject name of the host or its IP address
      * @return prefixed extension
      */
     private static String chooseExtension(String subject) {
-        if (!subject.isEmpty() && Character.isDigit(subject.charAt(0))) {
+        if (subject.contains(":") || DIGITS_AND_DOTS.matcher(subject).matches()) {
             return "ip:" + subject;
         }
         return "dns:" + subject;

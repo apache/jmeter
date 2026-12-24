@@ -22,8 +22,11 @@ import static org.junit.jupiter.api.Assertions.fail;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.security.KeyStore;
+import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.apache.jorphan.util.JOrphanUtils;
 import org.junit.jupiter.api.Assertions;
@@ -32,6 +35,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 @Execution(ExecutionMode.SAME_THREAD)
 public class TestKeyToolUtils {
@@ -72,6 +77,25 @@ public class TestKeyToolUtils {
     @Test
     public void testDNSNameBasedCert() throws Exception {
         KeyToolUtils.generateHostCert(keystore, password, "www.example.invalid", validity);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            // subject, GeneralName type from RFC 5280: 2 is dNSName, 7 is iPAddress
+            "10.1.2.4, 7",
+            "fd00::1, 7",
+            "1test.example.invalid, 2",
+            "1.example.invalid, 2",
+    })
+    public void testSubjectAlternativeNameType(String subject, int expectedType) throws Exception {
+        KeyToolUtils.generateHostCert(keystore, password, subject, validity);
+
+        KeyStore store = KeyStore.getInstance(keystore, password.toCharArray());
+        X509Certificate cert = (X509Certificate) store.getCertificate(subject);
+        List<?> types = cert.getSubjectAlternativeNames().stream()
+                .map(name -> name.get(0))
+                .collect(Collectors.toList());
+        Assertions.assertEquals(List.of(expectedType), types);
     }
 
 }
