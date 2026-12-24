@@ -2,10 +2,16 @@ name: Validate Renovate Config
 
 on:
   push:
+    branches:
+      - master
+      - 'release/**'
     paths:
       - renovate.json
       - .github/workflows/renovate-config-lint.yaml
   pull_request:
+    branches:
+      - master
+      - 'release/**'
     paths:
       - renovate.json
       - .github/workflows/renovate-config-lint.yaml
