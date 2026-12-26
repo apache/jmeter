@@ -208,6 +208,11 @@ Summary
     <li><pr>6959</pr><issue>5724</issue>InfluxDB Backend Listener: the cumulated <code>all</code> metrics now report avg, min and max response times of all samples instead of only successful ones. Contributed by NaveenKumar Namachivayam (github.com/QAInsights)</li>
   </ul>
 
+  <h3>Functions</h3>
+  <ul>
+    <li><pr>6975</pr><code>__timeShift</code> shifts the given date, instead of silently using the current time, when the date has milliseconds, an hour with AM/PM, an hour in the 1-24 format (<code>kk</code>), or a year in the <code>uuuu</code> format. Contributed by Vu Tien Trinh (github.com/vutientrinh)</li>
+  </ul>
+
  <!--  =================== Thanks =================== -->
 
 <ch_section>Thanks</ch_section>
@@ -228,6 +233,7 @@ Summary
   <li>Duy Huynh (github.com/duyhnynh)</li>
   <li>David Boxall (github.com/DavBox)</li>
   <li>Krishnamoorthy Thirunavukkarasu (github.com/gtkrish85)</li>
+  <li>Vu Tien Trinh (github.com/vutientrinh)</li>
 </ul>
 <p>We also thank bug reporters who helped us improve JMeter.</p>
 <ul>
