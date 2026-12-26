@@ -25,6 +25,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -43,6 +44,9 @@ import org.apache.jmeter.threads.JMeterVariables;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class TestTimeShiftFunction extends JMeterTestCase {
 
@@ -234,4 +238,62 @@ class TestTimeShiftFunction extends JMeterTestCase {
         assertEquals("2017-Juli-02", value);
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '"', value = {
+            "yyyy-MM-dd HH:mm:ss.SSS      | 2025-06-15 14:30:15.123       | PT1H | 2025-06-15 15:30:15.123",
+            "yyyy-MM-dd'T'HH:mm:ss.SSSXXX | 2025-06-15T14:30:15.123+02:00 | PT1H | 2025-06-15T15:30:15.123+02:00",
+            "yyyyMMddHHmmssSSS            | 20250615143015123             | PT1H | 20250615153015123",
+            "yyyy-MM-dd hh:mm a           | 2025-06-15 02:30 PM           | PT1H | 2025-06-15 03:30 PM",
+            "yyyy-MM-dd hh:mm a           | 2025-06-15 02:30 AM           | PT1H | 2025-06-15 03:30 AM",
+            "yyyy-MM-dd KK:mm a           | 2025-06-15 02:30 PM           | PT1H | 2025-06-15 03:30 PM",
+            "yyyy-MM-dd kk:mm             | 2025-06-15 14:30              | PT1H | 2025-06-15 15:30",
+            "uuuu-MM-dd                   | 2025-06-15                    | P1D  | 2025-06-16",
+    })
+    void testDateIsNotOverriddenByDefaults(String format, String date, String shift, String expected) throws Exception {
+        function.setParameters(makeParams(format, date, shift, "en_US", ""));
+        assertEquals(expected, function.execute(result, null));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '"', value = {
+            "yyyy-MM-dd               | 2025-06-15                | PT23H59M | 2025-06-15",
+            "yyyy                     | 2025                      | P365D    | 2026",
+            "dd/MM                    | 15/06                     | P1D      | 16/06",
+            // 02-29 becomes 02-28 when the current year is not a leap year
+            "MM-dd                    | 02-29                     | P1D      | 03-01",
+            "HH:mm                    | 14:30                     | PT1H     | 15:30",
+            "HH:mm                    | 24:00                     | PT1H     | 01:00",
+            "yyyy-MM-dd kk:mm         | 2025-06-15 24:00          | PT1H     | 2025-06-15 01:00",
+            "yyyy-MM-dd hh:mm a       | 2025-06-15 12:00 AM       | PT1H     | 2025-06-15 01:00 AM",
+            // Without both the hour and AM/PM, the hour of day still comes from the default
+            "yyyy-MM-dd a             | 2025-06-15 AM             | PT1H     | 2025-06-15 AM",
+            "yyyy-MM-dd hh:mm         | 2025-06-15 12:30          | PT1H     | 2025-06-15 01:30",
+            "yyyy-MM-dd 'h'           | 2025-06-15 h              | P1D      | 2025-06-16 h",
+            "yyyy-MM-dd'T'HH:mm:ssXXX | 2025-06-15T14:30:15+02:00 | PT1H     | 2025-06-15T15:30:15+02:00",
+    })
+    void testMissingFieldsUseDefaults(String format, String date, String shift, String expected) throws Exception {
+        function.setParameters(makeParams(format, date, shift, "en_US", ""));
+        assertEquals(expected, function.execute(result, null));
+    }
+
+    @Test
+    void testOptionalTime() throws Exception {
+        function.setParameters(makeParams("yyyy-MM-dd[ hh:mm a]", "${date}", "PT1H", "en_US", ""));
+        vars.put("date", "2025-06-15");
+        assertEquals("2025-06-15 01:00 AM", function.execute(result, null));
+        vars.put("date", "2025-06-15 02:30 PM");
+        assertEquals("2025-06-15 03:30 PM", function.execute(result, null));
+        vars.put("date", "2025-06-15");
+        assertEquals("2025-06-15 01:00 AM", function.execute(result, null));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"not a date", "2025-13-01T00:00:00+02:00", "2025-06-15T14:30:15+99:00"})
+    void testWrongDateToShift(String date) throws Exception {
+        function.setParameters(makeParams("yyyy-MM-dd'T'HH:mm:ssXXX", date, "", "en_US", ""));
+        value = function.execute(result, null);
+        LocalDateTime nowFromFunction = OffsetDateTime.parse(value)
+                .atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime();
+        assertDateEquals(LocalDateTime.now(ZoneId.systemDefault()), nowFromFunction, Duration.ofSeconds(5));
+    }
 }
