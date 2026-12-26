@@ -208,6 +208,11 @@ Summary
     <li><pr>6959</pr><issue>5724</issue>InfluxDB Backend Listener: the cumulated <code>all</code> metrics now report avg, min and max response times of all samples instead of only successful ones. Contributed by NaveenKumar Namachivayam (github.com/QAInsights)</li>
   </ul>
 
+  <h3>Functions</h3>
+  <ul>
+    <li><pr>6963</pr><issue>5723</issue><code>__changeCase</code>: re-enable tests in Turkish (<code>tr_TR</code>) locale and document that case conversion uses <code>Locale.ROOT</code>. Contributed by NaveenKumar Namachivayam (github.com/QAInsights)</li>
+  </ul>
+
  <!--  =================== Thanks =================== -->
 
 <ch_section>Thanks</ch_section>

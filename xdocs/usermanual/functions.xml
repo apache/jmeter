@@ -1707,6 +1707,7 @@ returns:
         <p>The change case function returns a string value which
         case has been changed following a specific mode.
         Result can optionally be saved in a JMeter variable.</p>
+        <p>Case conversion uses the locale-independent root locale (<code>Locale.ROOT</code>).</p>
     </description>
     <properties>
     <property name="String to change case" required="Yes">The String
