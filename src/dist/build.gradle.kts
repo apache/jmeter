@@ -469,6 +469,9 @@ val processSiteXslt by tasks.registering {
 fun CopySpec.siteLayout() {
     // TODO: generate doap_JMeter.rdf
     from("$xdocs/download_jmeter.cgi")
+    from(xdocs) {
+        include("security/vex/**")
+    }
     into("api") {
         javadocs()
     }

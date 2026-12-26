@@ -42,6 +42,7 @@ xdocs/node_modules/**
 xdocs/package.json
 xdocs/package-lock.json
 xdocs/yarn.lock
+xdocs/security/vex/*.json
 # Rat should automatically detect below files as binary, however it fails
 **/*.sxi
 **/*.sxw
