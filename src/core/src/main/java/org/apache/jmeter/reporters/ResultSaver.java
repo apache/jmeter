@@ -211,8 +211,8 @@ public class ResultSaver extends AbstractTestElement implements NoThreadClone, S
      * @return true if we should ignore SampleResult
      */
     private boolean ignoreSampler(SampleResult s) {
-        if(getIgnoreTC() && TransactionController.isFromTransactionController(s)) {
-            return true;
+        if (getIgnoreTC() && s.getSampleType() == SampleResult.SampleType.TRANSACTION) {
+          return true;
         }
         // Should we save the sample?
         return (s.isSuccessful() && getErrorsOnly()) ||

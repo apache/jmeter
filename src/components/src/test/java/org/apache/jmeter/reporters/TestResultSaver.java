@@ -23,6 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 
 import org.apache.jmeter.junit.JMeterTestCase;
 import org.apache.jmeter.samplers.SampleEvent;
@@ -135,5 +137,25 @@ public class TestResultSaver extends JMeterTestCase implements JMeterSerialTest 
 
         resultSaver.testStarted();
         assertEquals("test.unknown", resultSaver.makeFileName(null, true, false));
+    }
+
+    @Test
+    public void testIgnoreTransactionSampleWithCustomResponseMessage() throws IOException {
+      sampleResult.setSampleType(SampleResult.SampleType.TRANSACTION);
+      sampleResult.setResponseMessage("Custom transaction response");
+
+      resultSaver.setIgnoreTC(true);
+      resultSaver.testStarted();
+
+      try {
+        resultSaver.sampleOccurred(new SampleEvent(sampleResult, "JUnit-TG"));
+
+        assertEquals("", sampleResult.getResultFileName());
+      } finally {
+        String fileName = sampleResult.getResultFileName();
+        if (fileName != null && !fileName.isEmpty()) {
+          Files.deleteIfExists(new File(FileServer.getDefaultBase(), fileName).toPath());
+        }
+      }
     }
 }

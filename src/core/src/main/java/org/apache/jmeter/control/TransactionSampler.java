@@ -67,6 +67,7 @@ public class TransactionSampler extends AbstractSampler {
         transactionController = controller;
         setName(name); // ensure name is available for debugging
         transactionSampleResult = new SampleResult();
+        transactionSampleResult.setSampleType(SampleResult.SampleType.TRANSACTION);
         transactionSampleResult.setSampleLabel(name);
         // Assume success
         transactionSampleResult.setSuccessful(true);

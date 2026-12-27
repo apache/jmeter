@@ -58,6 +58,11 @@ public class SampleResult implements Serializable, Cloneable, Searchable {
      * The value is ISO-8859-1.
      */
     public static final String DEFAULT_HTTP_ENCODING = StandardCharsets.UTF_8.name();
+    public enum SampleType {
+      SAMPLE,
+      TRANSACTION
+    }
+    private SampleType sampleType = SampleType.SAMPLE;
 
     private static final String OK_CODE = Integer.toString(HttpURLConnection.HTTP_OK);
     private static final String OK_MSG = "OK"; // $NON-NLS-1$
@@ -93,6 +98,23 @@ public class SampleResult implements Serializable, Cloneable, Searchable {
      * @see #setDataType(java.lang.String)
      */
     public static final String BINARY = "bin"; // $NON-NLS-1$
+    /**
+     * Gets the type of this sample result.
+     *
+     * @return the sample type
+     */
+    public SampleType getSampleType() {
+      return sampleType == null ? SampleType.SAMPLE : sampleType;
+    }
+
+    /**
+     * Sets the type of this sample result.
+     *
+     * @param sampleType the sample type
+     */
+    public void setSampleType(SampleType sampleType) {
+      this.sampleType = sampleType;
+    }
 
     private static final boolean DISABLE_SUBRESULTS_RENAMING = JMeterUtils.getPropDefault("subresults.disable_renaming", false);
 
@@ -342,6 +364,7 @@ public class SampleResult implements Serializable, Cloneable, Searchable {
         threadName = res.threadName;//OK
         elapsedTime = res.elapsedTime;
         timeStamp = res.timeStamp;
+        sampleType = res.sampleType;
     }
 
     /**

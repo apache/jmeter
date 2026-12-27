@@ -198,6 +198,7 @@ public class TransactionController extends GenericController implements SampleLi
             calls = 0;
             noFailingSamples = 0;
             res = new SampleResult();
+            res.setSampleType(SampleResult.SampleType.TRANSACTION);
             res.setSampleLabel(getName());
             // Assume success
             res.setSuccessful(true);
@@ -237,12 +238,12 @@ public class TransactionController extends GenericController implements SampleLi
 
     /**
      * @param res {@link SampleResult}
-     * @return true if res is the ParentSampler transactions
+     * @return true if res is a transaction sample
+     * @deprecated use {@link SampleResult#getSampleType()}
      */
+    @Deprecated
     public static boolean isFromTransactionController(SampleResult res) {
-        return res.getResponseMessage() != null &&
-                res.getResponseMessage().startsWith(
-                        TransactionController.NUMBER_OF_SAMPLES_IN_TRANSACTION_PREFIX);
+      return res.getSampleType() == SampleResult.SampleType.TRANSACTION;
     }
 
     /**

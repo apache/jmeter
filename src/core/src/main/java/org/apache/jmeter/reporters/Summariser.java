@@ -23,7 +23,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-import org.apache.jmeter.control.TransactionController;
 import org.apache.jmeter.engine.util.NoThreadClone;
 import org.apache.jmeter.samplers.Remoteable;
 import org.apache.jmeter.samplers.SampleEvent;
@@ -171,8 +170,9 @@ public class Summariser extends AbstractTestElement
     @SuppressWarnings("SynchronizeOnNonFinalField")
     public void sampleOccurred(SampleEvent e) {
         SampleResult s = e.getResult();
-        if(IGNORE_TC_GENERATED_SAMPLERESULT && TransactionController.isFromTransactionController(s)) {
-            return;
+        if (IGNORE_TC_GENERATED_SAMPLERESULT
+          && s.getSampleType() == SampleResult.SampleType.TRANSACTION) {
+          return;
         }
 
         long now = System.currentTimeMillis() / 1000;// in seconds

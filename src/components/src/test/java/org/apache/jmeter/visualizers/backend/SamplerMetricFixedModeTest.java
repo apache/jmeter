@@ -21,7 +21,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.Arrays;
 
-import org.apache.jmeter.control.TransactionController;
 import org.apache.jmeter.samplers.SampleResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -120,6 +119,8 @@ public class SamplerMetricFixedModeTest {
         result.setBytes(Arrays.stream(result.getSubResults()).mapToLong(SampleResult::getBytesAsLong).sum());
         result.setSentBytes(Arrays.stream(result.getSubResults()).mapToLong(SampleResult::getSentBytes).sum());
         result.setResponseMessage("Number of samples in transaction : "); // This is a constant in TransactionController
+        result.setSampleType(SampleResult.SampleType.TRANSACTION);
+        result.setResponseMessage("Custom transaction response");
         return result;
     }
 
@@ -127,7 +128,10 @@ public class SamplerMetricFixedModeTest {
     public void checkAddCumulatedOk() throws Exception {
         SamplerMetric metric = new SamplerMetric();
         SampleResult sample = createSampleResultWithSubresults(true);
-        assertEquals(true, TransactionController.isFromTransactionController(sample), "We are recognized as a TransactionController made sample");
+        assertEquals(
+          SampleResult.SampleType.TRANSACTION,
+          sample.getSampleType()
+        );
         metric.addCumulated(sample);
         assertEquals(DEFAULT_ELAPSED_TIME, metric.getOkMaxTime(), ALLOWED_DELTA, "Before reset  ok.max");
         assertEquals(DEFAULT_ELAPSED_TIME, metric.getAllMaxTime(), ALLOWED_DELTA, "Before reset all.max");
@@ -148,7 +152,10 @@ public class SamplerMetricFixedModeTest {
     public void checkAddCumulatedKo() throws Exception {
         SamplerMetric metric = new SamplerMetric();
         SampleResult sample = createSampleResultWithSubresults(false);
-        assertEquals(true, TransactionController.isFromTransactionController(sample), "We are recognized as a TransactionController made sample");
+        assertEquals(
+          SampleResult.SampleType.TRANSACTION,
+          sample.getSampleType()
+        );
         metric.addCumulated(sample);
         assertEquals(DEFAULT_ELAPSED_TIME, metric.getKoMaxTime(), ALLOWED_DELTA, "Before reset  ko.max");
         assertEquals(DEFAULT_ELAPSED_TIME, metric.getAllMaxTime(), ALLOWED_DELTA, "Before reset all.max");
