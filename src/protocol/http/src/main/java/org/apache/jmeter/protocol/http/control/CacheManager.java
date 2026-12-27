@@ -21,6 +21,7 @@ import java.io.Serializable;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLConnection;
+import java.time.Clock;
 import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -88,6 +89,8 @@ public class CacheManager extends ConfigTestElement implements TestStateListener
      * @since 3.0 */
     private transient Cache<String, CacheEntry> localCache;
 
+    private transient Clock clock;
+
     public CacheManager() {
         setProperty(new BooleanProperty(CLEAR, false));
         setProperty(new BooleanProperty(USE_EXPIRES, false));
@@ -95,10 +98,27 @@ public class CacheManager extends ConfigTestElement implements TestStateListener
         useExpires = false;
     }
 
+    CacheManager(Clock clock) {
+        this();
+        this.clock = clock;
+    }
+
     CacheManager(Cache<String, CacheEntry> localCache, boolean useExpires) {
         this.localCache = localCache;
         this.useExpires = useExpires;
     }
+
+    @Override
+    public Object clone() {
+        CacheManager clone = (CacheManager) super.clone();
+        clone.clock = clock;
+        return clone;
+    }
+
+    private long currentTimeMillis() {
+        return clock == null ? System.currentTimeMillis() : clock.millis();
+    }
+
     public boolean getControlledByThread() {
         return getPropertyAsBoolean(CONTROLLED_BY_THREAD);
     }
@@ -375,7 +395,7 @@ public class CacheManager extends ConfigTestElement implements TestStateListener
     }
 
     @SuppressWarnings("JavaUtilDate")
-    private static Date extractExpiresDateFromCacheControl(String lastModified,
+    private Date extractExpiresDateFromCacheControl(String lastModified,
             String cacheControl, String expires, String etag, String url,
             String date, final String maxAge, Date defaultExpiresDate) {
         // the max-age directive overrides the Expires header,
@@ -385,7 +405,7 @@ public class CacheManager extends ConfigTestElement implements TestStateListener
                     .split("[, ]")[0] // Bug 51932 - allow for optional trailing
                                       // attributes
             );
-            return new Date(System.currentTimeMillis() + maxAgeInSecs * 1000);
+            return new Date(currentTimeMillis() + maxAgeInSecs * 1000);
 
         } else if (expires == null) { // No max-age && No expires
             return calcExpiresDate(lastModified, cacheControl, expires, etag,
@@ -395,7 +415,7 @@ public class CacheManager extends ConfigTestElement implements TestStateListener
     }
 
     @SuppressWarnings("JavaUtilDate")
-    private static Date calcExpiresDate(String lastModified, String cacheControl,
+    private Date calcExpiresDate(String lastModified, String cacheControl,
             String expires, String etag, String url, String date) {
         if (StringUtilities.isNotEmpty(lastModified) && StringUtilities.isNotEmpty(date)) {
             try {
@@ -403,7 +423,7 @@ public class CacheManager extends ConfigTestElement implements TestStateListener
                 Date lastModifiedAsDate = DateUtils.parseDate(lastModified);
                 // see https://developer.mozilla.org/en/HTTP_Caching_FAQ
                 // see http://www.ietf.org/rfc/rfc2616.txt#13.2.4
-                return new Date(System.currentTimeMillis() + Math.round(
+                return new Date(currentTimeMillis() + Math.round(
                         (responseDate.getTime() - lastModifiedAsDate.getTime())
                                 * 0.1));
             } catch(IllegalArgumentException e) {
@@ -418,11 +438,11 @@ public class CacheManager extends ConfigTestElement implements TestStateListener
                         + date);
                 }
                 // TODO Can't see anything in SPEC
-                return new Date(System.currentTimeMillis() + ONE_YEAR_MS);
+                return new Date(currentTimeMillis() + ONE_YEAR_MS);
             }
         } else {
             // TODO Can't see anything in SPEC
-            return new Date(System.currentTimeMillis() + ONE_YEAR_MS);
+            return new Date(currentTimeMillis() + ONE_YEAR_MS);
         }
     }
 
@@ -600,12 +620,12 @@ public class CacheManager extends ConfigTestElement implements TestStateListener
     }
 
     @SuppressWarnings("JavaUtilDate")
-    private static boolean entryStillValid(URL url, CacheEntry entry) {
+    private boolean entryStillValid(URL url, CacheEntry entry) {
         log.debug("Check if entry {} is still valid for url {}", entry, url);
         if (entry != null && entry.getVaryHeader() == null) {
             final Date expiresDate = entry.getExpires();
             if (expiresDate != null) {
-                if (expiresDate.after(new Date())) {
+                if (expiresDate.after(new Date(currentTimeMillis()))) {
                     log.debug("Expires= {} (Valid) for url {}", expiresDate, url);
                     return true;
                 } else {
@@ -710,7 +730,9 @@ public class CacheManager extends ConfigTestElement implements TestStateListener
      * @since 3.0
      */
     public CacheManager createCacheManagerProxy() {
-        return new CacheManager(getCache(), this.useExpires);
+        CacheManager proxy = new CacheManager(getCache(), this.useExpires);
+        proxy.clock = clock;
+        return proxy;
     }
 
     @Override
