@@ -16,7 +16,7 @@
  */
 
 import com.github.autostyle.gradle.AutostyleTask
-import com.github.gradle.node.yarn.task.YarnTask
+import com.github.gradle.node.npm.task.NpmTask
 import com.github.vlsi.gradle.crlf.CrLfSpec
 import com.github.vlsi.gradle.crlf.LineEndings
 import com.github.vlsi.gradle.git.FindGitAttributes
@@ -112,8 +112,7 @@ node {
     // See https://github.com/node-gradle/gradle-node-plugin/blob/master/docs/faq.md#is-this-plugin-compatible-with-centralized-repositories-declaration
     distBaseUrl = null
     download = true
-    version = "25.1.0"
-    yarnVersion = "1.22.22"
+    version = "26.13.1"
     // nodeProjectDir = rootProject.layout.projectDirectory.dir("xdocs")
 }
 
@@ -384,7 +383,7 @@ fun CopySpec.docFontsAndCss() {
     into("fonts") {
         from(
             fileTree(xdocs.dir("node_modules/@fontsource/merriweather/files")) {
-                builtBy(yarn_install)
+                builtBy(npmCi)
             }
         ) {
             include("*400*normal*.woff2")
@@ -401,19 +400,19 @@ fun CopySpec.docFontsAndCss() {
     }
 }
 
-tasks.yarnSetup {
-    mustRunAfter(tasks.withType<AutostyleTask>())
-}
-
 tasks.nodeSetup {
     mustRunAfter(tasks.withType<AutostyleTask>())
 }
 
-val yarn_install = tasks.named<YarnTask>("yarn_install") {
-    workingDir = xdocs
+val npmCi by tasks.registering(NpmTask::class) {
+    // Renovate watches these font packages, so the build needs no audit or funding report
+    args = listOf("ci", "--no-fund", "--no-audit")
+    workingDir = xdocs.asFile
+    // The install summary is routine, and npm reports problems on stderr
+    logging.captureStandardOutput(LogLevel.INFO)
     mustRunAfter(":rat")
     inputs.file(xdocs.file("package.json")).withPropertyName("package_json").withPathSensitivity(PathSensitivity.NONE)
-    outputs.file(xdocs.file("yarn.lock")).withPropertyName("yarn.lock")
+    inputs.file(xdocs.file("package-lock.json")).withPropertyName("package_lock_json").withPathSensitivity(PathSensitivity.NONE)
     outputs.dir(xdocs.dir("node_modules")).withPropertyName("node_modules")
 }
 
@@ -449,7 +448,6 @@ val processSiteXslt by tasks.registering {
             exclude("node_modules")
             exclude("package.json")
             exclude("package-lock.json")
-            exclude("yarn.lock")
         }
     ).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("xdocs")
     inputs.property("year", lastEditYear)
@@ -561,7 +559,6 @@ fun CrLfSpec.sourceLayout() = copySpec {
             exclude("xdocs/node_modules")
             exclude("xdocs/package.json")
             exclude("xdocs/package-lock.json")
-            exclude("xdocs/yarn.lock")
         }
     }
 }
