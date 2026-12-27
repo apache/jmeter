@@ -329,20 +329,21 @@ public abstract class AbstractJDBCTestElement extends AbstractTestElement {
     private static void putIntoVar(final JMeterVariables jmvars, final String name,
             final Clob clob) throws SQLException {
         try {
-            if (clob.length() > MAX_RETAIN_SIZE) {
-                try (Reader reader = clob.getCharacterStream(0,MAX_RETAIN_SIZE)) {
-                    jmvars.put(
-                            name,
-                            TextStreamsKt.readText(reader)
-                            + "<result cut off, it is too big>");
-                }
-            } else {
-                try (Reader reader = clob.getCharacterStream()) {
-                    jmvars.put(name, TextStreamsKt.readText(reader));
-                }
-            }
+            jmvars.put(name, clobToString(clob));
         } catch (IOException e) {
             log.warn("Could not read CLOB into {}", name, e);
+        }
+    }
+
+    private static String clobToString(Clob clob) throws SQLException, IOException {
+        if (clob.length() > MAX_RETAIN_SIZE) {
+            // Positions in a CLOB start at 1
+            try (Reader reader = clob.getCharacterStream(1, MAX_RETAIN_SIZE)) {
+                return TextStreamsKt.readText(reader) + "<result cut off, it is too big>";
+            }
+        }
+        try (Reader reader = clob.getCharacterStream()) {
+            return TextStreamsKt.readText(reader);
         }
     }
 
@@ -571,6 +572,12 @@ public abstract class AbstractJDBCTestElement extends AbstractTestElement {
             }
             if (o instanceof byte[] bytes) {
                 o = new String(bytes, ENCODING);
+            } else if (o instanceof Clob clob) {
+                try {
+                    o = clobToString(clob);
+                } catch (IOException e) {
+                    log.warn("Could not read CLOB of column {}", meta.getColumnLabel(i), e);
+                }
             }
             sb.append(o);
             if (i==numColumns){
