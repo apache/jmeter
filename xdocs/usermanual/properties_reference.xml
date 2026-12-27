@@ -173,9 +173,8 @@ Defaults to: <code>true</code>
         <source>jmeter.laf.mac=System</source>
         Failing that, the JMeter default LAF can be defined through:
         <source>jmeter.laf=System</source>
-        If none of the above <code>jmeter.laf</code> properties are defined, JMeter uses the <code>CrossPlatform</code> LAF.
-        This is because the <code>CrossPlatform</code> LAF generally looks better than the <code>System</code> LAF.
-        See <bugzilla>52026</bugzilla> for details.
+        If none of the above <code>jmeter.laf</code> properties are defined, JMeter uses the Darklaf Darcula theme.<br/>
+        A theme chosen from the Options &gt; Look and Feel menu takes precedence over these properties.
     </note>
     <note>When you change Look and Feel (LAF) from JMeter GUI through menu Options &gt; Look and Feel,
     you should restart JMeter to ensure change is fully effective.</note>
@@ -203,7 +202,7 @@ Defaults to: <code>true</code>
         Defaults to: <code>false</code></property>
     <property name="darklaf.unifiedMenuBar">
         Enables the unified menubar on Windows when using a Darklaf Look and Feel.<br/>
-        This property only has an effect if <code>darklaf.native</code> is <code>true</code>.
+        This property only has an effect if <code>darklaf.allowNativeCode</code> is <code>true</code>.
         Defaults to: <code>true</code></property>
 </properties>
 </section>
@@ -883,14 +882,6 @@ JMETER-SERVER</source>
         <dd>Use Apache HTTPClient version 5</dd>
     </dl>
     Defaults to: <code>HttpClient4</code>
-</property>
-<property name="jmeter.httpclient.strict_rfc2616">
-    By default JMeter tries to be more lenient with <rfc link="2616">RFC 2616</rfc>
-    redirects and allows relative paths.<br/>
-    If you want to test strict conformance, set this value to <code>true</code>.<br/>
-    When the property is <code>true</code>, JMeter follows
-    <rfc link="3986#section-5.2">RFC 3986 section 5.2</rfc>.<br/>
-    Defaults to: <code>false</code>
 </property>
 <property name="proxy.content_type_include">
     Default <code>content-type</code> include filter to use. Specified as a regex.<br/>
