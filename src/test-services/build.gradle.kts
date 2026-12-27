@@ -24,7 +24,6 @@ plugins {
 
 dependencies {
     implementation(projects.src.jorphan)
-    implementation(projects.src.core)
 }
 
 tasks.configureEach<Kapt> {

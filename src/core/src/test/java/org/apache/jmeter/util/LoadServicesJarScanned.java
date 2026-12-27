@@ -15,8 +15,11 @@
  * limitations under the License.
  */
 
-package org.apache.jmeter.resources;
+package org.apache.jmeter.util;
 
-public class ResourceKeyUsageTestJdbc extends ResourceKeyUsageTest {
-    // Test from the base class is used, so we just validate current module
+class LoadServicesJarScanned implements LoadServicesDemoInterface {
+    @Override
+    public String id() {
+        return "jar-scanned";
+    }
 }

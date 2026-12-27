@@ -29,8 +29,20 @@ plugins {
 
 val extraTestDependencies by configurations.creating
 val loggingClasspath by configurations.creating
+val allModules by configurations.creating {
+    description = "All modules of the build, for the tests that read their sources"
+    isCanBeConsumed = false
+    isTransitive = false
+}
 
 dependencies {
+    for (module in rootProject.subprojects) {
+        // :src and :src:protocol only group the modules
+        if (module.buildFile.exists()) {
+            allModules(module)
+        }
+    }
+
     api(projects.src.dist)
 
     testImplementation(testFixtures(projects.src.core))
@@ -241,7 +253,27 @@ createBatchServerTestTask("BatchTestLocal") {
     batchTestServerStartupTimeoutDuration?.let { startupTimeout.set(it) }
 }
 
+/** Main source directories of the modules that have them. */
+val mainSourceDirs = allModules.incoming.artifactView {
+    withVariantReselection()
+    attributes {
+        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.VERIFICATION))
+        attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling.EXTERNAL))
+        attribute(VerificationType.VERIFICATION_TYPE_ATTRIBUTE, objects.named(VerificationType.MAIN_SOURCES))
+    }
+}.files.filter { it.isDirectory }
+
+class MainSourceDirsArgumentProvider(
+    @get:InputFiles
+    @get:IgnoreEmptyDirectories
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    val dirs: FileCollection
+) : CommandLineArgumentProvider {
+    override fun asArguments() = listOf("-Djmeter.test.mainSourceDirs=${dirs.asPath}")
+}
+
 tasks.test {
+    jvmArgumentProviders.add(MainSourceDirsArgumentProvider(mainSourceDirs))
     // Test examine JAR contents in /lib/..., so we need to copy jars to the projectRoot/lib/
     dependsOn(createDist)
 }

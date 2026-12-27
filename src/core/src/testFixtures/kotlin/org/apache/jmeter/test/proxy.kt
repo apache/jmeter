@@ -15,8 +15,20 @@
  * limitations under the License.
  */
 
-package org.apache.jmeter.resources;
+package org.apache.jmeter.test
 
-public class ResourceKeyUsageTestJava extends ResourceKeyUsageTest {
-    // Test from the base class is used, so we just validate current module
-}
+import java.lang.reflect.Method
+import java.lang.reflect.Proxy
+
+/**
+ * Creates an implementation of the interface [T] that passes every call to [handler], `toString`, `equals`, and
+ * `hashCode` included. The argument array is empty for a method without parameters.
+ */
+inline fun <reified T : Any> proxy(
+    crossinline handler: (Method, Array<Any?>) -> Any?
+): T = Proxy.newProxyInstance(
+    T::class.java.classLoader,
+    arrayOf(T::class.java)
+) { _, method, args ->
+    handler(method, args ?: emptyArray())
+} as T

@@ -17,16 +17,15 @@
 
 package org.apache.jmeter.util.services
 
-import org.apache.jmeter.util.JMeterUtils
+import org.apache.jorphan.reflect.ClassFinder
 import org.apache.jorphan.reflect.ServiceLoadExceptionHandler
 import java.util.ServiceLoader
 
 public inline fun <reified S : Any> loadServices(
     exceptionHandler: ServiceLoadExceptionHandler<S>
 ): Collection<S> =
-    JMeterUtils.loadServicesAndScanJars(
+    ClassFinder.loadServices( // diff-coverage: ignore -- Kotlin inline function bytecode is inlined at call sites
         S::class.java,
         ServiceLoader.load(S::class.java),
-        Thread.currentThread().contextClassLoader,
         exceptionHandler
     )

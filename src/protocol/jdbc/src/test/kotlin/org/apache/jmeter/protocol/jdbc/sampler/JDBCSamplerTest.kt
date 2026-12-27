@@ -17,15 +17,11 @@
 
 package org.apache.jmeter.protocol.jdbc.sampler
 
-import io.mockk.every
-import io.mockk.justRun
-import io.mockk.mockk
-import io.mockk.verify
-import io.mockk.verifyOrder
 import org.apache.jmeter.config.ConfigTestElement
 import org.apache.jmeter.config.gui.SimpleConfigGui
 import org.apache.jmeter.protocol.jdbc.executeForTest
 import org.apache.jmeter.samplers.SampleResult
+import org.apache.jmeter.test.proxy
 import org.apache.jmeter.testelement.TestElementSchema
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -54,7 +50,9 @@ class JDBCSamplerTest {
 
     @Test
     fun `applies matches SimpleConfigGui`() {
-        val configElement = SimpleConfigGui().createTestElement() as ConfigTestElement
+        val configElement = ConfigTestElement().apply {
+            this[TestElementSchema.guiClass] = SimpleConfigGui::class.java.name
+        }
         assertTrue(
             sut.applies(configElement),
             "JDBCSampler should apply to SimpleConfigGui"
@@ -70,105 +68,191 @@ class JDBCSamplerTest {
 
     @Test
     fun `execute with SELECT query`() {
-        val meta = mockk<ResultSetMetaData> {
-            every { columnCount } returns 0
+        val events = mutableListOf<String>()
+        val meta = proxy<ResultSetMetaData> { method, _ ->
+            when (method.name) {
+                "getColumnCount" -> {
+                    events.add("meta.columnCount")
+                    0
+                }
+                else -> throw UnsupportedOperationException("Unexpected ResultSetMetaData.${method.name}")
+            }
         }
-        val rs = mockk<ResultSet> {
-            every { metaData } returns meta
-            every { close() } throws SQLException()
-            every { next() } returns false
+        val rs = proxy<ResultSet> { method, _ ->
+            when (method.name) {
+                "getMetaData" -> {
+                    events.add("rs.metaData")
+                    meta
+                }
+                "next" -> {
+                    events.add("rs.next")
+                    false
+                }
+                "close" -> {
+                    events.add("rs.close")
+                    throw SQLException("close failed")
+                }
+                else -> throw UnsupportedOperationException("Unexpected ResultSet.${method.name}")
+            }
         }
-        val stmt = mockk<Statement> {
-            every { executeQuery(any()) } returns rs
-            justRun { queryTimeout = any() }
-            justRun { maxRows = any() }
-            justRun { close() }
+        val stmt = proxy<Statement> { method, args ->
+            when (method.name) {
+                "setQueryTimeout" -> {
+                    events.add("stmt.queryTimeout=${args[0]}")
+                    null
+                }
+                "setMaxRows" -> {
+                    events.add("stmt.maxRows=${args[0]}")
+                    null
+                }
+                "executeQuery" -> {
+                    events.add("stmt.executeQuery(${args[0]})")
+                    rs
+                }
+                "close" -> {
+                    events.add("stmt.close")
+                    null
+                }
+                else -> throw UnsupportedOperationException("Unexpected Statement.${method.name}")
+            }
         }
-        val conn = mockk<Connection> {
-            every { createStatement() } returns stmt
+        val conn = proxy<Connection> { method, _ ->
+            when (method.name) {
+                "createStatement" -> {
+                    events.add("conn.createStatement")
+                    stmt
+                }
+                else -> throw UnsupportedOperationException("Unexpected Connection.${method.name}")
+            }
         }
-        val sample = mockk<SampleResult> {
-            justRun { latencyEnd() }
+        val sample = object : SampleResult() {
+            override fun latencyEnd() {
+                events.add("sample.latencyEnd")
+                super.latencyEnd()
+            }
         }
 
         sut.query = "SELECT"
         sut.maxRows = "10"
         val response = sut.executeForTest(conn, sample)
 
-        verifyOrder {
-            conn.createStatement()
-            stmt.queryTimeout = 0
-            stmt.maxRows = 10
-            stmt.executeQuery(any())
-            sample.latencyEnd()
-            // getStringFromResultSet
-            rs.metaData
-            meta.columnCount
-            rs.next()
-            rs.close()
-            stmt.close()
-            // conn.close() // closed by JDBCSampler
-        }
+        assertEquals(
+            listOf(
+                "conn.createStatement",
+                "stmt.queryTimeout=0",
+                "stmt.maxRows=10",
+                "stmt.executeQuery(SELECT)",
+                "sample.latencyEnd",
+                "rs.metaData",
+                "meta.columnCount",
+                "rs.next",
+                "rs.close",
+                "stmt.close",
+            ),
+            events,
+            "JDBC call sequence"
+        )
         assertArrayEquals(byteArrayOf(), response, "response")
     }
 
     @Test
     fun `Limit ResultSet does not configure JDBC max rows`() {
-        val meta = mockk<ResultSetMetaData> {
-            every { columnCount } returns 0
+        var nextCalls = 0
+        var maxRowsConfigured = false
+        var queryTimeout: Int? = null
+        var executedQuery: String? = null
+        val meta = proxy<ResultSetMetaData> { method, _ ->
+            when (method.name) {
+                "getColumnCount" -> 0
+                else -> throw UnsupportedOperationException("Unexpected ResultSetMetaData.${method.name}")
+            }
         }
-        val rs = mockk<ResultSet> {
-            every { metaData } returns meta
-            every { next() } returns true
-            justRun { close() }
+        val rs = proxy<ResultSet> { method, _ ->
+            when (method.name) {
+                "getMetaData" -> meta
+                "next" -> {
+                    nextCalls++
+                    true
+                }
+                "close" -> null
+                else -> throw UnsupportedOperationException("Unexpected ResultSet.${method.name}")
+            }
         }
-        val stmt = mockk<Statement> {
-            every { executeQuery(any()) } returns rs
-            justRun { queryTimeout = any() }
-            justRun { maxRows = any() }
-            justRun { close() }
+        val stmt = proxy<Statement> { method, args ->
+            when (method.name) {
+                "setQueryTimeout" -> {
+                    queryTimeout = args[0] as Int
+                    null
+                }
+                "setMaxRows" -> {
+                    maxRowsConfigured = true
+                    null
+                }
+                "executeQuery" -> {
+                    executedQuery = args[0] as String
+                    rs
+                }
+                "close" -> null
+                else -> throw UnsupportedOperationException("Unexpected Statement.${method.name}")
+            }
         }
-        val conn = mockk<Connection> {
-            every { createStatement() } returns stmt
-        }
-        val sample = mockk<SampleResult> {
-            justRun { latencyEnd() }
+        val conn = proxy<Connection> { method, _ ->
+            when (method.name) {
+                "createStatement" -> stmt
+                else -> throw UnsupportedOperationException("Unexpected Connection.${method.name}")
+            }
         }
 
         sut.query = "SELECT"
         sut.resultSetMaxRows = "1"
-        sut.executeForTest(conn, sample)
+        sut.executeForTest(conn, SampleResult())
 
-        verifyOrder {
-            stmt.queryTimeout = 0
-            stmt.executeQuery(any())
-        }
-        verify(exactly = 1) { rs.next() }
-        verify(exactly = 0) { stmt.maxRows = any() }
+        assertEquals(0, queryTimeout, "queryTimeout")
+        assertEquals("SELECT", executedQuery, "executedQuery")
+        assertEquals(1, nextCalls, "rs.next() call count")
+        assertFalse(maxRowsConfigured, "stmt.maxRows should not be configured when resultSetMaxRows is set")
     }
 
     @Test
     fun `Catches SQLException during Connection closing`() {
-        val mockConnection = mockk<Connection> {
-            every { close() } throws SQLException()
+        var closed = false
+        val failingConnection = proxy<Connection> { method, _ ->
+            if (method.name == "close") {
+                closed = true
+                throw SQLException()
+            }
+            throw UnsupportedOperationException("Unexpected Connection.${method.name}")
         }
-        JDBCSampler.close(mockConnection)
+        JDBCSampler.close(failingConnection)
+        assertTrue(closed, "Connection.close() should be called")
     }
 
     @Test
     fun `Catches SQLException during Statement closing`() {
-        val mockStatement = mockk<Statement> {
-            every { close() } throws SQLException()
+        var closed = false
+        val failingStatement = proxy<Statement> { method, _ ->
+            if (method.name == "close") {
+                closed = true
+                throw SQLException()
+            }
+            throw UnsupportedOperationException("Unexpected Statement.${method.name}")
         }
-        JDBCSampler.close(mockStatement)
+        JDBCSampler.close(failingStatement)
+        assertTrue(closed, "Statement.close() should be called")
     }
 
     @Test
     fun `Catches SQLException during ResultSet closing`() {
-        val mockStatement = mockk<ResultSet> {
-            every { close() } throws SQLException()
+        var closed = false
+        val failingResultSet = proxy<ResultSet> { method, _ ->
+            if (method.name == "close") {
+                closed = true
+                throw SQLException()
+            }
+            throw UnsupportedOperationException("Unexpected ResultSet.${method.name}")
         }
-        JDBCSampler.close(mockStatement)
+        JDBCSampler.close(failingResultSet)
+        assertTrue(closed, "ResultSet.close() should be called")
     }
 
     data class GetIntegerQueryTimeoutCase(val initialTimeout: String, val expectedTimeout: Int, val message: String? = null)
