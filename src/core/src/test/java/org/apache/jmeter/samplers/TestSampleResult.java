@@ -502,4 +502,52 @@ class TestSampleResult implements JMeterSerialTest {
         Assertions.assertFalse(secondResult.markFile(null), "Expected false on first call of markFile with null");
         Assertions.assertTrue(secondResult.markFile(null), "Expected true on second call of markFile with null");
     }
+
+    @Test
+    void testSampleTypeDefaultsToSample() {
+      SampleResult result = new SampleResult();
+
+      Assertions.assertEquals(
+        SampleResult.SampleType.SAMPLE,
+        result.getSampleType()
+      );
+    }
+
+    @Test
+    void testSampleTypeCanBeSetToTransaction() {
+      SampleResult result = new SampleResult();
+
+      result.setSampleType(SampleResult.SampleType.TRANSACTION);
+
+      Assertions.assertEquals(
+        SampleResult.SampleType.TRANSACTION,
+        result.getSampleType()
+      );
+    }
+
+    @Test
+    void testSampleTypeIsIndependentOfResponseMessage() {
+      SampleResult result = new SampleResult();
+      result.setSampleType(SampleResult.SampleType.TRANSACTION);
+
+      result.setResponseMessage("Custom transaction response");
+
+      Assertions.assertEquals(
+        SampleResult.SampleType.TRANSACTION,
+        result.getSampleType()
+      );
+    }
+
+    @Test
+    void testCopyConstructorPreservesSampleType() {
+      SampleResult original = new SampleResult();
+      original.setSampleType(SampleResult.SampleType.TRANSACTION);
+
+      SampleResult copy = new SampleResult(original);
+
+      Assertions.assertEquals(
+        SampleResult.SampleType.TRANSACTION,
+        copy.getSampleType()
+      );
+    }
 }

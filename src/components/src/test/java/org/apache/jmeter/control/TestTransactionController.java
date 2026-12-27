@@ -22,13 +22,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.apache.jmeter.assertions.ResponseAssertion;
 import org.apache.jmeter.junit.JMeterTestCase;
 import org.apache.jmeter.sampler.DebugSampler;
+import org.apache.jmeter.samplers.SampleResult;
 import org.apache.jmeter.test.samplers.CollectSamplesListener;
 import org.apache.jmeter.threads.JMeterContextService;
 import org.apache.jmeter.threads.JMeterThread;
 import org.apache.jmeter.threads.JMeterVariables;
 import org.apache.jmeter.threads.ListenerNotifier;
-import org.apache.jmeter.threads.TestCompiler;
 import org.apache.jmeter.threads.ThreadGroup;
+import org.apache.jorphan.collections.HashTree;
 import org.apache.jorphan.collections.ListedHashTree;
 import org.junit.jupiter.api.Test;
 
@@ -36,49 +37,78 @@ import org.junit.jupiter.api.Test;
 public class TestTransactionController extends JMeterTestCase {
 
     @Test
-    public void testIssue57958() throws Exception {
-        JMeterContextService.getContext().setVariables(new JMeterVariables());
+    public void testIssue57958() {
+      CollectSamplesListener listener = runTransactionController(true, true);
 
-        CollectSamplesListener listener = new CollectSamplesListener();
+      assertEquals(1, listener.getEvents().size(),
+        "Must one transaction samples with parent debug sample");
 
-        TransactionController transactionController = new TransactionController();
-        transactionController.setGenerateParentSample(true);
+      SampleResult result = listener.getEvents().get(0).getResult();
 
-        ResponseAssertion assertion = new ResponseAssertion();
-        assertion.setTestFieldResponseCode();
-        assertion.setToEqualsType();
-        assertion.addTestString("201");
+      assertEquals(
+        "Number of samples in transaction : 1, number of failing samples : 1",
+        result.getResponseMessage()
+      );
+      assertEquals(SampleResult.SampleType.TRANSACTION, result.getSampleType());
 
-        DebugSampler debugSampler = new DebugSampler();
-        debugSampler.addTestElement(assertion);
+      result.setResponseMessage("Custom transaction response");
+      assertEquals(SampleResult.SampleType.TRANSACTION, result.getSampleType());
+    }
 
-        LoopController loop = new LoopController();
-        loop.setLoops(1);
-        loop.setContinueForever(false);
+    @Test
+    public void testAdditionalSampleHasTransactionType() {
+      CollectSamplesListener listener = runTransactionController(false, false);
 
-        ListedHashTree hashTree = new ListedHashTree();
-        hashTree.add(loop);
-        hashTree.add(loop, transactionController);
-        hashTree.add(transactionController, debugSampler);
-        hashTree.add(transactionController, listener);
-        hashTree.add(debugSampler, assertion);
+      assertEquals(2, listener.getEvents().size(),
+        "Must emit both child debug sample and additional transaction sample");
 
-        TestCompiler compiler = new TestCompiler(hashTree);
-        hashTree.traverse(compiler);
+      SampleResult childResult = listener.getEvents().get(0).getResult();
+      SampleResult transactionResult = listener.getEvents().get(1).getResult();
 
-        ThreadGroup threadGroup = new ThreadGroup();
-        threadGroup.setNumThreads(1);
+      assertEquals(SampleResult.SampleType.SAMPLE, childResult.getSampleType());
+      assertEquals(SampleResult.SampleType.TRANSACTION, transactionResult.getSampleType());
 
-        ListenerNotifier notifier = new ListenerNotifier();
+      transactionResult.setResponseMessage("Custom transaction response");
+      assertEquals(SampleResult.SampleType.TRANSACTION, transactionResult.getSampleType());
+    }
 
-        JMeterThread thread = new JMeterThread(hashTree, threadGroup, notifier);
-        thread.setThreadGroup(threadGroup);
-        thread.setOnErrorStopThread(true);
-        thread.run();
+    private CollectSamplesListener runTransactionController(
+      boolean generateParentSample, boolean stopThreadOnError) {
+      JMeterContextService.getContext().setVariables(new JMeterVariables());
 
-        assertEquals(1, listener.getEvents().size(),
-                "Must one transaction samples with parent debug sample");
-        assertEquals("Number of samples in transaction : 1, number of failing samples : 1",
-                listener.getEvents().get(0).getResult().getResponseMessage());
+      CollectSamplesListener listener = new CollectSamplesListener();
+
+      TransactionController transactionController = new TransactionController();
+      transactionController.setGenerateParentSample(generateParentSample);
+
+      ResponseAssertion assertion = new ResponseAssertion();
+      assertion.setTestFieldResponseCode();
+      assertion.setToEqualsType();
+      assertion.addTestString("201");
+
+      DebugSampler debugSampler = new DebugSampler();
+
+      LoopController loop = new LoopController();
+      loop.setLoops(1);
+      loop.setContinueForever(false);
+
+      ListedHashTree hashTree = new ListedHashTree();
+      HashTree loopTree = hashTree.add(loop);
+      HashTree tcTree = loopTree.add(transactionController);
+      HashTree samplerTree = tcTree.add(debugSampler);
+      samplerTree.add(assertion);
+      tcTree.add(listener);
+
+      ThreadGroup threadGroup = new ThreadGroup();
+      threadGroup.setNumThreads(1);
+
+      ListenerNotifier notifier = new ListenerNotifier();
+
+      JMeterThread thread = new JMeterThread(hashTree, threadGroup, notifier);
+      thread.setThreadGroup(threadGroup);
+      thread.setOnErrorStopThread(stopThreadOnError);
+      thread.run();
+
+      return listener;
     }
 }

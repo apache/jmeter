@@ -99,7 +99,8 @@ public class SamplerMetricTimedModeTest {
         result.setEndTime(Arrays.stream(result.getSubResults()).mapToLong(SampleResult::getEndTime).max().orElse(0));
         result.setBytes(Arrays.stream(result.getSubResults()).mapToLong(SampleResult::getBytesAsLong).sum());
         result.setSentBytes(Arrays.stream(result.getSubResults()).mapToLong(SampleResult::getSentBytes).sum());
-        result.setResponseMessage("Number of samples in transaction : "); // This is a constant in TransactionController
+        result.setSampleType(SampleResult.SampleType.TRANSACTION);
+        result.setResponseMessage("Custom transaction response");
         return result;
     }
 
@@ -107,7 +108,10 @@ public class SamplerMetricTimedModeTest {
     public void checkAddCumulatedOk() throws Exception {
         SamplerMetric metric = new SamplerMetric();
         SampleResult sample = createSampleResultWithSubresults(true);
-        assertEquals(true, TransactionController.isFromTransactionController(sample), "We are recognized as a TransactionController made sample");
+        assertEquals(
+          SampleResult.SampleType.TRANSACTION,
+          sample.getSampleType()
+        );
         metric.addCumulated(sample);
         assertEquals(DEFAULT_ELAPSED_TIME, metric.getOkMaxTime(), "Before reset  ok.max");
         assertEquals(DEFAULT_ELAPSED_TIME, metric.getAllMaxTime(), "Before reset all.max");
@@ -128,7 +132,10 @@ public class SamplerMetricTimedModeTest {
     public void checkAddCumulatedKo() throws Exception {
         SamplerMetric metric = new SamplerMetric();
         SampleResult sample = createSampleResultWithSubresults(false);
-        assertEquals(true, TransactionController.isFromTransactionController(sample), "We are recognized as a TransactionController made sample");
+        assertEquals(
+          SampleResult.SampleType.TRANSACTION,
+          sample.getSampleType()
+        );
         metric.addCumulated(sample);
         assertEquals(DEFAULT_ELAPSED_TIME, metric.getKoMaxTime(), "Before reset  ko.max");
         assertEquals(DEFAULT_ELAPSED_TIME, metric.getAllMaxTime(), "Before reset all.max");
@@ -143,6 +150,21 @@ public class SamplerMetricTimedModeTest {
         assertEquals(0, metric.getFailures(), "After reset failures");
         assertEquals(0, metric.getSentBytes(), "After reset sent bytes");
         assertEquals(0, metric.getReceivedBytes(), "After reset received bytes");
+    }
+
+    @Test
+    public void checkAddCumulatedTransactionWithoutSubresults() {
+      SamplerMetric metric = new SamplerMetric();
+
+      SampleResult sample = createSampleResult(true);
+      sample.setSampleType(SampleResult.SampleType.TRANSACTION);
+      sample.setResponseMessage("Custom transaction response");
+
+      metric.addCumulated(sample);
+
+      assertEquals(0, metric.getHits());
+      assertEquals(0, metric.getSentBytes());
+      assertEquals(0, metric.getReceivedBytes());
     }
 
 }

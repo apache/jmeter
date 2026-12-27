@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Map;
 
 import org.apache.commons.math3.stat.descriptive.DescriptiveStatistics;
-import org.apache.jmeter.control.TransactionController;
 import org.apache.jmeter.report.processor.DescriptiveStatisticsFactory;
 import org.apache.jmeter.samplers.SampleResult;
 import org.apache.jmeter.util.JMeterUtils;
@@ -146,9 +145,10 @@ public class SamplerMetric {
      * @param isCumulated related to the overall sampler metric
      */
     private void addNetworkData(SampleResult result, boolean isCumulated) {
-        if (isCumulated && TransactionController.isFromTransactionController(result)
-                && result.getSubResults().length == 0) { // Transaction controller without generate parent sampler
-            return;
+        if (isCumulated
+          && result.getSampleType() == SampleResult.SampleType.TRANSACTION
+          && result.getSubResults().length == 0) {
+          return;
         }
         sentBytes += result.getSentBytes();
         receivedBytes += result.getBytesAsLong();
@@ -161,12 +161,14 @@ public class SamplerMetric {
      */
     private void addHits(SampleResult result, boolean isCumulated) {
         SampleResult[] subResults = result.getSubResults();
-        if (isCumulated && TransactionController.isFromTransactionController(result)
-                && subResults.length == 0) { // Transaction controller without generate parent sampler
-            return;
+        boolean isTransaction = result.getSampleType() == SampleResult.SampleType.TRANSACTION;
+
+        if (isCumulated && isTransaction && subResults.length == 0) {
+          return;
         }
-        if (!(TransactionController.isFromTransactionController(result) && subResults.length > 0)) {
-            hits += result.getSampleCount();
+
+        if (!(isTransaction && subResults.length > 0)) {
+          hits += result.getSampleCount();
         }
         for (SampleResult subResult : subResults) {
             addHits(subResult, isCumulated);
