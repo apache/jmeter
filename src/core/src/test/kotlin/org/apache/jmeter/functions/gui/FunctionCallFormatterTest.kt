@@ -19,12 +19,11 @@ package org.apache.jmeter.functions.gui
 
 import org.apache.jmeter.config.Argument
 import org.apache.jmeter.config.Arguments
-import org.apache.jmeter.test.gui.DisabledIfHeadless
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 
-class FunctionHelperTest {
+class FunctionCallFormatterTest {
     data class BuildCallCase(val functionName: String, val parameters: List<String>, val combined: String)
 
     companion object {
@@ -37,12 +36,12 @@ class FunctionHelperTest {
             BuildCallCase("fname", listOf("a", "b"), "\${fname(a,b)}"),
             BuildCallCase("fname", listOf("a,b", "c"), "\${fname(a\\,b,c)}"),
             BuildCallCase("fname", listOf("\\\${f(a,b)}"), "\${fname(\\\${f(a\\,b)})}"),
+            BuildCallCase("fname", listOf("\$x,b"), "\${fname(\$x\\,b)}"),
             BuildCallCase("fname", listOf("\${f(a,b)},c,\${g(d,e)}", "h"), "\${fname(\${f(a,b)}\\,c\\,\${g(d,e)},h)}"),
             BuildCallCase("fname", listOf("a,\${f(b,\${g(c,d)},e)},f", "h"), "\${fname(a\\,\${f(b,\${g(c,d)},e)}\\,f,h)}"),
         )
     }
 
-    @DisabledIfHeadless
     @ParameterizedTest
     @MethodSource("buildCallCases")
     fun `construct correct call string for parameters #parameters`(case: BuildCallCase) {
@@ -51,7 +50,7 @@ class FunctionHelperTest {
 
         assertEquals(
             case.combined,
-            FunctionHelper.buildFunctionCallString(case.functionName, args).toString()
+            FunctionCallFormatter.buildFunctionCallString(case.functionName, args)
         ) {
             "buildFunctionCallString(${case.functionName}, ${case.parameters})"
         }

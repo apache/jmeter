@@ -48,6 +48,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -125,7 +126,11 @@ public class JMeterTest extends JMeterTestCase {
 
     private static Map<String, Boolean> guiTags;
 
-    private static Properties nameMap;
+    private static Set<Object> nameMapValues;
+
+    private static final Map<Class<?>, List<String>> CLASS_NAMES_CACHE = new ConcurrentHashMap<>();
+
+    private static List<GuiComponentHolder> readOnlyGuiComponentsCache;
 
     private static final Locale TEST_LOCALE = Locale.ENGLISH;
 
@@ -144,16 +149,18 @@ public class JMeterTest extends JMeterTestCase {
     @AfterAll
     public static void resetLocale() {
         assertOnEventDispatchThread();
+        readOnlyGuiComponentsCache = null;
         JMeterUtils.setLocale(DEFAULT_LOCALE);
         Locale.setDefault(DEFAULT_LOCALE);
     }
 
     /**
-     * Extract titles from component_reference.xml
+     * Extract titles and tags from component_reference.xml in a single parse.
      */
     @BeforeAll
-    public static void createTitleSet() throws Exception {
+    public static void parseComponentReference() throws Exception {
         guiTitles = new HashMap<>(90);
+        guiTags = new HashMap<>(90);
 
         String compref = "../xdocs/usermanual/component_reference.xml";
         try (InputStream stream = new FileInputStream(findTestFile(compref))) {
@@ -168,6 +175,10 @@ public class JMeterTest extends JMeterTestCase {
                     String nm = comp.getAttribute("name");
                     if (!nm.equals("SSL Manager")) {// Not a true GUI component
                         guiTitles.put(nm.replace(' ', '_'), false);
+                    }
+                    String tag = comp.getAttribute("tag");
+                    if (StringUtilities.isNotEmpty(tag)) {
+                        guiTags.put(tag, false);
                     }
                 }
             }
@@ -192,33 +203,6 @@ public class JMeterTest extends JMeterTestCase {
         org.w3c.dom.Element root = doc.getDocumentElement();
         org.w3c.dom.Element body = (org.w3c.dom.Element) root.getElementsByTagName("body").item(0);
         return body;
-    }
-
-    /**
-     * Extract titles from component_reference.xml
-     */
-    @BeforeAll
-    public static void createTagSet() throws Exception {
-        guiTags = new HashMap<>(90);
-
-        String compref = "../xdocs/usermanual/component_reference.xml";
-        try (InputStream stream = new FileInputStream(findTestFile(compref))) {
-            org.w3c.dom.Element body = getBodyFromXMLDocument(stream);
-            NodeList sections = body.getElementsByTagName("section");
-
-            for (int i = 0; i < sections.getLength(); i++) {
-                org.w3c.dom.Element section = (org.w3c.dom.Element) sections.item(i);
-                NodeList components = section.getElementsByTagName("component");
-                for (int j = 0; j < components.getLength(); j++) {
-                    org.w3c.dom.Element comp = (org.w3c.dom.Element)
-                            components.item(j);
-                    String tag = comp.getAttribute("tag");
-                    if (StringUtilities.isNotEmpty(tag)){
-                        guiTags.put(tag, false);
-                    }
-                }
-            }
-        }
     }
 
     public static<T> List<T> keysWithFalseValues(Map<? extends T, Boolean> map) {
@@ -266,11 +250,23 @@ public class JMeterTest extends JMeterTestCase {
      */
     static Collection<GuiComponentHolder> guiComponents() throws Throwable {
         List<GuiComponentHolder> components = new ArrayList<>(customGuiComponents());
-        for (Object o : getObjects(TestBean.class)) {
-            Class<?> c = o.getClass();
-            runOnEdt(() -> components.add(new GuiComponentHolder(new TestBeanGUI(c))));
-        }
+        List<Object> testBeans = new ArrayList<>(getObjects(TestBean.class));
+        runOnEdt(() -> {
+            for (Object o : testBeans) {
+                components.add(new GuiComponentHolder(new TestBeanGUI(o.getClass())));
+            }
+        });
         return components;
+    }
+
+    /**
+     * GUI components created once and shared by the tests that only read metadata or call {@code createTestElement()}.
+     */
+    static Collection<GuiComponentHolder> readOnlyGuiComponents() throws Throwable {
+        if (readOnlyGuiComponentsCache == null) {
+            readOnlyGuiComponentsCache = new ArrayList<>(guiComponents());
+        }
+        return readOnlyGuiComponentsCache;
     }
 
     static final class RunOnEdtExtension implements InvocationInterceptor {
@@ -361,7 +357,7 @@ public class JMeterTest extends JMeterTestCase {
      * Test GUI elements - run the test
      */
     @ParameterizedTest
-    @MethodSource("guiComponents")
+    @MethodSource("readOnlyGuiComponents")
     public void runGUITitle(GuiComponentHolder componentHolder) throws Exception {
         JMeterGUIComponent guiItem = componentHolder.getComponent();
         if (!guiTitles.isEmpty()) {
@@ -392,7 +388,7 @@ public class JMeterTest extends JMeterTestCase {
      * Test GUI elements - run for all components
      */
     @ParameterizedTest
-    @MethodSource("guiComponents")
+    @MethodSource("readOnlyGuiComponents")
     public void GUIComponents1(GuiComponentHolder componentHolder) throws Exception {
         JMeterGUIComponent guiItem = componentHolder.getComponent();
         String name = componentHolder.toString();
@@ -555,7 +551,7 @@ public class JMeterTest extends JMeterTestCase {
     }
 
     @ParameterizedTest
-    @MethodSource("guiComponents")
+    @MethodSource("readOnlyGuiComponents")
     public void propertiesShouldNotBeInitializedToNullValues(GuiComponentHolder componentHolder) {
         JMeterGUIComponent guiItem = componentHolder.getComponent();
         TestElement el = guiItem.createTestElement();
@@ -639,7 +635,7 @@ public class JMeterTest extends JMeterTestCase {
     }
 
     @ParameterizedTest
-    @MethodSource("guiComponents")
+    @MethodSource("readOnlyGuiComponents")
     public void saveLoadShouldKeepElementIntact(GuiComponentHolder componentHolder) throws IOException {
         JMeterGUIComponent guiItem = componentHolder.getComponent();
         TestElement expected = guiItem.createTestElement();
@@ -673,10 +669,9 @@ public class JMeterTest extends JMeterTestCase {
     }
 
     static Stream<Serializable> serializableObjects() throws Throwable {
-        return getObjects(Serializable.class)
+        return getObjects(Serializable.class, true)
                 .stream()
-                .map(Serializable.class::cast)
-                .filter(o -> !o.getClass().getName().endsWith("_Stub"));
+                .map(Serializable.class::cast);
     }
 
     /**
@@ -707,65 +702,77 @@ public class JMeterTest extends JMeterTestCase {
 
     @BeforeAll
     public static void readAliases() throws Exception {
-        nameMap = SaveService.loadProperties();
+        Properties nameMap = SaveService.loadProperties();
         assertNotNull(nameMap, "SaveService nameMap (saveservice.properties) should not be null");
+        nameMapValues = new HashSet<>(nameMap.values());
     }
 
     private static void checkElementAlias(Object item) {
-        String name=item.getClass().getName();
-        boolean contains = nameMap.values().contains(name);
-        if (!contains){
-            fail("SaveService nameMap (saveservice.properties) should contain "+name);
+        String name = item.getClass().getName();
+        if (!nameMapValues.contains(name)) {
+            fail("SaveService nameMap (saveservice.properties) should contain " + name);
         }
     }
 
-    public static Collection<Object> getObjects(Class<?> extendsClass) throws Throwable {
-        String exName = extendsClass.getName();
+    private static List<String> findClassNames(Class<?> extendsClass) throws IOException {
+        List<String> cached = CLASS_NAMES_CACHE.get(extendsClass);
+        if (cached != null) {
+            return cached;
+        }
         @SuppressWarnings("deprecation")
-        Iterator<String> classes = ClassFinder
-                .findClassesThatExtend(JMeterUtils.getSearchPaths(), new Class[] { extendsClass }).iterator();
+        List<String> found = List.copyOf(ClassFinder.findClassesThatExtend(
+                JMeterUtils.getSearchPaths(), new Class[] { extendsClass }));
+        CLASS_NAMES_CACHE.put(extendsClass, found);
+        return found;
+    }
+
+    public static Collection<Object> getObjects(Class<?> extendsClass) throws Throwable {
+        return getObjects(extendsClass, false);
+    }
+
+    private static Collection<Object> getObjects(Class<?> extendsClass, boolean skipSwingComponents) throws Throwable {
+        String exName = extendsClass.getName();
+        List<String> classNames = findClassNames(extendsClass);
         List<Object> objects = new ArrayList<>();
-        while (classes.hasNext()) {
-            String className = classes.next();
-            // TODO - improve this check
-            if (className.equals("org.apache.jmeter.gui.menu.StaticJMeterGUIComponent")) {
-                continue;
-            }
-            if (className.endsWith("RemoteJMeterEngineImpl")) {
-                continue; // Don't try to instantiate remote server
-            }
-            if (className.endsWith("RemoteSampleListenerImpl")) {
-                // TODO: Cannot start. travis-job-e984b3d5-f93f-4b0f-b6c0-50988a5ece9d is a loopback address.
-                continue;
-            }
-            if (className.startsWith("org.apache.jmeter.testelement.schema.") &&
-                    className.endsWith("PropertyDescriptor")) {
-                // PropertyDescriptors do not have no-arg constructor
-                continue;
-            }
-            try {
-                // Construct classes in the AWT thread, as we may have found classes, that
-                // assume to be constructed in the AWT thread.
-                runOnEdt(() -> {
-                    Object object = instantiateClass(className);
+        runOnEdt(() -> {
+            for (String className : classNames) {
+                // TODO - improve this check
+                if (className.equals("org.apache.jmeter.gui.menu.StaticJMeterGUIComponent")) {
+                    continue;
+                }
+                if (className.endsWith("RemoteJMeterEngineImpl")) {
+                    continue; // Don't try to instantiate remote server
+                }
+                if (className.endsWith("RemoteSampleListenerImpl")) {
+                    // TODO: Cannot start. travis-job-e984b3d5-f93f-4b0f-b6c0-50988a5ece9d is a loopback address.
+                    continue;
+                }
+                if (className.startsWith("org.apache.jmeter.testelement.schema.") &&
+                        className.endsWith("PropertyDescriptor")) {
+                    // PropertyDescriptors do not have no-arg constructor
+                    continue;
+                }
+                if (skipSwingComponents && className.endsWith("_Stub")) {
+                    continue;
+                }
+                try {
+                    Object object = instantiateClass(className, skipSwingComponents);
                     if (object != null) {
                         objects.add(object);
                     }
-                });
-            } catch (InterruptedException e) {
-                throw e;
-            } catch (Throwable cause) {
-                if (cause instanceof IllegalStateException && cause.getMessage().startsWith("Unable to instantiate ")) {
-                    cause = cause.getCause();
-                }
-                if (extendsClass.equals(Serializable.class)) {
-                    // TODO: ignore only well-known classes
-                    System.err.println("Unable to instantiate " + className + " for service " + extendsClass + ", " + cause.toString());
-                } else {
-                    throw new IllegalStateException("Unable to instantiate " + className + " for service " + extendsClass, cause);
+                } catch (Throwable cause) {
+                    if (cause instanceof IllegalStateException && cause.getMessage().startsWith("Unable to instantiate ")) {
+                        cause = cause.getCause();
+                    }
+                    if (extendsClass.equals(Serializable.class)) {
+                        // TODO: ignore only well-known classes
+                        System.err.println("Unable to instantiate " + className + " for service " + extendsClass + ", " + cause.toString());
+                    } else {
+                        throw new IllegalStateException("Unable to instantiate " + className + " for service " + extendsClass, cause);
+                    }
                 }
             }
-        }
+        });
 
         if (objects.isEmpty()) {
             System.out.println("No classes found that extend " + exName + ". Check the following:");
@@ -787,10 +794,13 @@ public class JMeterTest extends JMeterTestCase {
         return objects;
     }
 
-    private static Object instantiateClass(String className) {
+    private static Object instantiateClass(String className, boolean skipSwingComponents) {
         try {
             Class<?> aClass = Class.forName(className);
             if (aClass.isEnum() || Modifier.isAbstract(aClass.getModifiers()) || aClass.isInterface()) {
+                return null;
+            }
+            if (skipSwingComponents && Component.class.isAssignableFrom(aClass)) {
                 return null;
             }
             return aClass

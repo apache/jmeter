@@ -44,7 +44,7 @@ class OpenModelThreadGroupConfigElementTest : JMeterTestCase(), JMeterSerialTest
                 OpenModelThreadGroup::class {
                     name = "Thread Group"
                     // 5 samples within 100ms
-                    // Then 2 sec pause to let all the threads to finish, especially the ones that start at 99ms
+                    // Then 2 sec pause to let all the threads finish, especially the ones that start at 99ms
                     scheduleString = "rate(50 / sec) random_arrivals(100 ms) pause(2 s)"
                     listener()
                     CounterConfig::class {

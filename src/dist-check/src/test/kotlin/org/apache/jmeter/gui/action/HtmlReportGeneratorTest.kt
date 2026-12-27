@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertAll
 import org.junit.jupiter.api.fail
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
@@ -139,7 +140,7 @@ class HtmlReportGeneratorTest : JMeterTestCase() {
     }
 
     @Test
-    fun `check that report generation succeeds and statistic are generated`() {
+    fun `report generation produces statistics and directory layout`() {
         val mapper = ObjectMapper()
         val expected = HtmlReportGenerator::class.java.getResource("/org/apache/jmeter/gui/report/HTMLReportExpect.json")
         val expectedRoot = mapper.readTree(expected)
@@ -148,11 +149,31 @@ class HtmlReportGeneratorTest : JMeterTestCase() {
             userPropertiesPath(),
             testDirectory.toString()
         )
-        val resultList = htmlReportGenerator.run()
+        htmlReportGenerator.run()
         val statistics = File(testDirectory, "statistics.json")
         val actualRoot = mapper.readTree(statistics)
 
-        assertEquals(expectedRoot, actualRoot, "test report json file")
+        assertAll(
+            { assertEquals(expectedRoot, actualRoot, "test report json file") },
+            { assertFileExists(testDirectory, "content") },
+            { assertFileExists(testDirectory, "content/pages") },
+            { assertFileExists(testDirectory, "content/js") },
+            { assertFileExists(testDirectory, "content/pages/OverTime.html") },
+            { assertFileExists(testDirectory, "content/pages/ResponseTimes.html") },
+            { assertFileExists(testDirectory, "content/pages/Throughput.html") },
+            { assertFileExists(testDirectory, "content/pages/CustomsGraphs.html") },
+            { assertFileExists(testDirectory, "content/js/dashboard.js") },
+            { assertFileExists(testDirectory, "content/js/graph.js") },
+            { assertFileExists(testDirectory, "content/js/dashboard-commons.js") },
+            { assertFileExists(testDirectory, "content/js/customGraph.js") },
+            { assertFileNotExists(testDirectory, "OverTime.html", "OverTime.html should NOT be at root level") },
+            { assertFileNotExists(testDirectory, "ResponseTimes.html", "ResponseTimes.html should NOT be at root level") },
+            { assertFileNotExists(testDirectory, "Throughput.html", "Throughput.html should NOT be at root level") },
+            { assertFileNotExists(testDirectory, "CustomsGraphs.html", "CustomsGraphs.html should NOT be at root level") },
+            { assertFileNotExists(testDirectory, "dashboard.js", "dashboard.js should NOT be at root level") },
+            { assertFileNotExists(testDirectory, "graph.js", "graph.js should NOT be at root level") },
+            { assertFileExists(testDirectory, "index.html", "index.html should exist at root level") },
+        )
     }
 
     @Test
@@ -169,43 +190,5 @@ class HtmlReportGeneratorTest : JMeterTestCase() {
         if (firstMessage?.contains(expectedError) != true) {
             fail("First result message should contain '$expectedError', but was '$firstMessage'")
         }
-    }
-
-    @Test
-    fun `report generation creates correct directory structure for HTML and JS files`() {
-        val htmlReportGenerator = HtmlReportGenerator(
-            combine("testfiles", "HTMLReportTestFile.csv"),
-            userPropertiesPath(),
-            testDirectory.toString()
-        )
-        htmlReportGenerator.run()
-
-        // Verify directory structure exists
-        assertFileExists(testDirectory, "content")
-        assertFileExists(testDirectory, "content/pages")
-        assertFileExists(testDirectory, "content/js")
-
-        // Verify HTML pages are in correct location (content/pages/)
-        assertFileExists(testDirectory, "content/pages/OverTime.html")
-        assertFileExists(testDirectory, "content/pages/ResponseTimes.html")
-        assertFileExists(testDirectory, "content/pages/Throughput.html")
-        assertFileExists(testDirectory, "content/pages/CustomsGraphs.html")
-
-        // Verify JavaScript files are in correct location (content/js/)
-        assertFileExists(testDirectory, "content/js/dashboard.js")
-        assertFileExists(testDirectory, "content/js/graph.js")
-        assertFileExists(testDirectory, "content/js/dashboard-commons.js")
-        assertFileExists(testDirectory, "content/js/customGraph.js")
-
-        // Verify files are NOT at root level (catches the bug!)
-        assertFileNotExists(testDirectory, "OverTime.html", "OverTime.html should NOT be at root level")
-        assertFileNotExists(testDirectory, "ResponseTimes.html", "ResponseTimes.html should NOT be at root level")
-        assertFileNotExists(testDirectory, "Throughput.html", "Throughput.html should NOT be at root level")
-        assertFileNotExists(testDirectory, "CustomsGraphs.html", "CustomsGraphs.html should NOT be at root level")
-        assertFileNotExists(testDirectory, "dashboard.js", "dashboard.js should NOT be at root level")
-        assertFileNotExists(testDirectory, "graph.js", "graph.js should NOT be at root level")
-
-        // Verify index.html is at root (this should be correct)
-        assertFileExists(testDirectory, "index.html", "index.html should exist at root level")
     }
 }

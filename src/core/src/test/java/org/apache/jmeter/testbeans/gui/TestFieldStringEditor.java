@@ -23,20 +23,19 @@ import org.junit.jupiter.api.Test;
 
 public class TestFieldStringEditor {
 
-    private static void testSetGet(ComboStringEditor e, Object value) throws Exception {
+    private static void testSetGet(FieldStringEditor e, Object value) {
         e.setValue(value);
         assertEquals(value, e.getValue());
     }
 
-    private static void testSetGetAsText(ComboStringEditor e, String text) throws Exception {
+    private static void testSetGetAsText(FieldStringEditor e, String text) {
         e.setAsText(text);
         assertEquals(text, e.getAsText());
     }
 
     @Test
-    public void testSetGet() throws Exception {
-        @SuppressWarnings("deprecation") // test code, intentional
-        ComboStringEditor e = new ComboStringEditor();
+    public void testSetGet() {
+        FieldStringEditor e = new FieldStringEditor();
 
         testSetGet(e, "any string");
         testSetGet(e, "");
@@ -44,9 +43,8 @@ public class TestFieldStringEditor {
     }
 
     @Test
-    public void testSetGetAsText() throws Exception {
-        @SuppressWarnings("deprecation") // test code, intentional
-        ComboStringEditor e = new ComboStringEditor();
+    public void testSetGetAsText() {
+        FieldStringEditor e = new FieldStringEditor();
 
         testSetGetAsText(e, "any string");
         testSetGetAsText(e, "");

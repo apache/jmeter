@@ -246,7 +246,9 @@ class HttpMetricsSender extends AbstractInfluxdbMetricsSender {
         // Give some time to send last metrics before shutting down
         log.info("Destroying ");
         try {
-            lastRequest.get(5, TimeUnit.SECONDS);
+            if (lastRequest != null) {
+                lastRequest.get(5, TimeUnit.SECONDS);
+            }
         } catch (InterruptedException | ExecutionException | TimeoutException e) {
             log.error("Error waiting for last request to be send to InfluxDB", e);
         }

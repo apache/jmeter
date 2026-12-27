@@ -17,9 +17,6 @@
 
 package org.apache.jmeter.visualizers.backend.graphite
 
-import io.mockk.mockk
-import io.mockk.verify
-import org.apache.commons.pool2.impl.GenericKeyedObjectPool
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
 
@@ -60,23 +57,23 @@ class TextGraphiteMetricsSenderTest {
 
     @Test
     fun `writeAndSendMetrics connects and sends if there's something to send, dropping metrics on connection failure, without throwing exceptions`() {
-        val socketConnInfoMock = mockk<SocketConnectionInfos>()
-        val objectPoolStub = mockk<GenericKeyedObjectPool<SocketConnectionInfos, SocketOutputStream>>()
-        sut.setup(socketConnInfoMock, objectPoolStub, "prefix-")
+        val socketConnInfo = SocketConnectionInfos("host", 1024)
+        val objectPool = RecordingObjectPool()
+        sut.setup(socketConnInfo, objectPool, "prefix-")
         sut.addMetric(1, "contextName", "metricName", "val")
         sut.writeAndSendMetrics()
-        verify(exactly = 1) { objectPoolStub.borrowObject(socketConnInfoMock) }
+        Assertions.assertEquals(listOf(socketConnInfo), objectPool.borrowedKeys, "borrowedKeys")
         assertMetricsIsEmpty()
     }
 
     @Test
     fun `destroy closes outputStreamPool`() {
-        val objectPoolStub = mockk<GenericKeyedObjectPool<SocketConnectionInfos, SocketOutputStream>>(relaxed = true)
-        sut.setup(mockk<SocketConnectionInfos>(), objectPoolStub, "prefix-")
+        val objectPool = RecordingObjectPool()
+        sut.setup(SocketConnectionInfos("host", 1024), objectPool, "prefix-")
         sut.addMetric(1, "contextName", "metricName", "val")
 
         sut.destroy()
 
-        verify(exactly = 1) { objectPoolStub.close() }
+        Assertions.assertEquals(1, objectPool.closeCount, "objectPool.closeCount")
     }
 }

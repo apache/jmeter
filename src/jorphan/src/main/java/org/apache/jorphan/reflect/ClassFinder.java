@@ -473,7 +473,10 @@ public final class ClassFinder {
             if (getSkipJarsWithJmeterSkipClassScanningAttribute() && file.getName().endsWith(DOT_JAR)) {
                 // Ignore jars with JMeter-Skip-Class-Scanning attribute
                 try (JarFile jar = new JarFile(file)) {
-                    String value = jar.getManifest().getMainAttributes().getValue(JMETER_SKIP_CLASS_SCANNING_ATTRIBUTE);
+                    java.util.jar.Manifest manifest = jar.getManifest();
+                    String value = manifest != null
+                            ? manifest.getMainAttributes().getValue(JMETER_SKIP_CLASS_SCANNING_ATTRIBUTE)
+                            : null;
                     if (Boolean.parseBoolean(value)) {
                         log.debug(
                                 "Will skip scanning jar {} with filter {} since the jar has {}={} attribute",

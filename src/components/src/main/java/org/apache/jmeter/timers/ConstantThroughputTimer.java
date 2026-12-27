@@ -179,7 +179,7 @@ public class ConstantThroughputTimer extends AbstractTestElement implements Time
      */
     @Override
     public long delay() {
-        long currentTime = System.currentTimeMillis();
+        long currentTime = currentTimeMillis();
 
         // If previous time is zero, then target will be in the past.
         // This is what we want, so first sample is run without a delay.
@@ -191,6 +191,10 @@ public class ConstantThroughputTimer extends AbstractTestElement implements Time
         }
         previousTime = currentTarget; // assume the sample will run as soon as the delay has expired
         return currentTarget - currentTime;
+    }
+
+    long currentTimeMillis() {
+        return System.currentTimeMillis();
     }
 
     /**

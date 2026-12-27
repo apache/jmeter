@@ -17,9 +17,6 @@
 
 package org.apache.jmeter.visualizers.backend.influxdb
 
-import io.mockk.mockk
-import io.mockk.verify
-import io.mockk.verifyOrder
 import org.apache.jmeter.samplers.SampleResult
 import org.apache.jmeter.visualizers.backend.BackendListenerContext
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -27,6 +24,30 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.fail
 
 class InfluxDBRawBackendListenerClientTest {
+
+    private class RecordingSender : InfluxdbMetricsSender {
+        val events = mutableListOf<String>()
+
+        override fun setup(influxdbUrl: String, influxDBToken: String?) {
+            events.add("setup")
+        }
+
+        override fun addMetric(measurement: String?, tag: String?, field: String?) {
+            events.add("addMetric")
+        }
+
+        override fun addMetric(measurement: String?, tag: String?, field: String?, timestamp: Long) {
+            events.add("addMetric")
+        }
+
+        override fun writeAndSendMetrics() {
+            events.add("writeAndSendMetrics")
+        }
+
+        override fun destroy() {
+            events.add("destroy")
+        }
+    }
 
     val sut = InfluxDBRawBackendListenerClient()
     private val defaultContext = BackendListenerContext(sut.getDefaultParameters())
@@ -59,12 +80,16 @@ class InfluxDBRawBackendListenerClientTest {
     @Test
     fun `Provided args are used during setup`() {
         sut.setupTest(defaultContext)
-        assertEquals("jmeter", sut.measurement, ".measurement")
-        assertEquals(
-            HttpMetricsSender::class.java,
-            sut.influxDBMetricsManager::class.java,
-            ".influxDBMetricsManager.class"
-        )
+        try {
+            assertEquals("jmeter", sut.measurement, ".measurement")
+            assertEquals(
+                HttpMetricsSender::class.java,
+                sut.influxDBMetricsManager::class.java,
+                ".influxDBMetricsManager.class"
+            )
+        } finally {
+            sut.teardownTest(defaultContext)
+        }
     }
 
     @Test
@@ -97,22 +122,17 @@ class InfluxDBRawBackendListenerClientTest {
 
     @Test
     fun `Upon handling sample result data is added to influxDBMetricsManager and written`() {
-        val mockSender = mockk<InfluxdbMetricsSender>(relaxed = true)
-        val sut = InfluxDBRawBackendListenerClient(mockSender)
+        val sender = RecordingSender()
+        val sut = InfluxDBRawBackendListenerClient(sender)
         sut.handleSampleResults(listOf(createOkSample()), defaultContext)
-        verifyOrder {
-            mockSender.addMetric(any(), any(), any(), any())
-            mockSender.writeAndSendMetrics()
-        }
+        assertEquals(listOf("addMetric", "writeAndSendMetrics"), sender.events, "sender.events")
     }
 
     @Test
     fun `teardownTest calls destroy on influxDBMetricsManager`() {
-        val mockSender = mockk<InfluxdbMetricsSender>(relaxed = true)
-        val sut = InfluxDBRawBackendListenerClient(mockSender)
+        val sender = RecordingSender()
+        val sut = InfluxDBRawBackendListenerClient(sender)
         sut.teardownTest(defaultContext)
-        verify(exactly = 1) {
-            mockSender.destroy()
-        }
+        assertEquals(listOf("destroy"), sender.events, "sender.events")
     }
 }

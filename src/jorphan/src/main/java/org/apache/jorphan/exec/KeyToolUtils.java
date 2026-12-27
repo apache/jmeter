@@ -220,8 +220,9 @@ public class KeyToolUtils {
      * @throws IOException if keytool was not configured, running keytool application failed or copying the keys failed
      */
     public static void generateProxyCA(File keystore, String password, int validity) throws IOException {
-        File caCertCrt = new File(ROOT_CACERT_CRT);
-        File caCertUsr = new File(ROOT_CACERT_USR);
+        File parentDir = keystore.getParentFile();
+        File caCertCrt = new File(parentDir, ROOT_CACERT_CRT);
+        File caCertUsr = new File(parentDir, ROOT_CACERT_USR);
         boolean fileExists = false;
         if (!keystore.delete() && keystore.exists()) {
             log.warn("Problem deleting the keystore '" + keystore + "'");

@@ -28,3 +28,8 @@ dependencies {
 
     testFixturesImplementation("org.junit.jupiter:junit-jupiter")
 }
+
+tasks.withType<Test>().configureEach {
+    // jorphan has no headful GUI tests; avoid paying native AWT toolkit boot for MinMaxLongRendererTest
+    systemProperty("java.awt.headless", "true")
+}

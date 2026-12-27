@@ -17,12 +17,24 @@
 
 package org.apache.jmeter.functions;
 
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import javax.script.ScriptEngineManager;
+
 import org.apache.jmeter.util.JMeterUtils;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 
-/** Test JavaScript function with Rhino engine */
+/** Test JavaScript function with Rhino engine when Nashorn is also available. */
 public class TestJavascriptFunctionWithRhino extends TestJavascriptFunction {
+
+    @BeforeAll
+    static void skipWhenDefaultAlreadyUsesRhino() {
+        assumeTrue(
+                new ScriptEngineManager().getEngineByName("nashorn") != null,
+                "TestJavascriptFunction already exercises Rhino when Nashorn is absent");
+    }
 
     @BeforeEach
     @Override

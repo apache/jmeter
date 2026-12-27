@@ -21,9 +21,6 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
-import java.io.IOException;
-import java.io.Reader;
-import java.io.StringReader;
 import java.lang.reflect.InvocationTargetException;
 import java.util.Arrays;
 import java.util.List;
@@ -52,7 +49,6 @@ import org.apache.jmeter.gui.action.Help;
 import org.apache.jmeter.gui.action.KeyStrokes;
 import org.apache.jmeter.gui.util.JSyntaxTextArea;
 import org.apache.jmeter.gui.util.JTextScrollPane;
-import org.apache.jmeter.testelement.property.PropertyIterator;
 import org.apache.jmeter.threads.JMeterContext;
 import org.apache.jmeter.threads.JMeterContextService;
 import org.apache.jmeter.threads.JMeterThread;
@@ -237,7 +233,7 @@ public class FunctionHelper extends JDialog implements ActionListener, ChangeLis
         if(GENERATE.equals(actionCommand)) {
             String functionName = getFunctionName(functionList.getText());
             Arguments args = (Arguments) parameterPanel.createTestElement();
-            String functionCall = buildFunctionCallString(functionName, args);
+            String functionCall = FunctionCallFormatter.buildFunctionCallString(functionName, args); // diff-coverage: ignore -- button handler of a dialog
             cutPasteFunction.setText(functionCall);
             cutPasteFunction.setEnabled(true);
             GuiUtils.copyTextToClipboard(cutPasteFunction.getText());
@@ -269,67 +265,6 @@ public class FunctionHelper extends JDialog implements ActionListener, ChangeLis
         StringBuilder sb = new StringBuilder();
         jMeterVariables.entrySet().forEach(e->sb.append(e.getKey()).append("=").append(e.getValue()).append("\r\n"));
         return sb.toString();
-    }
-
-    @VisibleForTesting
-    static String buildFunctionCallString(String functionName, Arguments args) {
-        StringBuilder functionCall = new StringBuilder("${");
-        functionCall.append(functionName);
-        if (!args.getArguments().isEmpty()) {
-            functionCall.append("(");
-            PropertyIterator iter = args.iterator();
-            boolean first = true;
-            while (iter.hasNext()) {
-                Argument arg = (Argument) iter.next().getObjectValue();
-                if (!first) {
-                    functionCall.append(",");
-                }
-                functionCall.append(escapeCommata(arg.getValue()));
-                first = false;
-            }
-            functionCall.append(")");
-        }
-        functionCall.append("}");
-        return functionCall.toString();
-    }
-
-    private static final char ANY_NORMAL_CHAR = ' ';
-
-    /**
-     * Escape commata that are in the argument but "outside" of variable replacement structures.
-     *
-     * @param arg string that should be escaped
-     * @return escaped string
-     */
-    private static String escapeCommata(String arg) {
-        int level = 0;
-        StringBuilder result = new StringBuilder(arg.length());
-        try (Reader r = new StringReader(arg)) {
-            int c;
-            char lastChar = ANY_NORMAL_CHAR;
-            while ((c = r.read()) != -1) {
-                char nextChar = (char) c;
-                if (lastChar == '\\') {
-                    lastChar = ANY_NORMAL_CHAR;
-                } else if (lastChar == '$' && nextChar == '{') {
-                    level++;
-                    lastChar = ANY_NORMAL_CHAR;
-                } else if (nextChar == '}') {
-                    level--;
-                    lastChar = ANY_NORMAL_CHAR;
-                } else if (nextChar == ',' && level == 0) {
-                    result.append('\\');
-                    lastChar = ANY_NORMAL_CHAR;
-                } else {
-                    lastChar = nextChar;
-                }
-                result.append(nextChar);
-            }
-        } catch (IOException e) {
-            log.warn("Can't escape commata in input string: {}", arg, e);
-            return arg;
-        }
-        return result.toString();
     }
 
     private class HelpListener implements ActionListener {

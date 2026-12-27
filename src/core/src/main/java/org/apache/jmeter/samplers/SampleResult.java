@@ -383,7 +383,7 @@ public class SampleResult implements Serializable, Cloneable, Searchable {
         stampAndTime(stamp, elapsed);
     }
 
-    private long initOffset(){
+    long initOffset() {
         if (useNanoTime){
             return nanoThreadSleep > 0 ? NanoOffset.getNanoOffset() : System.currentTimeMillis() - sampleNsClockInMs();
         } else {

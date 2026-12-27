@@ -119,7 +119,6 @@ dependencies {
     implementation("org.slf4j:jcl-over-slf4j")
 
     testImplementation("commons-net:commons-net")
-    testImplementation("io.mockk:mockk")
 
     testFixturesApi(testFixtures(projects.src.jorphan))
     testFixturesImplementation(projects.src.testkit)
