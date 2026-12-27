@@ -18,6 +18,8 @@
 import com.github.vlsi.gradle.properties.dsl.props
 import org.apache.jmeter.buildtools.batchtest.BatchTest
 import org.apache.jmeter.buildtools.batchtest.BatchTestServer
+import org.gradle.api.services.BuildService
+import org.gradle.api.services.BuildServiceParameters
 import java.time.Duration
 
 plugins {
@@ -133,6 +135,18 @@ val batchTests by tasks.registering() {
 
 val jacoco = project.extensions.findByType<JacocoPluginExtension>()
 
+abstract class BatchOutputLock : BuildService<BuildServiceParameters.None>
+
+/** Lets only one of the batch tests that write [file] run at a time. */
+fun BatchTest.lockOutputFile(file: Provider<RegularFile>) {
+    val path = file.get().asFile.relativeTo(rootDir).invariantSeparatorsPath
+    usesService(
+        gradle.sharedServices.registerIfAbsent("batchOutput:$path", BatchOutputLock::class.java) {
+            maxParallelUsages.set(1)
+        }
+    )
+}
+
 inline fun <reified T : BatchTest> createBatchTask(
     name: String,
     suffix: String = "",
@@ -159,6 +173,10 @@ inline fun <reified T : BatchTest> createBatchTask(
         if (action != null) {
             action()
         }
+
+        // The action might change the files, so lock them after it
+        lockOutputFile(csvFile)
+        lockOutputFile(xmlFile)
     }.also {
         batchTests.configure {
             dependsOn(it)
@@ -172,14 +190,12 @@ fun createBatchServerTestTask(name: String, suffix: String = "", action: (BatchT
     createBatchTask(name, suffix, action)
 
 arrayOf(
-    "BatchTestLocal",
     "Bug62239", "Bug52968", "Bug50898",
     "Bug56243",
     // StackOverflowError with ModuleController in Non-GUI mode if its name is the same as the target node
     "Bug55375",
     "Bug56811",
     "TEST_HTTPS",
-    "TestCookieManager",
     "JMS_TESTS",
     "OS_TESTS",
     "TestKeepAlive",
@@ -193,15 +209,25 @@ arrayOf(
     "TestRedirectionPolicies"
 ).map { createBatchTestTask(it) }
 
+createBatchTestTask("BatchTestLocal")
+
+createBatchTestTask("TestCookieManager") {
+    dynamicPortProperties.add("mirror.port")
+}
+
 // Certain errors are expected in those tests as they examine failure cases as well
 arrayOf(
     "TCP_TESTS",
-    "FTP_TESTS",
     "JDBC_TESTS"
 ).map {
     createBatchTestTask(it) {
         ignoreErrorLogs.set(true)
     }
+}
+
+createBatchTestTask("FTP_TESTS") {
+    ignoreErrorLogs.set(true)
+    dynamicPortProperties.add("ftp.port")
 }
 
 createBatchTestTask("Bug54685") {
@@ -224,6 +250,7 @@ for (impl in arrayOf("Java", "HttpClient4")) {
     }
 
     createBatchTestTask("TEST_HTTP", impl) {
+        dynamicPortProperties.add("mirror.port")
         jmeterArgument("jmeter.httpsampler", impl)
         csvFile.set(outputDirectory.file("${testName.get()}_$impl.csv"))
         xmlFile.set(outputDirectory.file("${testName.get()}_$impl.xml"))
