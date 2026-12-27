@@ -208,6 +208,11 @@ Summary
     <li><pr>6959</pr><issue>5724</issue>InfluxDB Backend Listener: the cumulated <code>all</code> metrics now report avg, min and max response times of all samples instead of only successful ones. Contributed by NaveenKumar Namachivayam (github.com/QAInsights)</li>
   </ul>
 
+  <h3>Functions</h3>
+  <ul>
+    <li><code>__RandomDate</code> now handles identical start and end dates without throwing an exception while preserving Java-like semantics (start inclusive, end exclusive).</li>
+  </ul>
+
  <!--  =================== Thanks =================== -->
 
 <ch_section>Thanks</ch_section>
