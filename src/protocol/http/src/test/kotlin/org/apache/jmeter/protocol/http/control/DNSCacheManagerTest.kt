@@ -21,11 +21,12 @@ import com.github.tomakehurst.wiremock.WireMockServer
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.get
 import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig
 import org.apache.jmeter.protocol.http.sampler.HTTPSampler
 import org.apache.jmeter.protocol.http.sampler.HTTPSamplerFactory
 import org.apache.jmeter.protocol.http.sampler.ResultAsString
 import org.apache.jmeter.protocol.http.util.MockDnsServer
-import org.apache.jmeter.wiremock.WireMockExtension
+import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -35,7 +36,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertAll
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.condition.DisabledIfSystemProperty
-import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.fail
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
@@ -47,26 +47,43 @@ import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.UnknownHostException
 
-@ExtendWith(WireMockExtension::class)
 class DNSCacheManagerTest {
 
     companion object {
         val VALID_DNS_SERVERS = ResolverConfig.getCurrentConfig().servers()
         val INVALID_DNS_SERVER = "512.1.1.1"
         val VALID_HOSTNAME = "jmeter.apache.org"
-    }
 
-    private val localDNSResolverOK =
-        try {
-            if (VALID_DNS_SERVERS == null) {
-                false
-            } else {
-                DNSCacheManager().resolve("apache.org")
-                true
+        private var wireMockServer: WireMockServer? = null
+
+        @JvmStatic
+        @Synchronized
+        private fun getWireMockServer(): WireMockServer =
+            wireMockServer ?: WireMockServer(wireMockConfig().dynamicPort()).also {
+                it.start()
+                wireMockServer = it
             }
-        } catch (uhe: UnknownHostException) {
-            false
+
+        @JvmStatic
+        @AfterAll
+        fun stopWireMockServer() {
+            wireMockServer?.stop()
+            wireMockServer = null
         }
+
+        private val localDNSResolverOK: Boolean by lazy {
+            try {
+                if (VALID_DNS_SERVERS == null) {
+                    false
+                } else {
+                    DNSCacheManager().resolve("apache.org")
+                    true
+                }
+            } catch (uhe: UnknownHostException) {
+                false
+            }
+        }
+    }
 
     val sut = DNSCacheManager()
 
@@ -211,14 +228,14 @@ class DNSCacheManagerTest {
     @ParameterizedTest
     @MethodSource("org.apache.jmeter.protocol.http.sampler.HTTPSamplerFactory#getImplementations")
     fun `custom resolver should use mock DNS server to resolve host`(
-        httpImplementation: String,
-        server: WireMockServer
+        httpImplementation: String
     ) {
         assumeTrue(
             httpImplementation != HTTPSamplerFactory.IMPL_JAVA,
             "Java implementation does not support custom DNS resolver yet"
         )
 
+        val server = getWireMockServer()
         // Set up WireMock to respond to requests
         server.stubFor(
             get(urlEqualTo("/index.html"))
@@ -262,7 +279,11 @@ class DNSCacheManagerTest {
                 isRunningVersion = true
             }
 
-            val result = http.sample()
+            val result = try {
+                http.sample()
+            } finally {
+                http.threadFinished()
+            }
 
             assertTrue(result.isSuccessful) {
                 "HTTP request should succeed using custom DNS resolver with mock DNS server. " +

@@ -19,12 +19,12 @@ package org.apache.jmeter.protocol.http.sampler;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collections;
 
 import org.apache.http.client.methods.HttpEntityEnclosingRequestBase;
 import org.apache.http.client.methods.HttpPost;
-import org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui;
 import org.apache.jmeter.protocol.http.util.HTTPArgument;
 import org.apache.jmeter.protocol.http.util.HTTPConstants;
 import org.apache.jmeter.protocol.http.util.HTTPFileArg;
@@ -34,6 +34,7 @@ import org.apache.jmeter.threads.JMeterVariables;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 
@@ -51,7 +52,7 @@ public class TestHTTPHC4Impl {
 
     @Test
     void testParameterWithMimeTypeWithCharset() throws Exception {
-        HTTPSamplerBase sampler = (HTTPSamplerBase) new HttpTestSampleGui().createTestElement();
+        HTTPSamplerBase sampler = new HTTPSamplerProxy();
         sampler.setThreadContext(jmctx);
         sampler.setDoMultipart(true);
         HttpEntityEnclosingRequestBase post = new HttpPost();
@@ -65,7 +66,7 @@ public class TestHTTPHC4Impl {
 
     @Test
     void testParameterWithMultipartAndExplicitHeader() throws Exception {
-        HTTPSamplerBase sampler = (HTTPSamplerBase) new HttpTestSampleGui().createTestElement();
+        HTTPSamplerBase sampler = new HTTPSamplerProxy();
         sampler.setThreadContext(jmctx);
         sampler.setDoMultipart(true);
         sampler.setDoBrowserCompatibleMultipart(true);
@@ -79,8 +80,8 @@ public class TestHTTPHC4Impl {
     }
 
     @Test
-    void testFileargWithMimeTypeWithCharset() throws Exception {
-        HTTPSamplerBase sampler = (HTTPSamplerBase) new HttpTestSampleGui().createTestElement();
+    void testFileargWithMimeTypeWithCharset(@TempDir Path tempDir) throws Exception {
+        HTTPSamplerBase sampler = new HTTPSamplerProxy();
         sampler.setThreadContext(jmctx);
         sampler.setDoMultipart(true);
         HttpEntityEnclosingRequestBase post = new HttpPost();
@@ -88,9 +89,8 @@ public class TestHTTPHC4Impl {
         fileArg.setMimeType("text/html; charset=utf-8");
         fileArg.setName("somefile.html");
         fileArg.setParamName("upload");
-        File dummyFile = File.createTempFile("somefile", ".html");
-        dummyFile.deleteOnExit();
-        fileArg.setPath(dummyFile.getAbsolutePath());
+        Path dummyFile = Files.createFile(tempDir.resolve("somefile.html"));
+        fileArg.setPath(dummyFile.toAbsolutePath().toString());
         sampler.setHTTPFiles(Collections.singletonList(fileArg).toArray(new HTTPFileArg[1]));
         HTTPHC4Impl hc = new HTTPHC4Impl(sampler);
         String requestData = hc.setupHttpEntityEnclosingRequestData(post);
@@ -99,7 +99,7 @@ public class TestHTTPHC4Impl {
 
     @Test
     void testMultipartFormHeaderWithoutCharset() throws Exception {
-        HTTPSamplerBase sampler = (HTTPSamplerBase) new HttpTestSampleGui().createTestElement();
+        HTTPSamplerBase sampler = new HTTPSamplerProxy();
         sampler.setThreadContext(jmctx);
         sampler.setDoMultipart(true);
         sampler.setDoBrowserCompatibleMultipart(true);
@@ -120,7 +120,7 @@ public class TestHTTPHC4Impl {
     public void testNotifyFirstSampleAfterLoopRestartWhenThreadIterationIsSameUser() {
         jmvars.putObject(SAME_USER, true);
         jmctx.setVariables(jmvars);
-        HTTPSamplerBase sampler = (HTTPSamplerBase) new HttpTestSampleGui().createTestElement();
+        HTTPSamplerBase sampler = new HTTPSamplerProxy();
         sampler.setThreadContext(jmctx);
         HTTPHC4Impl hc = new HTTPHC4Impl(sampler);
         hc.notifyFirstSampleAfterLoopRestart();
@@ -131,7 +131,7 @@ public class TestHTTPHC4Impl {
     public void testNotifyFirstSampleAfterLoopRestartWhenThreadIterationIsANewUser() {
         jmvars.putObject(SAME_USER, false);
         jmctx.setVariables(jmvars);
-        HTTPSamplerBase sampler = (HTTPSamplerBase) new HttpTestSampleGui().createTestElement();
+        HTTPSamplerBase sampler = new HTTPSamplerProxy();
         sampler.setThreadContext(jmctx);
         HTTPHC4Impl hc = new HTTPHC4Impl(sampler);
         hc.notifyFirstSampleAfterLoopRestart();

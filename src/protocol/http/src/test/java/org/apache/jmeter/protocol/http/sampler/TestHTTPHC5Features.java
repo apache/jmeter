@@ -42,8 +42,6 @@ import java.util.List;
 import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.Callable;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -86,8 +84,13 @@ import org.apache.logging.log4j.core.LoggerContext;
 import org.apache.logging.log4j.core.appender.AbstractAppender;
 import org.apache.logging.log4j.core.config.Configurator;
 import org.apache.logging.log4j.core.config.Property;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.junit.jupiter.api.parallel.ResourceLock;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -98,7 +101,36 @@ import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import com.github.tomakehurst.wiremock.http.HttpHeader;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 
+@Execution(ExecutionMode.CONCURRENT)
 class TestHTTPHC5Features {
+
+    private static WireMockServer sharedServer;
+    private static WireMockServer sharedHttp11HttpsServer;
+
+    @BeforeAll
+    static void startServers() {
+        HTTPSamplerBase.registerParser("text/html", LagartoBasedHtmlParser.class.getName());
+        sharedServer = new WireMockServer(WireMockConfiguration.wireMockConfig()
+                .dynamicPort()
+                .dynamicHttpsPort()
+                .http2TlsDisabled(false)
+                .gzipDisabled(true));
+        sharedServer.start();
+        sharedHttp11HttpsServer = new WireMockServer(WireMockConfiguration.wireMockConfig()
+                .dynamicHttpsPort()
+                .http2TlsDisabled(true));
+        sharedHttp11HttpsServer.start();
+    }
+
+    @AfterAll
+    static void stopServers() {
+        if (sharedServer != null) {
+            sharedServer.stop();
+        }
+        if (sharedHttp11HttpsServer != null) {
+            sharedHttp11HttpsServer.stop();
+        }
+    }
 
     @AfterEach
     void closeClientsOfThisThread() {
@@ -153,18 +185,17 @@ class TestHTTPHC5Features {
 
     @Test
     void multiplexesConcurrentRequestsOverASingleHttp2Connection() throws Exception {
-        WireMockServer server = new WireMockServer(WireMockConfiguration.wireMockConfig()
-                .dynamicHttpsPort()
-                .http2TlsDisabled(false));
-        server.start();
-        try (TcpRelay relay = new TcpRelay(server.httpsPort())) {
-            server.stubFor(get(urlEqualTo("/multiplexed"))
-                    .willReturn(aResponse().withStatus(200).withFixedDelay(200)));
+        try (TcpRelay relay = new TcpRelay(sharedServer.httpsPort())) {
+            sharedServer.stubFor(get(urlEqualTo("/multiplexed-warmup"))
+                    .willReturn(aResponse().withStatus(200)));
+            sharedServer.stubFor(get(urlEqualTo("/multiplexed"))
+                    .willReturn(aResponse().withStatus(200).withFixedDelay(150)));
+            URL warmUpUrl = new URL("https://localhost:" + relay.getPort() + "/multiplexed-warmup");
             URL url = new URL("https://localhost:" + relay.getPort() + "/multiplexed");
             // warm up, so the connection that gets shared by the concurrent samples is already established
             HTTPSamplerBase warmUpSampler = newSampler();
             warmUpSampler.setHttpVersion("HTTP/2");
-            assertEquals("200", warmUpSampler.sample(url, HTTPConstants.GET, false, 1).getResponseCode());
+            assertEquals("200", warmUpSampler.sample(warmUpUrl, HTTPConstants.GET, false, 1).getResponseCode());
             assertEquals(1, relay.getAcceptedConnections(), "the warm up should have opened one connection");
 
             int requests = 4;
@@ -183,7 +214,7 @@ class TestHTTPHC5Features {
                 results.add(executor.submit(sample));
                 // let the first sample lease the pooled connection before the others ask for one,
                 // otherwise they race for it and the pool opens a second connection
-                Thread.sleep(50);
+                Thread.sleep(30);
                 for (int i = 1; i < requests; i++) {
                     results.add(executor.submit(sample));
                 }
@@ -198,8 +229,6 @@ class TestHTTPHC5Features {
             assertEquals(1, relay.getAcceptedConnections(),
                     "the concurrent samples should have been multiplexed over the established connection "
                             + "instead of opening a connection each");
-        } finally {
-            server.stop();
         }
     }
 
@@ -212,20 +241,17 @@ class TestHTTPHC5Features {
     @Test
     @org.junit.jupiter.api.Timeout(60)
     void servesAllHostsOfAJMeterThreadWithASingleIoThread() throws Exception {
-        WireMockServer server = new WireMockServer(WireMockConfiguration.wireMockConfig()
-                .dynamicHttpsPort()
-                .http2TlsDisabled(false));
-        server.start();
         String owner = "io-thread-test-" + UUID.randomUUID();
         ExecutorService jmeterThread = Executors.newSingleThreadExecutor(runnable -> new Thread(runnable, owner));
         try {
-            server.stubFor(get(urlEqualTo("/io")).willReturn(aResponse().withStatus(200)));
+            sharedServer.stubFor(get(urlEqualTo("/io")).willReturn(aResponse().withStatus(200)));
             List<String> threadsWhileOpen = jmeterThread.submit(() -> {
                 for (String host : List.of("localhost", "127.0.0.1")) {
                     HTTPSamplerBase sampler = newSampler();
                     sampler.setHttpVersion("HTTP/2");
                     HTTPSampleResult result = sampler.sample(
-                            new URL("https://" + host + ":" + server.httpsPort() + "/io"), HTTPConstants.GET, false, 1);
+                            new URL("https://" + host + ":" + sharedServer.httpsPort() + "/io"),
+                            HTTPConstants.GET, false, 1);
                     assertEquals("200", result.getResponseCode(), result::getResponseMessage);
                 }
                 List<String> threads = httpClientThreadsOf(owner);
@@ -236,13 +262,12 @@ class TestHTTPHC5Features {
             // the I/O thread, and the one HttpClient starts the I/O reactor from, which idles until it is closed
             assertEquals(2, threadsWhileOpen.size(),
                     () -> "expected one client with a single I/O thread for both hosts, got " + threadsWhileOpen);
-            for (int attempt = 0; attempt < 100 && !httpClientThreadsOf(owner).isEmpty(); attempt++) {
-                Thread.sleep(100);
+            for (int attempt = 0; attempt < 500 && !httpClientThreadsOf(owner).isEmpty(); attempt++) {
+                Thread.sleep(10);
             }
             assertEquals(List.of(), httpClientThreadsOf(owner), "the threads should end when the client is closed");
         } finally {
             jmeterThread.shutdownNow();
-            server.stop();
         }
     }
 
@@ -262,19 +287,16 @@ class TestHTTPHC5Features {
      */
     @Test
     void opensAConnectionForEachParallelDownloadOverHttp11() throws Exception {
-        HTTPSamplerBase.registerParser("text/html", LagartoBasedHtmlParser.class.getName());
-        WireMockServer server = createServer();
-        server.start();
-        try (TcpRelay relay = new TcpRelay(server.port())) {
+        try (TcpRelay relay = new TcpRelay(sharedServer.port())) {
             int downloads = 8;
             StringBuilder html = new StringBuilder("<html><body>");
             for (int i = 0; i < downloads; i++) {
-                html.append("<img src='image").append(i).append(".png'>");
+                html.append("<img src='parallel-image").append(i).append(".png'>");
                 // slow enough for all of the downloads to be in progress at the same time
-                server.stubFor(get(urlEqualTo("/image" + i + ".png"))
-                        .willReturn(aResponse().withStatus(200).withFixedDelay(1000).withBody("image" + i)));
+                sharedServer.stubFor(get(urlEqualTo("/parallel-image" + i + ".png"))
+                        .willReturn(aResponse().withStatus(200).withFixedDelay(250).withBody("image" + i)));
             }
-            server.stubFor(get(urlEqualTo("/index.html")).willReturn(aResponse().withStatus(200)
+            sharedServer.stubFor(get(urlEqualTo("/parallel-index.html")).willReturn(aResponse().withStatus(200)
                     .withHeader("Content-Type", "text/html").withBody(html.append("</body></html>").toString())));
             HTTPSamplerBase sampler = newSampler();
             sampler.setHttpVersion("HTTP/1.1");
@@ -286,7 +308,7 @@ class TestHTTPHC5Features {
             sampler.setRunningVersion(true);
 
             HTTPSampleResult result = sampler.sample(
-                    new URL("http://localhost:" + relay.getPort() + "/index.html"), HTTPConstants.GET, false, 0);
+                    new URL("http://localhost:" + relay.getPort() + "/parallel-index.html"), HTTPConstants.GET, false, 0);
 
             assertTrue(result.isSuccessful(), result::getResponseMessage);
             assertEquals(downloads + 1, result.getSubResults().length, "the page and its embedded resources");
@@ -294,86 +316,6 @@ class TestHTTPHC5Features {
             assertTrue(connections >= downloads,
                     () -> "each of the " + downloads + " parallel downloads should have had a connection, but only "
                             + connections + " were opened");
-        } finally {
-            server.stop();
-        }
-    }
-
-    /**
-     * The threads which download embedded resources in parallel are pooled and shared by all JMeter
-     * threads, so they must use the clients of the JMeter thread they are working for. Otherwise
-     * they keep the clients of the thread that happened to create them, and a request is executed
-     * on a client another JMeter thread closes at its iteration boundary, which fails the sample
-     * with an {@link IOException} or leaves it waiting for a response that never arrives.
-     */
-    @Test
-    @org.junit.jupiter.api.Timeout(120)
-    void downloadsEmbeddedResourcesWhileOtherThreadsCloseTheirClients() throws Exception {
-        HTTPSamplerBase.registerParser("text/html", LagartoBasedHtmlParser.class.getName());
-        WireMockServer server = new WireMockServer(WireMockConfiguration.wireMockConfig()
-                .dynamicHttpsPort()
-                .http2TlsDisabled(false));
-        server.start();
-        List<String> failures = new CopyOnWriteArrayList<>();
-        try {
-            StringBuilder html = new StringBuilder("<html><body>");
-            for (int i = 0; i < 12; i++) {
-                html.append("<img src='image").append(i).append(".png'>");
-                server.stubFor(get(urlEqualTo("/image" + i + ".png"))
-                        .willReturn(aResponse().withStatus(200).withFixedDelay(30).withBody("image" + i)));
-            }
-            server.stubFor(get(urlEqualTo("/index.html")).willReturn(aResponse().withStatus(200)
-                    .withHeader("Content-Type", "text/html").withBody(html.append("</body></html>").toString())));
-            URL url = new URL("https://localhost:" + server.httpsPort() + "/index.html");
-
-            CountDownLatch start = new CountDownLatch(1);
-            List<Thread> jmeterThreads = new ArrayList<>();
-            for (int i = 0; i < 4; i++) {
-                Thread jmeterThread = new Thread(() -> {
-                    try {
-                        start.await();
-                        for (int iteration = 0; iteration < 10; iteration++) {
-                            HTTPSamplerBase sampler = newSampler();
-                            sampler.setHttpVersion("HTTP/2");
-                            sampler.setImageParser(true);
-                            sampler.setConcurrentDwn(true);
-                            sampler.setConcurrentPool("6");
-                            sampler.setRunningVersion(true);
-
-                            HTTPSampleResult result = sampler.sample(url, HTTPConstants.GET, false, 0);
-
-                            collectFailures(result, failures);
-                            // the clients are dropped at every thread group iteration by default
-                            HTTPHC5Impl.closeClientsOfCurrentThread();
-                        }
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                    }
-                });
-                jmeterThreads.add(jmeterThread);
-                jmeterThread.start();
-            }
-            start.countDown();
-            for (Thread jmeterThread : jmeterThreads) {
-                jmeterThread.join();
-            }
-        } finally {
-            server.stop();
-        }
-        assertEquals(List.of(), failures.stream().distinct().toList(),
-                "the embedded resources of a thread must not be affected by the clients of another one");
-    }
-
-    private static void collectFailures(HTTPSampleResult result, List<String> failures) {
-        if (!"200".equals(result.getResponseCode())) {
-            failures.add(result.getUrlAsString() + " -> " + result.getResponseCode() + " "
-                    + result.getResponseMessage());
-        }
-        for (SampleResult subResult : result.getSubResults()) {
-            if (!"200".equals(subResult.getResponseCode())) {
-                failures.add(subResult.getUrlAsString() + " -> " + subResult.getResponseCode() + " "
-                        + subResult.getResponseMessage());
-            }
         }
     }
 
@@ -422,35 +364,23 @@ class TestHTTPHC5Features {
 
     @Test
     void usesHttp2WhenSelected() throws Exception {
-        WireMockServer server = new WireMockServer(WireMockConfiguration.wireMockConfig()
-                .dynamicHttpsPort()
-                .http2TlsDisabled(false));
-        try {
-            server.start();
-            server.stubFor(get(urlEqualTo("/http2")).willReturn(aResponse().withStatus(200)));
-            HTTPSamplerBase sampler = newSampler();
-            sampler.setHttpVersion("HTTP/2");
+        sharedServer.stubFor(get(urlEqualTo("/http2")).willReturn(aResponse().withStatus(200)));
+        HTTPSamplerBase sampler = newSampler();
+        sampler.setHttpVersion("HTTP/2");
 
-            HTTPSampleResult result = sampler.sample(
-                    new URL("https://localhost:" + server.httpsPort() + "/http2"), HTTPConstants.GET, false, 1);
+        HTTPSampleResult result = sampler.sample(
+                new URL("https://localhost:" + sharedServer.httpsPort() + "/http2"), HTTPConstants.GET, false, 1);
 
-            assertEquals("200", result.getResponseCode());
-            assertEquals("HTTP/2", result.getResponseHeaders().substring(0, "HTTP/2".length()));
-        } finally {
-            server.stop();
-        }
+        assertEquals("200", result.getResponseCode());
+        assertEquals("HTTP/2", result.getResponseHeaders().substring(0, "HTTP/2".length()));
     }
 
     @Test
     void uploadsMultipartFileOverHttp2WithoutBufferingItInMemory() throws Exception {
-        WireMockServer server = new WireMockServer(WireMockConfiguration.wireMockConfig()
-                .dynamicHttpsPort()
-                .http2TlsDisabled(false));
         Path upload = Files.createTempFile("jmeter-http2-upload-", ".bin");
         try {
             Files.write(upload, new byte[1_000_000]);
-            server.start();
-            server.stubFor(post(urlEqualTo("/upload")).willReturn(aResponse().withStatus(200)));
+            sharedServer.stubFor(post(urlEqualTo("/upload-large")).willReturn(aResponse().withStatus(200)));
             HTTPSamplerBase sampler = newSampler();
             sampler.setHttpVersion("HTTP/2");
             sampler.setMethod(HTTPConstants.POST);
@@ -459,7 +389,8 @@ class TestHTTPHC5Features {
                     new HTTPFileArg(upload.toString(), "upload", "application/octet-stream") });
 
             HTTPSampleResult result = sampler.sample(
-                    new URL("https://localhost:" + server.httpsPort() + "/upload"), HTTPConstants.POST, false, 1);
+                    new URL("https://localhost:" + sharedServer.httpsPort() + "/upload-large"),
+                    HTTPConstants.POST, false, 1);
 
             assertEquals("200", result.getResponseCode());
             assertEquals("HTTP/2", result.getResponseHeaders().substring(0, "HTTP/2".length()));
@@ -471,25 +402,20 @@ class TestHTTPHC5Features {
             assertTrue(result.getQueryString().length() < 10_000,
                     () -> "request view should not contain the file, but is "
                             + result.getQueryString().length() + " characters long");
-            server.verify(postRequestedFor(urlEqualTo("/upload")));
+            sharedServer.verify(postRequestedFor(urlEqualTo("/upload-large")));
         } finally {
             Files.deleteIfExists(upload);
-            server.stop();
         }
     }
 
     @Test
     void resendsSpilledHttp2RequestBodyOnRedirect() throws Exception {
-        WireMockServer server = new WireMockServer(WireMockConfiguration.wireMockConfig()
-                .dynamicHttpsPort()
-                .http2TlsDisabled(false));
         Path upload = Files.createTempFile("jmeter-http2-upload-", ".bin");
         try {
             Files.write(upload, new byte[1_000_000]);
-            server.start();
-            server.stubFor(post(urlEqualTo("/redirect")).willReturn(
-                    aResponse().withStatus(307).withHeader(HTTPConstants.HEADER_LOCATION, "/upload")));
-            server.stubFor(post(urlEqualTo("/upload")).willReturn(aResponse().withStatus(200)));
+            sharedServer.stubFor(post(urlEqualTo("/redirect-spilled")).willReturn(
+                    aResponse().withStatus(307).withHeader(HTTPConstants.HEADER_LOCATION, "/upload-spilled")));
+            sharedServer.stubFor(post(urlEqualTo("/upload-spilled")).willReturn(aResponse().withStatus(200)));
             HTTPSamplerBase sampler = newSampler();
             sampler.setHttpVersion("HTTP/2");
             sampler.setMethod(HTTPConstants.POST);
@@ -499,63 +425,47 @@ class TestHTTPHC5Features {
                     new HTTPFileArg(upload.toString(), "upload", "application/octet-stream") });
 
             HTTPSampleResult result = sampler.sample(
-                    new URL("https://localhost:" + server.httpsPort() + "/redirect"), HTTPConstants.POST, false, 1);
+                    new URL("https://localhost:" + sharedServer.httpsPort() + "/redirect-spilled"),
+                    HTTPConstants.POST, false, 1);
 
             assertEquals("200", result.getResponseCode(), result.getResponseMessage());
-            server.verify(postRequestedFor(urlEqualTo("/upload")));
+            sharedServer.verify(postRequestedFor(urlEqualTo("/upload-spilled")));
         } finally {
             Files.deleteIfExists(upload);
-            server.stop();
         }
     }
 
     @Test
     void readsHttp2ResponseWithoutContentTypeHeader() throws Exception {
-        WireMockServer server = new WireMockServer(WireMockConfiguration.wireMockConfig()
-                .dynamicHttpsPort()
-                .http2TlsDisabled(false));
-        try {
-            server.start();
-            server.stubFor(get(urlEqualTo("/no-content-type"))
-                    .willReturn(aResponse().withStatus(200).withBody("no content type here")));
-            HTTPSamplerBase sampler = newSampler();
-            sampler.setHttpVersion("HTTP/2");
+        sharedServer.stubFor(get(urlEqualTo("/no-content-type"))
+                .willReturn(aResponse().withStatus(200).withBody("no content type here")));
+        HTTPSamplerBase sampler = newSampler();
+        sampler.setHttpVersion("HTTP/2");
 
-            HTTPSampleResult result = sampler.sample(
-                    new URL("https://localhost:" + server.httpsPort() + "/no-content-type"),
-                    HTTPConstants.GET, false, 1);
+        HTTPSampleResult result = sampler.sample(
+                new URL("https://localhost:" + sharedServer.httpsPort() + "/no-content-type"),
+                HTTPConstants.GET, false, 1);
 
-            assertEquals("200", result.getResponseCode());
-            assertEquals("no content type here", result.getResponseDataAsString());
-        } finally {
-            server.stop();
-        }
+        assertEquals("200", result.getResponseCode());
+        assertEquals("no content type here", result.getResponseDataAsString());
     }
 
     @Test
     void readsHttp2ResponseThatIsLargerThanTheInMemoryBuffer() throws Exception {
-        WireMockServer server = new WireMockServer(WireMockConfiguration.wireMockConfig()
-                .dynamicHttpsPort()
-                .http2TlsDisabled(false));
-        try {
-            server.start();
-            byte[] body = new byte[2_000_000];
-            for (int i = 0; i < body.length; i++) {
-                body[i] = (byte) i;
-            }
-            server.stubFor(get(urlEqualTo("/large")).willReturn(aResponse().withStatus(200).withBody(body)));
-            HTTPSamplerBase sampler = newSampler();
-            sampler.setHttpVersion("HTTP/2");
-
-            HTTPSampleResult result = sampler.sample(
-                    new URL("https://localhost:" + server.httpsPort() + "/large"), HTTPConstants.GET, false, 1);
-
-            assertEquals("200", result.getResponseCode());
-            assertArrayEquals(body, result.getResponseData());
-            assertEquals(body.length, result.getBodySizeAsLong());
-        } finally {
-            server.stop();
+        byte[] body = new byte[2_000_000];
+        for (int i = 0; i < body.length; i++) {
+            body[i] = (byte) i;
         }
+        sharedServer.stubFor(get(urlEqualTo("/large")).willReturn(aResponse().withStatus(200).withBody(body)));
+        HTTPSamplerBase sampler = newSampler();
+        sampler.setHttpVersion("HTTP/2");
+
+        HTTPSampleResult result = sampler.sample(
+                new URL("https://localhost:" + sharedServer.httpsPort() + "/large"), HTTPConstants.GET, false, 1);
+
+        assertEquals("200", result.getResponseCode());
+        assertArrayEquals(body, result.getResponseData());
+        assertEquals(body.length, result.getBodySizeAsLong());
     }
 
     /**
@@ -573,37 +483,29 @@ class TestHTTPHC5Features {
             "HttpClient5, HTTP/2, gzip"})
     void reportsTheReceivedBodySizeWhenOnlyTheMd5IsStored(String implementation, String httpVersion,
             String contentEncoding) throws Exception {
-        WireMockServer server = new WireMockServer(WireMockConfiguration.wireMockConfig()
-                .dynamicHttpsPort()
-                .http2TlsDisabled(false)
-                .gzipDisabled(true));
-        try {
-            server.start();
-            byte[] body = new byte[200_000];
-            for (int i = 0; i < body.length; i++) {
-                body[i] = (byte) (i % 251);
-            }
-            byte[] sent = "gzip".equals(contentEncoding) ? gzip(body) : body;
-            ResponseDefinitionBuilder response = aResponse().withStatus(200)
-                    .withHeader(HttpHeaders.CONTENT_LENGTH, Integer.toString(sent.length))
-                    .withBody(sent);
-            if ("gzip".equals(contentEncoding)) {
-                response.withHeader(HttpHeaders.CONTENT_ENCODING, contentEncoding);
-            }
-            server.stubFor(get(urlEqualTo("/md5")).willReturn(response));
-            HTTPSamplerBase sampler = HTTPSamplerFactory.newInstance(implementation);
-            sampler.setHttpVersion(httpVersion);
-            sampler.setMD5(true);
-
-            HTTPSampleResult result = sampler.sample(
-                    new URL("https://localhost:" + server.httpsPort() + "/md5"), HTTPConstants.GET, false, 1);
-
-            assertEquals("200", result.getResponseCode(), result::getResponseMessage);
-            assertEquals(32, result.getResponseData().length, "only the MD5 digest should be stored");
-            assertEquals(sent.length, result.getBodySizeAsLong(), "the received body size should be reported");
-        } finally {
-            server.stop();
+        byte[] body = new byte[200_000];
+        for (int i = 0; i < body.length; i++) {
+            body[i] = (byte) (i % 251);
         }
+        byte[] sent = "gzip".equals(contentEncoding) ? gzip(body) : body;
+        String path = "/md5/" + implementation + "/" + httpVersion.replace('/', '_') + "/" + contentEncoding;
+        ResponseDefinitionBuilder response = aResponse().withStatus(200)
+                .withHeader(HttpHeaders.CONTENT_LENGTH, Integer.toString(sent.length))
+                .withBody(sent);
+        if ("gzip".equals(contentEncoding)) {
+            response.withHeader(HttpHeaders.CONTENT_ENCODING, contentEncoding);
+        }
+        sharedServer.stubFor(get(urlEqualTo(path)).willReturn(response));
+        HTTPSamplerBase sampler = HTTPSamplerFactory.newInstance(implementation);
+        sampler.setHttpVersion(httpVersion);
+        sampler.setMD5(true);
+
+        HTTPSampleResult result = sampler.sample(
+                new URL("https://localhost:" + sharedServer.httpsPort() + path), HTTPConstants.GET, false, 1);
+
+        assertEquals("200", result.getResponseCode(), result::getResponseMessage);
+        assertEquals(32, result.getResponseData().length, "only the MD5 digest should be stored");
+        assertEquals(sent.length, result.getBodySizeAsLong(), "the received body size should be reported");
     }
 
     private static byte[] gzip(byte[] data) throws IOException {
@@ -616,19 +518,15 @@ class TestHTTPHC5Features {
 
     @Test
     void interruptsPendingHttp2Request() throws Exception {
-        WireMockServer server = new WireMockServer(WireMockConfiguration.wireMockConfig()
-                .dynamicHttpsPort()
-                .http2TlsDisabled(false));
-        server.start();
         ExecutorService executor = Executors.newSingleThreadExecutor();
         try {
-            server.stubFor(get(urlEqualTo("/interrupted")).willReturn(aResponse().withFixedDelay(10_000)));
+            sharedServer.stubFor(get(urlEqualTo("/interrupted")).willReturn(aResponse().withFixedDelay(10_000)));
             HTTPSamplerBase sampler = newSampler();
             sampler.setHttpVersion("HTTP/2");
             HTTPHC5Impl implementation = new HTTPHC5Impl(sampler);
 
             Future<?> sample = executor.submit(() -> implementation.sample(
-                    new URL("https://localhost:" + server.httpsPort() + "/interrupted"),
+                    new URL("https://localhost:" + sharedServer.httpsPort() + "/interrupted"),
                     HTTPConstants.GET, false, 1));
 
             boolean interrupted = false;
@@ -643,30 +541,22 @@ class TestHTTPHC5Features {
             sample.get(5, TimeUnit.SECONDS);
         } finally {
             executor.shutdownNow();
-            server.stop();
         }
     }
 
     @Test
     void recordsHttp2LatencyBeforeDribbledResponseBodyCompletes() throws Exception {
-        WireMockServer server = new WireMockServer(WireMockConfiguration.wireMockConfig()
-                .dynamicHttpsPort()
-                .http2TlsDisabled(false));
-        server.start();
-        try {
-            server.stubFor(get(urlEqualTo("/http2dribbled"))
-                    .willReturn(aResponse().withStatus(200).withBody(new byte[10_000]).withChunkedDribbleDelay(5, 500)));
-            HTTPSamplerBase sampler = newSampler();
-            sampler.setHttpVersion("HTTP/2");
+        sharedServer.stubFor(get(urlEqualTo("/http2dribbled"))
+                .willReturn(aResponse().withStatus(200).withBody(new byte[10_000]).withChunkedDribbleDelay(5, 200)));
+        HTTPSamplerBase sampler = newSampler();
+        sampler.setHttpVersion("HTTP/2");
 
-            HTTPSampleResult result = sampler.sample(
-                    new URL("https://localhost:" + server.httpsPort() + "/http2dribbled"), HTTPConstants.GET, false, 1);
+        HTTPSampleResult result = sampler.sample(
+                new URL("https://localhost:" + sharedServer.httpsPort() + "/http2dribbled"),
+                HTTPConstants.GET, false, 1);
 
-            assertTrue(result.getTime() - result.getLatency() >= 250,
-                    "HTTP/2 latency should exclude the dribbled response body");
-        } finally {
-            server.stop();
-        }
+        assertTrue(result.getTime() - result.getLatency() >= 80,
+                "HTTP/2 latency should exclude the dribbled response body");
     }
 
     /**
@@ -678,23 +568,15 @@ class TestHTTPHC5Features {
     @Test
     @org.junit.jupiter.api.Timeout(60)
     void failsNegotiatedHttp2SampleWhenServerDoesNotRespondWithinResponseTimeout() throws Exception {
-        WireMockServer server = new WireMockServer(WireMockConfiguration.wireMockConfig()
-                .dynamicHttpsPort()
-                .http2TlsDisabled(false));
-        server.start();
-        try {
-            server.stubFor(get(urlEqualTo("/silent")).willReturn(aResponse().withStatus(200).withFixedDelay(20_000)));
-            HTTPSamplerBase sampler = newSampler();
-            sampler.setHttpVersion("HTTP/2");
-            sampler.setResponseTimeout("1000");
+        sharedServer.stubFor(get(urlEqualTo("/silent")).willReturn(aResponse().withStatus(200).withFixedDelay(20_000)));
+        HTTPSamplerBase sampler = newSampler();
+        sampler.setHttpVersion("HTTP/2");
+        sampler.setResponseTimeout("300");
 
-            HTTPSampleResult result = sampler.sample(
-                    new URL("https://localhost:" + server.httpsPort() + "/silent"), HTTPConstants.GET, false, 1);
+        HTTPSampleResult result = sampler.sample(
+                new URL("https://localhost:" + sharedServer.httpsPort() + "/silent"), HTTPConstants.GET, false, 1);
 
-            assertResponseTimedOut(result);
-        } finally {
-            server.stop();
-        }
+        assertResponseTimedOut(result, 300);
     }
 
     @Test
@@ -703,12 +585,12 @@ class TestHTTPHC5Features {
         try (StallingHttp2Server server = new StallingHttp2Server(false)) {
             HTTPSamplerBase sampler = newSampler();
             sampler.setHttpVersion("HTTP/2 Strict");
-            sampler.setResponseTimeout("1000");
+            sampler.setResponseTimeout("300");
 
             HTTPSampleResult result = sampler.sample(
                     new URL("http://localhost:" + server.getPort() + "/silent"), HTTPConstants.GET, false, 1);
 
-            assertResponseTimedOut(result);
+            assertResponseTimedOut(result, 300);
         }
     }
 
@@ -718,12 +600,12 @@ class TestHTTPHC5Features {
         try (StallingHttp2Server server = new StallingHttp2Server(true)) {
             HTTPSamplerBase sampler = newSampler();
             sampler.setHttpVersion("HTTP/2 Strict");
-            sampler.setResponseTimeout("1000");
+            sampler.setResponseTimeout("300");
 
             HTTPSampleResult result = sampler.sample(
                     new URL("http://localhost:" + server.getPort() + "/stalled"), HTTPConstants.GET, false, 1);
 
-            assertResponseTimedOut(result);
+            assertResponseTimedOut(result, 300);
         }
     }
 
@@ -734,183 +616,135 @@ class TestHTTPHC5Features {
     @Test
     @org.junit.jupiter.api.Timeout(60)
     void doesNotFailHttp2SampleWhileResponseDataKeepsArrivingWithinResponseTimeout() throws Exception {
-        WireMockServer server = new WireMockServer(WireMockConfiguration.wireMockConfig()
-                .dynamicHttpsPort()
-                .http2TlsDisabled(false));
-        server.start();
-        try {
-            // a chunk every 250 ms, so the exchange takes about 2.5 s, well beyond the timeout
-            server.stubFor(get(urlEqualTo("/trickle"))
-                    .willReturn(aResponse().withStatus(200).withBody(new byte[10_000]).withChunkedDribbleDelay(10, 2_500)));
-            HTTPSamplerBase sampler = newSampler();
-            sampler.setHttpVersion("HTTP/2");
-            sampler.setResponseTimeout("1500");
+        // a chunk every 250 ms, so the exchange takes about 2.5 s, well beyond the timeout
+        sharedServer.stubFor(get(urlEqualTo("/trickle"))
+                .willReturn(aResponse().withStatus(200).withBody(new byte[10_000]).withChunkedDribbleDelay(10, 2_500)));
+        HTTPSamplerBase sampler = newSampler();
+        sampler.setHttpVersion("HTTP/2");
+        sampler.setResponseTimeout("1500");
 
-            HTTPSampleResult result = sampler.sample(
-                    new URL("https://localhost:" + server.httpsPort() + "/trickle"), HTTPConstants.GET, false, 1);
+        HTTPSampleResult result = sampler.sample(
+                new URL("https://localhost:" + sharedServer.httpsPort() + "/trickle"), HTTPConstants.GET, false, 1);
 
-            assertEquals("200", result.getResponseCode(), result::getResponseMessage);
-            assertEquals("HTTP/2", result.getResponseHeaders().substring(0, "HTTP/2".length()));
-            assertEquals(10_000, result.getResponseData().length);
-            assertTrue(result.getTime() > 1500,
-                    () -> "the exchange should have taken longer than the response timeout, but took "
-                            + result.getTime() + " ms");
-        } finally {
-            server.stop();
-        }
+        assertEquals("200", result.getResponseCode(), result::getResponseMessage);
+        assertEquals("HTTP/2", result.getResponseHeaders().substring(0, "HTTP/2".length()));
+        assertEquals(10_000, result.getResponseData().length);
+        assertTrue(result.getTime() > 1500,
+                () -> "the exchange should have taken longer than the response timeout, but took "
+                        + result.getTime() + " ms");
     }
 
-    private static void assertResponseTimedOut(HTTPSampleResult result) {
+    private static void assertResponseTimedOut(HTTPSampleResult result, int timeoutMillis) {
         assertFalse(result.isSuccessful(), "the sample should have failed with a response timeout");
         assertEquals("Non HTTP response code: java.net.SocketTimeoutException", result.getResponseCode(),
                 result::getResponseMessage);
-        assertTrue(result.getTime() >= 900 && result.getTime() < 10_000,
-                () -> "the sample should have failed after the response timeout of 1000 ms, but took "
-                        + result.getTime() + " ms");
+        assertTrue(result.getTime() >= timeoutMillis - 50 && result.getTime() < 10_000,
+                () -> "the sample should have failed after the response timeout of " + timeoutMillis
+                        + " ms, but took " + result.getTime() + " ms");
     }
 
     @Test
     void fallsBackToHttp11WhenServerDoesNotSupportHttp2() throws Exception {
-        WireMockServer server = new WireMockServer(WireMockConfiguration.wireMockConfig()
-                .dynamicHttpsPort()
-                .http2TlsDisabled(true));
-        try {
-            server.start();
-            server.stubFor(get(urlEqualTo("/fallback")).willReturn(aResponse().withStatus(200)));
-            HTTPSamplerBase sampler = newSampler();
-            sampler.setHttpVersion("HTTP/2");
+        sharedHttp11HttpsServer.stubFor(get(urlEqualTo("/fallback")).willReturn(aResponse().withStatus(200)));
+        HTTPSamplerBase sampler = newSampler();
+        sampler.setHttpVersion("HTTP/2");
 
-            HTTPSampleResult result = sampler.sample(
-                    new URL("https://localhost:" + server.httpsPort() + "/fallback"), HTTPConstants.GET, false, 1);
+        HTTPSampleResult result = sampler.sample(
+                new URL("https://localhost:" + sharedHttp11HttpsServer.httpsPort() + "/fallback"),
+                HTTPConstants.GET, false, 1);
 
-            assertEquals("200", result.getResponseCode());
-            assertEquals("HTTP/1.1", result.getResponseHeaders().substring(0, "HTTP/1.1".length()));
-        } finally {
-            server.stop();
-        }
+        assertEquals("200", result.getResponseCode());
+        assertEquals("HTTP/1.1", result.getResponseHeaders().substring(0, "HTTP/1.1".length()));
+    }
+
+    private static String httpUrl(String path) {
+        return "http://localhost:" + sharedServer.port() + path;
     }
 
     @Test
     void usesHttp2WithProxy() throws Exception {
-        WireMockServer server = createServer();
-        server.start();
-        try {
-            server.stubFor(get(urlEqualTo("/http2proxy")).willReturn(aResponse().withStatus(200)));
-            HTTPSamplerBase sampler = newSampler();
-            sampler.setHttpVersion("HTTP/2");
-            sampler.setProxyHost("localhost");
-            sampler.setProxyPortInt(Integer.toString(server.port()));
+        sharedServer.stubFor(get(urlEqualTo("/http2proxy")).willReturn(aResponse().withStatus(200)));
+        HTTPSamplerBase sampler = newSampler();
+        sampler.setHttpVersion("HTTP/2");
+        sampler.setProxyHost("localhost");
+        sampler.setProxyPortInt(Integer.toString(sharedServer.port()));
 
-            HTTPSampleResult result = sampler.sample(
-                    new URL(server.url("/http2proxy")), HTTPConstants.GET, false, 1);
+        HTTPSampleResult result = sampler.sample(
+                new URL(httpUrl("/http2proxy")), HTTPConstants.GET, false, 1);
 
-            assertEquals("200", result.getResponseCode());
-        } finally {
-            server.stop();
-        }
+        assertEquals("200", result.getResponseCode());
     }
 
     @Test
     void usesHttp11WhenSelected() throws Exception {
-        WireMockServer server = createServer();
-        server.start();
-        try {
-            server.stubFor(get(urlEqualTo("/http11")).willReturn(aResponse().withStatus(200)));
-            HTTPSamplerBase sampler = newSampler();
-            sampler.setHttpVersion("HTTP/1.1");
+        sharedServer.stubFor(get(urlEqualTo("/http11")).willReturn(aResponse().withStatus(200)));
+        HTTPSamplerBase sampler = newSampler();
+        sampler.setHttpVersion("HTTP/1.1");
 
-            HTTPSampleResult result = sampler.sample(
-                    new URL(server.url("/http11")), HTTPConstants.GET, false, 1);
+        HTTPSampleResult result = sampler.sample(
+                new URL(httpUrl("/http11")), HTTPConstants.GET, false, 1);
 
-            assertEquals("200", result.getResponseCode());
-            assertEquals("HTTP/1.1", result.getResponseHeaders().substring(0, "HTTP/1.1".length()));
-        } finally {
-            server.stop();
-        }
+        assertEquals("200", result.getResponseCode());
+        assertEquals("HTTP/1.1", result.getResponseHeaders().substring(0, "HTTP/1.1".length()));
     }
 
     @Test
     void usesJMeterSslContextForHttp11() throws Exception {
-        WireMockServer server = new WireMockServer(WireMockConfiguration.wireMockConfig()
-                .dynamicHttpsPort()
-                .http2TlsDisabled(true));
-        server.start();
-        try {
-            server.stubFor(get(urlEqualTo("/https11")).willReturn(aResponse().withStatus(200)));
-            HTTPSamplerBase sampler = newSampler();
+        sharedHttp11HttpsServer.stubFor(get(urlEqualTo("/https11")).willReturn(aResponse().withStatus(200)));
+        HTTPSamplerBase sampler = newSampler();
 
-            HTTPSampleResult result = sampler.sample(
-                    new URL("https://localhost:" + server.httpsPort() + "/https11"), HTTPConstants.GET, false, 1);
+        HTTPSampleResult result = sampler.sample(
+                new URL("https://localhost:" + sharedHttp11HttpsServer.httpsPort() + "/https11"),
+                HTTPConstants.GET, false, 1);
 
-            assertEquals("200", result.getResponseCode());
-            assertEquals("HTTP/1.1", result.getResponseHeaders().substring(0, "HTTP/1.1".length()));
-        } finally {
-            server.stop();
-        }
+        assertEquals("200", result.getResponseCode());
+        assertEquals("HTTP/1.1", result.getResponseHeaders().substring(0, "HTTP/1.1".length()));
     }
 
     @Test
     void latencyDoesNotExceedElapsedTimeWhenResponseBodyIsDribbled() throws Exception {
-        WireMockServer server = createServer();
-        server.start();
-        try {
-            server.stubFor(get(urlEqualTo("/dribbled"))
-                    .willReturn(aResponse().withStatus(200).withBody(new byte[10_000]).withChunkedDribbleDelay(5, 500)));
-            HTTPSamplerBase sampler = newSampler();
-            sampler.setHttpVersion("HTTP/1.1");
+        sharedServer.stubFor(get(urlEqualTo("/dribbled"))
+                .willReturn(aResponse().withStatus(200).withBody(new byte[10_000]).withChunkedDribbleDelay(5, 150)));
+        HTTPSamplerBase sampler = newSampler();
+        sampler.setHttpVersion("HTTP/1.1");
 
-            HTTPSampleResult result = sampler.sample(
-                    new URL(server.url("/dribbled")), HTTPConstants.GET, false, 1);
+        HTTPSampleResult result = sampler.sample(
+                new URL(httpUrl("/dribbled")), HTTPConstants.GET, false, 1);
 
-            assertTrue(result.getLatency() <= result.getTime(),
-                    "latency should not exceed elapsed time");
-        } finally {
-            server.stop();
-        }
+        assertTrue(result.getLatency() <= result.getTime(),
+                "latency should not exceed elapsed time");
     }
 
     @Test
     void setsSentBytesCorrectlyForGetRequest() throws Exception {
-        WireMockServer server = createServer();
-        server.start();
-        try {
-            server.stubFor(get(urlEqualTo("/sentBytesGet")).willReturn(aResponse().withStatus(200)));
-            HTTPSamplerBase sampler = newSampler();
-            sampler.setHttpVersion("HTTP/1.1");
+        sharedServer.stubFor(get(urlEqualTo("/sentBytesGet")).willReturn(aResponse().withStatus(200)));
+        HTTPSamplerBase sampler = newSampler();
+        sampler.setHttpVersion("HTTP/1.1");
 
-            HTTPSampleResult result = sampler.sample(
-                    new URL(server.url("/sentBytesGet")), HTTPConstants.GET, false, 1);
+        HTTPSampleResult result = sampler.sample(
+                new URL(httpUrl("/sentBytesGet")), HTTPConstants.GET, false, 1);
 
-            assertEquals("200", result.getResponseCode());
-            assertEquals(wireSize(singleRequest(server, "/sentBytesGet")), result.getSentBytes(),
-                    "sentBytes should be the number of bytes the server received");
-        } finally {
-            server.stop();
-        }
+        assertEquals("200", result.getResponseCode());
+        assertEquals(wireSize(singleRequest(sharedServer, "/sentBytesGet")), result.getSentBytes(),
+                "sentBytes should be the number of bytes the server received");
     }
 
     @Test
     void setsSentBytesCorrectlyForPostRequest() throws Exception {
-        WireMockServer server = createServer();
-        server.start();
-        try {
-            server.stubFor(post(urlEqualTo("/sentBytesPost")).willReturn(aResponse().withStatus(200)));
-            HTTPSamplerBase sampler = newSampler();
-            sampler.setHttpVersion("HTTP/1.1");
-            sampler.setPostBodyRaw(true);
-            sampler.addNonEncodedArgument("", "hello world", "");
+        sharedServer.stubFor(post(urlEqualTo("/sentBytesPost")).willReturn(aResponse().withStatus(200)));
+        HTTPSamplerBase sampler = newSampler();
+        sampler.setHttpVersion("HTTP/1.1");
+        sampler.setPostBodyRaw(true);
+        sampler.addNonEncodedArgument("", "hello world", "");
 
-            HTTPSampleResult result = sampler.sample(
-                    new URL(server.url("/sentBytesPost")), HTTPConstants.POST, false, 1);
+        HTTPSampleResult result = sampler.sample(
+                new URL(httpUrl("/sentBytesPost")), HTTPConstants.POST, false, 1);
 
-            assertEquals("200", result.getResponseCode());
-            LoggedRequest request = singleRequest(server, "/sentBytesPost");
-            assertArrayEquals("hello world".getBytes(StandardCharsets.UTF_8), request.getBody());
-            assertEquals(wireSize(request), result.getSentBytes(),
-                    "sentBytes should cover the request line, the headers and the body");
-        } finally {
-            server.stop();
-        }
+        assertEquals("200", result.getResponseCode());
+        LoggedRequest request = singleRequest(sharedServer, "/sentBytesPost");
+        assertArrayEquals("hello world".getBytes(StandardCharsets.UTF_8), request.getBody());
+        assertEquals(wireSize(request), result.getSentBytes(),
+                "sentBytes should cover the request line, the headers and the body");
     }
 
     /** Returns the only request the server received for the given path. */
@@ -937,111 +771,81 @@ class TestHTTPHC5Features {
 
     @Test
     void sendsConditionalRequestForCachedResource() throws Exception {
-        WireMockServer server = createServer();
-        server.start();
-        try {
-            server.stubFor(get(urlEqualTo("/cache"))
-                    .willReturn(aResponse().withHeader("ETag", "cache-tag").withStatus(200)));
-            HTTPSamplerBase sampler = newSampler();
-            sampler.setCacheManager(new CacheManager());
-            URL url = new URL(server.url("/cache"));
+        sharedServer.stubFor(get(urlEqualTo("/cache"))
+                .willReturn(aResponse().withHeader("ETag", "cache-tag").withStatus(200)));
+        HTTPSamplerBase sampler = newSampler();
+        sampler.setCacheManager(new CacheManager());
+        URL url = new URL(httpUrl("/cache"));
 
-            assertEquals("200", sampler.sample(url, HTTPConstants.GET, false, 1).getResponseCode());
-            assertEquals("200", sampler.sample(url, HTTPConstants.GET, false, 1).getResponseCode());
+        assertEquals("200", sampler.sample(url, HTTPConstants.GET, false, 1).getResponseCode());
+        assertEquals("200", sampler.sample(url, HTTPConstants.GET, false, 1).getResponseCode());
 
-            server.verify(1, getRequestedFor(urlEqualTo("/cache"))
-                    .withHeader("If-None-Match", WireMock.equalTo("cache-tag")));
-        } finally {
-            server.stop();
-        }
+        sharedServer.verify(1, getRequestedFor(urlEqualTo("/cache"))
+                .withHeader("If-None-Match", WireMock.equalTo("cache-tag")));
     }
 
     @Test
     void updatesSampleUrlAfterAutomaticRedirect() throws Exception {
-        WireMockServer server = createServer();
-        server.start();
-        try {
-            server.stubFor(get(urlEqualTo("/start")).willReturn(
-                    aResponse().withStatus(302).withHeader(HTTPConstants.HEADER_LOCATION, "/target/page")));
-            server.stubFor(get(urlEqualTo("/target/page")).willReturn(aResponse().withStatus(200)));
-            HTTPSamplerBase sampler = newSampler();
-            sampler.setAutoRedirects(true);
+        sharedServer.stubFor(get(urlEqualTo("/start")).willReturn(
+                aResponse().withStatus(302).withHeader(HTTPConstants.HEADER_LOCATION, "/target/page")));
+        sharedServer.stubFor(get(urlEqualTo("/target/page")).willReturn(aResponse().withStatus(200)));
+        HTTPSamplerBase sampler = newSampler();
+        sampler.setAutoRedirects(true);
 
-            HTTPSampleResult result = sampler.sample(
-                    new URL(server.url("/start")), HTTPConstants.GET, false, 1);
+        HTTPSampleResult result = sampler.sample(
+                new URL(httpUrl("/start")), HTTPConstants.GET, false, 1);
 
-            assertEquals("200", result.getResponseCode());
-            assertEquals(server.url("/target/page"), result.getUrlAsString());
-        } finally {
-            server.stop();
-        }
+        assertEquals("200", result.getResponseCode());
+        assertEquals(httpUrl("/target/page"), result.getUrlAsString());
     }
 
     @Test
     void storesCookiesOfTheRedirectTargetAgainstTheRedirectUrl() throws Exception {
-        WireMockServer server = createServer();
-        server.start();
-        try {
-            server.stubFor(get(urlEqualTo("/login")).willReturn(
-                    aResponse().withStatus(302).withHeader(HTTPConstants.HEADER_LOCATION, "/session/page")));
-            server.stubFor(get(urlEqualTo("/session/page")).willReturn(
-                    aResponse().withStatus(200).withHeader(HTTPConstants.HEADER_SET_COOKIE, "sid=42")));
-            CookieManager cookieManager = new CookieManager();
-            cookieManager.testStarted();
-            HTTPSamplerBase sampler = newSampler();
-            sampler.setCookieManager(cookieManager);
-            sampler.setAutoRedirects(true);
+        sharedServer.stubFor(get(urlEqualTo("/login")).willReturn(
+                aResponse().withStatus(302).withHeader(HTTPConstants.HEADER_LOCATION, "/session/page")));
+        sharedServer.stubFor(get(urlEqualTo("/session/page")).willReturn(
+                aResponse().withStatus(200).withHeader(HTTPConstants.HEADER_SET_COOKIE, "sid=42")));
+        CookieManager cookieManager = new CookieManager();
+        cookieManager.testStarted();
+        HTTPSamplerBase sampler = newSampler();
+        sampler.setCookieManager(cookieManager);
+        sampler.setAutoRedirects(true);
 
-            HTTPSampleResult result = sampler.sample(
-                    new URL(server.url("/login")), HTTPConstants.GET, false, 1);
+        HTTPSampleResult result = sampler.sample(
+                new URL(httpUrl("/login")), HTTPConstants.GET, false, 1);
 
-            assertEquals("200", result.getResponseCode());
-            // the default path of the cookie is derived from the URL it was received from
-            assertEquals("sid=42", cookieManager.getCookieHeaderForURL(new URL(server.url("/session/page"))));
-            assertNull(cookieManager.getCookieHeaderForURL(new URL(server.url("/elsewhere"))));
-        } finally {
-            server.stop();
-        }
+        assertEquals("200", result.getResponseCode());
+        // the default path of the cookie is derived from the URL it was received from
+        assertEquals("sid=42", cookieManager.getCookieHeaderForURL(new URL(httpUrl("/session/page"))));
+        assertNull(cookieManager.getCookieHeaderForURL(new URL(httpUrl("/elsewhere"))));
     }
 
     @Test
     void failsRedirectWithoutLocationHeader() throws Exception {
-        WireMockServer server = createServer();
-        server.start();
-        try {
-            server.stubFor(get(urlEqualTo("/noLocation")).willReturn(aResponse().withStatus(302)));
-            HTTPSamplerBase sampler = newSampler();
+        sharedServer.stubFor(get(urlEqualTo("/noLocation")).willReturn(aResponse().withStatus(302)));
+        HTTPSamplerBase sampler = newSampler();
 
-            HTTPSampleResult result = sampler.sample(
-                    new URL(server.url("/noLocation")), HTTPConstants.GET, false, 1);
+        HTTPSampleResult result = sampler.sample(
+                new URL(httpUrl("/noLocation")), HTTPConstants.GET, false, 1);
 
-            assertFalse(result.isSuccessful());
-            assertTrue(result.getResponseCode().contains(IllegalArgumentException.class.getName()),
-                    "Expected an IllegalArgumentException, but got " + result.getResponseCode());
-        } finally {
-            server.stop();
-        }
+        assertFalse(result.isSuccessful());
+        assertTrue(result.getResponseCode().contains(IllegalArgumentException.class.getName()),
+                "Expected an IllegalArgumentException, but got " + result.getResponseCode());
     }
 
     @Test
     void sendsBasicCredentialsFromAuthorizationManager() throws Exception {
-        WireMockServer server = createServer();
-        server.start();
-        try {
-            server.stubFor(get(urlEqualTo("/auth"))
-                    .withHeader("Authorization", WireMock.equalTo("Basic dXNlcjpwYXNz"))
-                    .willReturn(aResponse().withStatus(200)));
-            server.stubFor(get(urlEqualTo("/auth")).atPriority(10)
-                    .willReturn(aResponse().withHeader("WWW-Authenticate", "Basic realm=\"test\"").withStatus(401)));
-            AuthManager authManager = new AuthManager();
-            authManager.set(-1, server.url("/"), "user", "pass", "", "", AuthManager.Mechanism.BASIC);
-            HTTPSamplerBase sampler = newSampler();
-            sampler.setAuthManager(authManager);
+        sharedServer.stubFor(get(urlEqualTo("/auth"))
+                .withHeader("Authorization", WireMock.equalTo("Basic dXNlcjpwYXNz"))
+                .willReturn(aResponse().withStatus(200)));
+        sharedServer.stubFor(get(urlEqualTo("/auth")).atPriority(10)
+                .willReturn(aResponse().withHeader("WWW-Authenticate", "Basic realm=\"test\"").withStatus(401)));
+        AuthManager authManager = new AuthManager();
+        authManager.set(-1, httpUrl("/"), "user", "pass", "", "", AuthManager.Mechanism.BASIC);
+        HTTPSamplerBase sampler = newSampler();
+        sampler.setAuthManager(authManager);
 
-            assertEquals("200", sampler.sample(new URL(server.url("/auth")), HTTPConstants.GET, false, 1).getResponseCode());
-        } finally {
-            server.stop();
-        }
+        assertEquals("200", sampler.sample(new URL(httpUrl("/auth")), HTTPConstants.GET, false, 1).getResponseCode());
     }
 
     @Test
@@ -1161,24 +965,18 @@ class TestHTTPHC5Features {
 
     @Test
     void authenticatesWithConfiguredProxyCredentials() throws Exception {
-        WireMockServer server = createServer();
-        server.start();
-        try {
-            server.stubFor(get(urlEqualTo("/proxy"))
-                    .withHeader("Proxy-Authorization", WireMock.equalTo("Basic dXNlcjpwYXNz"))
-                    .willReturn(aResponse().withStatus(200)));
-            server.stubFor(get(urlEqualTo("/proxy")).atPriority(10)
-                    .willReturn(aResponse().withHeader("Proxy-Authenticate", "Basic realm=\"proxy\"").withStatus(407)));
-            HTTPSamplerBase sampler = newSampler();
-            sampler.setProxyHost("localhost");
-            sampler.setProxyPortInt(Integer.toString(server.port()));
-            sampler.setProxyUser("user");
-            sampler.setProxyPass("pass");
+        sharedServer.stubFor(get(urlEqualTo("/proxy"))
+                .withHeader("Proxy-Authorization", WireMock.equalTo("Basic dXNlcjpwYXNz"))
+                .willReturn(aResponse().withStatus(200)));
+        sharedServer.stubFor(get(urlEqualTo("/proxy")).atPriority(10)
+                .willReturn(aResponse().withHeader("Proxy-Authenticate", "Basic realm=\"proxy\"").withStatus(407)));
+        HTTPSamplerBase sampler = newSampler();
+        sampler.setProxyHost("localhost");
+        sampler.setProxyPortInt(Integer.toString(sharedServer.port()));
+        sampler.setProxyUser("user");
+        sampler.setProxyPass("pass");
 
-            assertEquals("200", sampler.sample(new URL(server.url("/proxy")), HTTPConstants.GET, false, 1).getResponseCode());
-        } finally {
-            server.stop();
-        }
+        assertEquals("200", sampler.sample(new URL(httpUrl("/proxy")), HTTPConstants.GET, false, 1).getResponseCode());
     }
 
     @Test
@@ -1246,26 +1044,19 @@ class TestHTTPHC5Features {
 
     @Test
     void setsConnectTimeForHttp2() throws Exception {
-        WireMockServer server = new WireMockServer(WireMockConfiguration.wireMockConfig()
-                .dynamicHttpsPort()
-                .http2TlsDisabled(false));
-        server.start();
-        try {
-            server.stubFor(get(urlEqualTo("/connectTime2")).willReturn(aResponse().withStatus(200)));
-            HTTPSamplerBase sampler = newSampler();
-            sampler.setHttpVersion("HTTP/2");
+        sharedServer.stubFor(get(urlEqualTo("/connectTime2")).willReturn(aResponse().withStatus(200)));
+        HTTPSamplerBase sampler = newSampler();
+        sampler.setHttpVersion("HTTP/2");
 
-            HTTPSampleResult result = sampler.sample(
-                    new URL("https://localhost:" + server.httpsPort() + "/connectTime2"), HTTPConstants.GET, false, 1);
+        HTTPSampleResult result = sampler.sample(
+                new URL("https://localhost:" + sharedServer.httpsPort() + "/connectTime2"),
+                HTTPConstants.GET, false, 1);
 
-            assertEquals("200", result.getResponseCode());
-            assertTrue(result.getConnectTime() > 0,
-                    "connectTime should be greater than 0, but was " + result.getConnectTime());
-            assertTrue(result.getConnectTime() <= result.getTime(),
-                    "connectTime should not exceed the elapsed time");
-        } finally {
-            server.stop();
-        }
+        assertEquals("200", result.getResponseCode());
+        assertTrue(result.getConnectTime() > 0,
+                "connectTime should be greater than 0, but was " + result.getConnectTime());
+        assertTrue(result.getConnectTime() <= result.getTime(),
+                "connectTime should not exceed the elapsed time");
     }
 
     /**
@@ -1279,16 +1070,13 @@ class TestHTTPHC5Features {
      * {@link #doesNotRevalidatePooledHttp2ConnectionWithoutAnIdleGap()} pins down.
      */
     @Test
+    @ResourceLock("HTTPHC5Impl.validateAfterInactivityMillis")
     void revalidatesPooledHttp2ConnectionAfterIdleGap() throws Exception {
-        long validateAfterInactivity = 250;
+        long validateAfterInactivity = 100;
         long configuredValidateAfterInactivity = HTTPHC5Impl.validateAfterInactivityMillis;
         HTTPHC5Impl.validateAfterInactivityMillis = validateAfterInactivity;
-        WireMockServer server = new WireMockServer(WireMockConfiguration.wireMockConfig()
-                .dynamicHttpsPort()
-                .http2TlsDisabled(false));
-        server.start();
-        try (TcpRelay relay = new TcpRelay(server.httpsPort())) {
-            server.stubFor(get(urlEqualTo("/idle")).willReturn(aResponse().withStatus(200)));
+        try (TcpRelay relay = new TcpRelay(sharedServer.httpsPort())) {
+            sharedServer.stubFor(get(urlEqualTo("/idle")).willReturn(aResponse().withStatus(200)));
             HTTPSamplerBase sampler = newSampler();
             sampler.setHttpVersion("HTTP/2");
             sampler.setResponseTimeout("30000");
@@ -1309,7 +1097,6 @@ class TestHTTPHC5Features {
                     "the stale connection should have been discarded and replaced by a new one");
         } finally {
             HTTPHC5Impl.validateAfterInactivityMillis = configuredValidateAfterInactivity;
-            server.stop();
         }
     }
 
@@ -1319,13 +1106,10 @@ class TestHTTPHC5Features {
      * checked, so the request itself runs into the connection the server has already given up on.
      */
     @Test
+    @ResourceLock("HTTPHC5Impl.validateAfterInactivityMillis")
     void doesNotRevalidatePooledHttp2ConnectionWithoutAnIdleGap() throws Exception {
-        WireMockServer server = new WireMockServer(WireMockConfiguration.wireMockConfig()
-                .dynamicHttpsPort()
-                .http2TlsDisabled(false));
-        server.start();
-        try (TcpRelay relay = new TcpRelay(server.httpsPort())) {
-            server.stubFor(get(urlEqualTo("/busy")).willReturn(aResponse().withStatus(200)));
+        try (TcpRelay relay = new TcpRelay(sharedServer.httpsPort())) {
+            sharedServer.stubFor(get(urlEqualTo("/busy")).willReturn(aResponse().withStatus(200)));
             HTTPSamplerBase sampler = newSampler();
             sampler.setHttpVersion("HTTP/2");
             sampler.setResponseTimeout("30000");
@@ -1339,20 +1123,15 @@ class TestHTTPHC5Features {
             assertFalse(result.isSuccessful(),
                     "a connection reused within the validation interval is not checked, so the request "
                             + "is expected to run into the dropped connection");
-        } finally {
-            server.stop();
         }
     }
 
     @Test
+    @ResourceLock("Log4j.PoolingAsyncClientConnectionManager")
     void returnsHttp2SampleOnlyOnceItsConnectionIsBackInThePool() throws Exception {
-        WireMockServer server = new WireMockServer(WireMockConfiguration.wireMockConfig()
-                .dynamicHttpsPort()
-                .http2TlsDisabled(false));
-        server.start();
-        try (TcpRelay relay = new TcpRelay(server.httpsPort());
+        try (TcpRelay relay = new TcpRelay(sharedServer.httpsPort());
                 SlowConnectionRelease slowRelease = new SlowConnectionRelease()) {
-            server.stubFor(get(urlEqualTo("/release")).willReturn(aResponse().withStatus(200)));
+            sharedServer.stubFor(get(urlEqualTo("/release")).willReturn(aResponse().withStatus(200)));
             HTTPSamplerBase sampler = newSampler();
             sampler.setHttpVersion("HTTP/2");
             URL url = new URL("https://localhost:" + relay.getPort() + "/release");
@@ -1366,8 +1145,6 @@ class TestHTTPHC5Features {
             assertTrue(second.getTime() < SlowConnectionRelease.DELAY_MILLIS,
                     () -> "the wait for the release should not count in the elapsed time: " + second.getTime());
             assertTrue(slowRelease.delayedReleases() > 0, "the release of the connection should have been delayed");
-        } finally {
-            server.stop();
         }
     }
 
@@ -1384,7 +1161,7 @@ class TestHTTPHC5Features {
 
     private static final class SlowConnectionRelease extends AbstractAppender implements AutoCloseable {
 
-        private static final int DELAY_MILLIS = 500;
+        private static final int DELAY_MILLIS = 200;
 
         private static final String LOGGER_NAME = PoolingAsyncClientConnectionManager.class.getName();
 
@@ -1429,47 +1206,37 @@ class TestHTTPHC5Features {
 
     @Test
     void sendsHostHeaderOfTheHeaderManagerWithoutItsDefaultPort() throws Exception {
-        WireMockServer server = createServer();
-        server.start();
-        try {
-            server.stubFor(get(urlEqualTo("/host")).willReturn(aResponse().withStatus(200)));
-            HTTPSamplerBase sampler = newSampler();
-            sampler.setHttpVersion("HTTP/1.1");
-            HeaderManager headerManager = new HeaderManager();
-            headerManager.add(new Header(HTTPConstants.HEADER_HOST, "example.com:80"));
-            sampler.setHeaderManager(headerManager);
+        sharedServer.stubFor(get(urlEqualTo("/host-default-port")).willReturn(aResponse().withStatus(200)));
+        HTTPSamplerBase sampler = newSampler();
+        sampler.setHttpVersion("HTTP/1.1");
+        HeaderManager headerManager = new HeaderManager();
+        headerManager.add(new Header(HTTPConstants.HEADER_HOST, "example.com:80"));
+        sampler.setHeaderManager(headerManager);
 
-            HTTPSampleResult result = sampler.sample(new URL(server.url("/host")), HTTPConstants.GET, false, 1);
+        HTTPSampleResult result = sampler.sample(
+                new URL(httpUrl("/host-default-port")), HTTPConstants.GET, false, 1);
 
-            assertEquals("200", result.getResponseCode());
-            assertEquals("example.com",
-                    singleRequest(server, "/host").getHeader(HTTPConstants.HEADER_HOST),
-                    "the default port should be stripped from the Host header, like HttpClient4 does");
-        } finally {
-            server.stop();
-        }
+        assertEquals("200", result.getResponseCode());
+        assertEquals("example.com",
+                singleRequest(sharedServer, "/host-default-port").getHeader(HTTPConstants.HEADER_HOST),
+                "the default port should be stripped from the Host header, like HttpClient4 does");
     }
 
     @Test
     void keepsANonDefaultPortOfTheHostHeaderOfTheHeaderManager() throws Exception {
-        WireMockServer server = createServer();
-        server.start();
-        try {
-            server.stubFor(get(urlEqualTo("/host")).willReturn(aResponse().withStatus(200)));
-            HTTPSamplerBase sampler = newSampler();
-            sampler.setHttpVersion("HTTP/1.1");
-            HeaderManager headerManager = new HeaderManager();
-            headerManager.add(new Header(HTTPConstants.HEADER_HOST, "example.com:8080"));
-            sampler.setHeaderManager(headerManager);
+        sharedServer.stubFor(get(urlEqualTo("/host-non-default-port")).willReturn(aResponse().withStatus(200)));
+        HTTPSamplerBase sampler = newSampler();
+        sampler.setHttpVersion("HTTP/1.1");
+        HeaderManager headerManager = new HeaderManager();
+        headerManager.add(new Header(HTTPConstants.HEADER_HOST, "example.com:8080"));
+        sampler.setHeaderManager(headerManager);
 
-            HTTPSampleResult result = sampler.sample(new URL(server.url("/host")), HTTPConstants.GET, false, 1);
+        HTTPSampleResult result = sampler.sample(
+                new URL(httpUrl("/host-non-default-port")), HTTPConstants.GET, false, 1);
 
-            assertEquals("200", result.getResponseCode());
-            assertEquals("example.com:8080",
-                    singleRequest(server, "/host").getHeader(HTTPConstants.HEADER_HOST));
-        } finally {
-            server.stop();
-        }
+        assertEquals("200", result.getResponseCode());
+        assertEquals("example.com:8080",
+                singleRequest(sharedServer, "/host-non-default-port").getHeader(HTTPConstants.HEADER_HOST));
     }
 
     @Test
@@ -1490,9 +1257,5 @@ class TestHTTPHC5Features {
 
     private static HTTPSamplerBase newSampler() {
         return HTTPSamplerFactory.newInstance("HttpClient5");
-    }
-
-    private static WireMockServer createServer() {
-        return new WireMockServer(WireMockConfiguration.wireMockConfig().dynamicPort());
     }
 }

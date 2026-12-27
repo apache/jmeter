@@ -28,7 +28,12 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -39,7 +44,68 @@ import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import com.github.tomakehurst.wiremock.http.RequestMethod;
 import com.github.tomakehurst.wiremock.matching.RequestPatternBuilder;
 
+@Execution(ExecutionMode.CONCURRENT)
 class TestRedirects {
+
+    private static WireMockServer server;
+
+    @BeforeAll
+    static void startServer() {
+        server = new WireMockServer(WireMockConfiguration.wireMockConfig().dynamicPort());
+        server.start();
+
+        for (int statusCode : Arrays.asList(300, 301, 302, 303, 304, 305, 306, 307, 308)) {
+            server.stubFor(any(urlPathEqualTo("/redirect/" + statusCode)).willReturn(
+                    aResponse().withHeader("Location", server.url("/redirected")).withStatus(statusCode)));
+        }
+
+        List<String> httpMethods = Arrays.asList("HEAD", "GET", "POST", "PUT", "DELETE");
+        for (String httpImpl : HTTPSamplerFactory.getImplementations()) {
+            for (int statusCode : Arrays.asList(301, 302, 303, 307, 308)) {
+                for (String method : httpMethods) {
+                    String expectedMethod = expectedMethodForRedirect(statusCode, method);
+                    String originPath = "/method/" + httpImpl + "/" + statusCode + "/" + method;
+                    String targetPath = "/target/" + httpImpl + "/" + statusCode + "/" + method;
+                    server.stubFor(any(urlPathEqualTo(originPath)).willReturn(
+                            aResponse().withHeader("Location", server.url(targetPath))
+                                    .withStatus(statusCode)));
+                    server.stubFor(WireMock.request(expectedMethod, urlPathEqualTo(targetPath))
+                            .atPriority(1)
+                            .willReturn(aResponse().withStatus(200)));
+                    server.stubFor(any(urlPathEqualTo(targetPath))
+                            .atPriority(10)
+                            .willReturn(aResponse().withStatus(405)));
+                }
+            }
+            // POST /a -> 307 -> POST /b -> 301 -> GET /c
+            String prefix = "/chain/" + httpImpl;
+            server.stubFor(any(urlPathEqualTo(prefix + "/a")).willReturn(
+                    aResponse().withHeader("Location", server.url(prefix + "/b")).withStatus(307)));
+            server.stubFor(any(urlPathEqualTo(prefix + "/b")).willReturn(
+                    aResponse().withHeader("Location", server.url(prefix + "/c")).withStatus(301)));
+            server.stubFor(any(urlPathEqualTo(prefix + "/c")).willReturn(
+                    aResponse().withStatus(200)));
+        }
+    }
+
+    @AfterAll
+    static void stopServer() {
+        if (server != null) {
+            server.stop();
+        }
+    }
+
+    @AfterEach
+    void closeClients() {
+        HTTPHC5Impl.closeClientsOfCurrentThread();
+    }
+
+    private static String expectedMethodForRedirect(int statusCode, String method) {
+        return switch (statusCode) {
+            case 307, 308 -> method;
+            default -> "HEAD".equals(method) ? "HEAD" : "GET";
+        };
+    }
 
     public static List<Arguments> redirectionParams() {
         List<Arguments> res = new ArrayList<>();
@@ -63,23 +129,15 @@ class TestRedirects {
     @MethodSource("redirectionParams")
     void testRedirect(String httpImpl, int redirectCode, boolean shouldRedirect, String method)
             throws MalformedURLException {
-        WireMockServer server = createServer();
-        server.start();
-        try {
-            HTTPSamplerBase http = HTTPSamplerFactory.newInstance(httpImpl);
-            http.setAutoRedirects(false);
-            server.stubFor(any(urlPathEqualTo("/some-location")).willReturn(
-                    aResponse().withHeader("Location", server.url("/redirected")).withStatus(redirectCode)));
-            HTTPSampleResult res = http.sample(new URL(server.url("/some-location")), method, false, 1);
-            if (shouldRedirect) {
-                Assertions.assertEquals(server.url("/redirected"), res.getRedirectLocation());
-            } else {
-                Assertions.assertNull(res.getRedirectLocation());
-            }
-            Assertions.assertEquals("" + redirectCode, res.getResponseCode());
-        } finally {
-            server.stop();
+        HTTPSamplerBase http = HTTPSamplerFactory.newInstance(httpImpl);
+        http.setAutoRedirects(false);
+        HTTPSampleResult res = http.sample(new URL(server.url("/redirect/" + redirectCode)), method, false, 1);
+        if (shouldRedirect) {
+            Assertions.assertEquals(server.url("/redirected"), res.getRedirectLocation());
+        } else {
+            Assertions.assertNull(res.getRedirectLocation());
         }
+        Assertions.assertEquals("" + redirectCode, res.getResponseCode());
     }
 
     public static List<Arguments> methodPreservationParams() {
@@ -88,11 +146,8 @@ class TestRedirects {
         for (String httpImpl : HTTPSamplerFactory.getImplementations()) {
             for (int statusCode : Arrays.asList(301, 302, 303, 307, 308)) {
                 for (String method : httpMethods) {
-                    String expectedMethod = switch (statusCode) {
-                        case 307, 308 -> method;
-                        default -> "HEAD".equals(method) ? "HEAD" : "GET";
-                    };
-                    res.add(Arguments.of(httpImpl, statusCode, method, expectedMethod));
+                    res.add(Arguments.of(httpImpl, statusCode, method,
+                            expectedMethodForRedirect(statusCode, method)));
                 }
             }
         }
@@ -103,36 +158,22 @@ class TestRedirects {
     @MethodSource("methodPreservationParams")
     void testMethodPreservationOnRedirect(String httpImpl, int redirectCode,
             String originalMethod, String expectedMethod) throws MalformedURLException {
-        WireMockServer server = createServer();
-        server.start();
-        try {
-            HTTPSamplerBase http = HTTPSamplerFactory.newInstance(httpImpl);
-            http.setAutoRedirects(false);
-            http.setFollowRedirects(true);
+        HTTPSamplerBase http = HTTPSamplerFactory.newInstance(httpImpl);
+        http.setAutoRedirects(false);
+        http.setFollowRedirects(true);
 
-            server.stubFor(any(urlPathEqualTo("/original")).willReturn(
-                    aResponse().withHeader("Location", server.url("/target"))
-                               .withStatus(redirectCode)));
-            server.stubFor(WireMock.request(expectedMethod, urlPathEqualTo("/target"))
-                    .atPriority(1)
-                    .willReturn(aResponse().withStatus(200)));
-            server.stubFor(any(urlPathEqualTo("/target"))
-                    .atPriority(10)
-                    .willReturn(aResponse().withStatus(405)));
+        String originPath = "/method/" + httpImpl + "/" + redirectCode + "/" + originalMethod;
+        String targetPath = "/target/" + httpImpl + "/" + redirectCode + "/" + originalMethod;
+        HTTPSampleResult res = http.sample(new URL(server.url(originPath)),
+                originalMethod, false, 1);
 
-            HTTPSampleResult res = http.sample(new URL(server.url("/original")),
-                    originalMethod, false, 1);
+        Assertions.assertEquals("200", res.getResponseCode(),
+                String.format("[%s] %s %d: expected final 200", httpImpl, originalMethod, redirectCode));
+        Assertions.assertEquals(expectedMethod, res.getHTTPMethod(),
+                String.format("[%s] %s %d: expected method %s", httpImpl, originalMethod, redirectCode, expectedMethod));
 
-            Assertions.assertEquals("200", res.getResponseCode(),
-                    String.format("[%s] %s %d: expected final 200", httpImpl, originalMethod, redirectCode));
-            Assertions.assertEquals(expectedMethod, res.getHTTPMethod(),
-                    String.format("[%s] %s %d: expected method %s", httpImpl, originalMethod, redirectCode, expectedMethod));
-
-            server.verify(1, new RequestPatternBuilder(
-                    RequestMethod.fromString(expectedMethod), urlPathEqualTo("/target")));
-        } finally {
-            server.stop();
-        }
+        server.verify(1, new RequestPatternBuilder(
+                RequestMethod.fromString(expectedMethod), urlPathEqualTo(targetPath)));
     }
 
     public static List<Arguments> redirectChainParams() {
@@ -144,37 +185,19 @@ class TestRedirects {
     @ParameterizedTest
     @MethodSource("redirectChainParams")
     void testRedirectChain307Then301(String httpImpl) throws MalformedURLException {
-        WireMockServer server = createServer();
-        server.start();
-        try {
-            HTTPSamplerBase http = HTTPSamplerFactory.newInstance(httpImpl);
-            http.setAutoRedirects(false);
-            http.setFollowRedirects(true);
+        HTTPSamplerBase http = HTTPSamplerFactory.newInstance(httpImpl);
+        http.setAutoRedirects(false);
+        http.setFollowRedirects(true);
 
-            // POST /a -> 307 -> POST /b -> 301 -> GET /c
-            server.stubFor(any(urlPathEqualTo("/a")).willReturn(
-                    aResponse().withHeader("Location", server.url("/b")).withStatus(307)));
-            server.stubFor(any(urlPathEqualTo("/b")).willReturn(
-                    aResponse().withHeader("Location", server.url("/c")).withStatus(301)));
-            server.stubFor(any(urlPathEqualTo("/c")).willReturn(
-                    aResponse().withStatus(200)));
+        String prefix = "/chain/" + httpImpl;
+        HTTPSampleResult res = http.sample(new URL(server.url(prefix + "/a")), "POST", false, 1);
 
-            HTTPSampleResult res = http.sample(new URL(server.url("/a")), "POST", false, 1);
+        Assertions.assertEquals("200", res.getResponseCode());
+        Assertions.assertEquals("GET", res.getHTTPMethod());
 
-            Assertions.assertEquals("200", res.getResponseCode());
-            Assertions.assertEquals("GET", res.getHTTPMethod());
-
-            // /b should receive POST (307 preserves method), /c should receive GET (301 converts)
-            server.verify(1, new RequestPatternBuilder(RequestMethod.POST, urlPathEqualTo("/b")));
-            server.verify(1, new RequestPatternBuilder(RequestMethod.GET, urlPathEqualTo("/c")));
-        } finally {
-            server.stop();
-        }
-    }
-
-    private static WireMockServer createServer() {
-        WireMockConfiguration configuration = WireMockConfiguration.wireMockConfig().dynamicPort();
-        return new WireMockServer(configuration);
+        // /b should receive POST (307 preserves method), /c should receive GET (301 converts)
+        server.verify(1, new RequestPatternBuilder(RequestMethod.POST, urlPathEqualTo(prefix + "/b")));
+        server.verify(1, new RequestPatternBuilder(RequestMethod.GET, urlPathEqualTo(prefix + "/c")));
     }
 
 }

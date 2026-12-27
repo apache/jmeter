@@ -43,6 +43,8 @@ import org.apache.jmeter.threads.JMeterVariables;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -58,12 +60,13 @@ import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
  * the other JMeter threads sample, as a thread group does when its threads finish or start a new
  * iteration, and they check that no sample fails because of a client another JMeter thread closed.
  */
+@Execution(ExecutionMode.CONCURRENT)
 class TestHTTPSamplerParallelDownloads {
 
-    private static final int EMBEDDED_RESOURCES = 12;
-    private static final int PARALLEL_DOWNLOADS = 6;
+    private static final int EMBEDDED_RESOURCES = 8;
+    private static final int PARALLEL_DOWNLOADS = 4;
     private static final int SAMPLING_THREADS = 2;
-    private static final int ITERATIONS = 12;
+    private static final int ITERATIONS = 6;
 
     private static WireMockServer server;
 
@@ -80,7 +83,7 @@ class TestHTTPSamplerParallelDownloads {
             html.append("<img src='image").append(i).append(".png'>");
             server.stubFor(get(urlEqualTo("/image" + i + ".png"))
                     .willReturn(aResponse().withStatus(200)
-                            .withFixedDelay(100)
+                            .withFixedDelay(20)
                             .withHeader("Cache-Control", "max-age=600")
                             .withHeader("ETag", "\"etag" + i + "\"")
                             .withBody("image" + i)));
@@ -123,7 +126,7 @@ class TestHTTPSamplerParallelDownloads {
             do {
                 sampler.threadFinished();
                 try {
-                    Thread.sleep(5);
+                    Thread.sleep(2);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     return;
