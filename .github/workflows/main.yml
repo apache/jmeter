@@ -68,22 +68,27 @@ jobs:
       with:
         script: |
           console.log('The following command might help reproducing CI results, use Java ${{ matrix.java_version }}')
-          console.log('TZ="${{ matrix.tz }}" _JAVA_OPTIONS="${{ matrix.extraJvmArgs }}" ./gradlew build -x distTar -x distTarSource -x distTarSha512 -x distTarSourceSha512 ${{ matrix.extraGradleArgs }} -PtestExtraJvmArgs="${{ matrix.testExtraJvmArgs }}" -PtestDisableCaching="${{ matrix.testDisableCaching }}"')
+          console.log('TZ="${{ matrix.tz }}" _JAVA_OPTIONS="${{ matrix.extraJvmArgs }}" ./gradlew check -x rat ${{ matrix.extraGradleArgs }} -PtestExtraJvmArgs="${{ matrix.testExtraJvmArgs }}" -PtestDisableCaching="${{ matrix.testDisableCaching }}"')
     - uses: burrunan/gradle-cache-action@v3
       name: Test
       with:
         job-id: jdk${{ matrix.java_version }}
         multi-cache-enabled: false
-        # An explicit skip for Sha512 tasks is required due to https://github.com/gradle/gradle/issues/16789
-        arguments: --scan build -x distTar -x distTarSource -x distTarSha512 -x distTarSourceSha512 ${{ matrix.extraGradleArgs }}
+        arguments: --scan check -x rat ${{ matrix.extraGradleArgs }}
         properties: |
           testExtraJvmArgs=${{ matrix.testExtraJvmArgs }}
           testDisableCaching=${{ matrix.testDisableCaching }}
           jdkBuildVersion=21
           jdkTestVersion=${{ matrix.java_version }}
           jdkTestVendor=${{ matrix.java_vendor }}
-          # We have a separate job with Errorprone verifications, so avoid duplicate warnings
+          # Static analysis, formatting, javadoc, and distribution archives run once in the errorprone job
           enableErrorprone=false
+          skipAutostyle=true
+          skipCheckstyle=true
+          skipDist=true
+          skipJavadoc=true
+          # CI shallow checkouts have no diff base for cribro; skip JaCoCo instrumentation on test jobs
+          cribro.diffCoverageEnabled=false
           # We provision JDKs with GitHub Actions for caching purposes, so Gradle should rather fail in case JDK is not found
           org.gradle.java.installations.auto-download=false
       env:
@@ -91,7 +96,7 @@ jobs:
         DEVELOCITY_ACCESS_KEY: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
 
   errorprone:
-    name: 'Error Prone (JDK 21)'
+    name: 'Error Prone, Style, Javadoc (JDK 21)'
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
@@ -105,6 +110,9 @@ jobs:
       with:
         job-id: errprone
         multi-cache-enabled: false
-        arguments: --scan --no-daemon classes
+        # An explicit skip for Sha512 tasks is required due to https://github.com/gradle/gradle/issues/16789
+        arguments: --scan --no-daemon classes testClasses checkstyle rat assemble -x distTar -x distTarSource -x distTarSha512 -x distTarSourceSha512
+        properties: |
+          cribro.diffCoverageEnabled=false
       env:
         DEVELOCITY_ACCESS_KEY: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
