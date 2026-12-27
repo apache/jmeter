@@ -31,14 +31,28 @@ import javax.swing.ListCellRenderer;
 
 import org.apache.jmeter.protocol.http.sampler.HTTPSamplerFactory;
 import org.apache.jmeter.util.JMeterUtils;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 
+@ResourceLock(Resources.LOCALE)
 public class TestHttpVersionComboBox {
+
+    private static Locale originalLocale;
 
     @BeforeAll
     static void setUp() {
+        originalLocale = JMeterUtils.getLocale();
         JMeterUtils.setLocale(Locale.ENGLISH);
+    }
+
+    @AfterAll
+    static void tearDown() {
+        if (originalLocale != null) {
+            JMeterUtils.setLocale(originalLocale);
+        }
     }
 
     private static JComboBox<String> implementationComboBox() {

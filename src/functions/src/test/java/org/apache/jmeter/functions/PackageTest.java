@@ -34,12 +34,14 @@ import org.apache.jmeter.util.BeanShellInterpreter;
 import org.apache.jmeter.util.JMeterUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Isolated;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * Test cases for Functions
  */
+@Isolated
 public class PackageTest extends JMeterTestCase {
 
     private static final Logger log = LoggerFactory.getLogger(PackageTest.class);

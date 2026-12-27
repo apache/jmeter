@@ -30,8 +30,10 @@ import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.core.config.Configurator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Isolated;
 
 /** Unit tests for classes that use Functors */
+@Isolated
 class TestFunctor extends JMeterTestCase {
 
     interface HasName {

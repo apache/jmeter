@@ -24,23 +24,14 @@ import static org.junit.jupiter.api.Assertions.fail;
 import java.io.StringWriter;
 import java.io.Writer;
 
-import org.apache.jmeter.junit.JMeterTestUtils;
-import org.apache.jmeter.util.JMeterUtils;
-import org.junit.jupiter.api.BeforeEach;
+import org.apache.jmeter.junit.JMeterTestCase;
 import org.junit.jupiter.api.Test;
 
-public class TestCsvSampleWriter {
+public class TestCsvSampleWriter extends JMeterTestCase {
 
     private static final String LINE_SEP = System.getProperty("line.separator"); // $NON-NLS-1$
 
     private SampleMetadata metadata = new SampleMetadata(',', "a", "b");
-
-    @BeforeEach
-    public void setUp() throws Exception {
-        // We have to initialize JMeterUtils
-        JMeterTestUtils.setupJMeterHome();
-        JMeterUtils.loadJMeterProperties(JMeterUtils.getJMeterBinDir() + "/jmeter.properties");
-    }
 
     @Test
     public void testCsvSampleWriterConstructorWithNull() throws Exception {

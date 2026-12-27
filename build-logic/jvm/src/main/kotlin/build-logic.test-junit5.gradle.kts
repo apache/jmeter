@@ -42,6 +42,8 @@ tasks.configureEach<Test> {
         value?.let { systemProperty(name, it) }
     }
     passProperty("junit.jupiter.execution.parallel.enabled", "true")
+    passProperty("junit.jupiter.execution.parallel.mode.default", "same_thread")
+    passProperty("junit.jupiter.execution.parallel.mode.classes.default", "concurrent")
     passProperty("junit.jupiter.execution.timeout.threaddump.enabled", "true")
     passProperty("junit.jupiter.execution.timeout.default", "2m")
 }

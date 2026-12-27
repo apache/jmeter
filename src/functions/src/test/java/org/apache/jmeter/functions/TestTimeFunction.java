@@ -32,7 +32,10 @@ import org.apache.jmeter.threads.JMeterVariables;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 
+@ResourceLock(Resources.LOCALE)
 class TestTimeFunction extends JMeterTestCase {
 
     private Function variable;
