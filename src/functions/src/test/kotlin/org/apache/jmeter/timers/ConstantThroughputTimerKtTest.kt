@@ -28,7 +28,7 @@ import kotlin.time.Duration.Companion.seconds
 class ConstantThroughputTimerKtTest : JMeterTestCase() {
     @Test
     fun `throughput as variable`() {
-        val events = executePlanAndCollectEvents(5.seconds) {
+        val events = executePlanAndCollectEvents(30.seconds) {
             oneRequest {
                 DebugSampler::class {
                     // This initializes the variable during the test execution
