@@ -72,7 +72,7 @@ configuration is correct, read <a href="https://cwiki.apache.org/confluence/disp
 <p>
 This will start the JMeter proxy server which is used to intercept the browser requests.
 A file called <code>ApacheJMeterTemporaryRootCA.crt</code> will be generated in <code>JMETER_HOME/bin</code>
-folder. Install this certificate in your browser, if you don't know how to do it,
+folder, or in the directory that the property <code>proxy.cert.directory</code> names. Install this certificate in your browser, if you don't know how to do it,
 read <a href="component_reference.html#HTTP%28S%29_Test_Script_Recorder">Installing the JMeter CA certificate for HTTPS recording</a>
 </p>
 
