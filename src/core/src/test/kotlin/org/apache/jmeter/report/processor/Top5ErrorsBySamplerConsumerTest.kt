@@ -17,43 +17,48 @@
 
 package org.apache.jmeter.report.processor
 
-import io.mockk.every
-import io.mockk.mockk
 import org.apache.jmeter.report.core.Sample
+import org.apache.jmeter.report.core.SampleMetadata
 import org.apache.jmeter.report.utils.MetricUtils
+import org.apache.jmeter.save.CSVSaveService
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 class Top5ErrorsBySamplerConsumerTest {
+    private val metadata = SampleMetadata(
+        ',',
+        CSVSaveService.LABEL,
+        CSVSaveService.SUCCESSFUL,
+        CSVSaveService.RESPONSE_CODE,
+        CSVSaveService.RESPONSE_MESSAGE,
+        CSVSaveService.FAILURE_MESSAGE
+    )
+
     val sut = Top5ErrorsBySamplerConsumer()
+
+    private fun sample(
+        label: String = "sample",
+        success: Boolean = true,
+        responseCode: String = "200",
+        responseMessage: String = "",
+        failureMessage: String = ""
+    ) = Sample(0, metadata, label, success.toString(), responseCode, responseMessage, failureMessage)
 
     @Test
     fun `summary info data updated with non-controller passing sample`() {
-        val mockSummaryInfo = mockk<AbstractSummaryConsumer<Top5ErrorsSummaryData>.SummaryInfo> {
-            every { getData() } answers { callOriginal() }
-            every { setData(any()) } answers { callOriginal() }
-        }
-        val mockSample = mockk<Sample>(relaxed = true) {
-            every { success } returns true
-        }
-        sut.updateData(mockSummaryInfo, mockSample)
+        val summaryInfo = sut.SummaryInfo(false)
+        sut.updateData(summaryInfo, sample(success = true))
 
-        val data = mockSummaryInfo.getData()
+        val data = summaryInfo.getData()
         assertEquals(1, data.total, "data.total")
     }
 
     @Test
     fun `summary info data updated with non-controller failing sample`() {
-        val mockSummaryInfo = mockk<AbstractSummaryConsumer<Top5ErrorsSummaryData>.SummaryInfo> {
-            every { getData() } answers { callOriginal() }
-            every { setData(any()) } answers { callOriginal() }
-        }
-        val mockSample = mockk<Sample>(relaxed = true) {
-            every { responseCode } returns "200"
-        }
-        sut.updateData(mockSummaryInfo, mockSample)
+        val summaryInfo = sut.SummaryInfo(false)
+        sut.updateData(summaryInfo, sample(success = false, responseCode = "200"))
 
-        val data = mockSummaryInfo.getData()
+        val data = summaryInfo.getData()
         assertEquals(1, data.total, "data.total")
         assertEquals(1, data.errors, "data.errors")
         assertEquals(MetricUtils.ASSERTION_FAILED, data.top5ErrorsMetrics[0][0], "data.top5ErrorsMetrics[0][0]")
@@ -70,10 +75,7 @@ class Top5ErrorsBySamplerConsumerTest {
 
     @Test
     fun `key from sample is name`() {
-        val sample = mockk<Sample> {
-            every { name } returns "name"
-        }
-        assertEquals("name", sut.getKeyFromSample(sample)) {
+        assertEquals("name", sut.getKeyFromSample(sample(label = "name"))) {
             "getKeyFromSample(sample) should return the name of the sample"
         }
     }

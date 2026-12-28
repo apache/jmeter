@@ -24,7 +24,13 @@ import org.eclipse.jgit.diff.RawText
 import org.eclipse.jgit.diff.RawTextComparator
 import org.eclipse.jgit.util.io.AutoCRLFInputStream
 import org.gradle.api.GradleException
+import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.model.ObjectFactory
+import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.MapProperty
+import org.gradle.api.provider.Property
 import org.gradle.api.tasks.IgnoreEmptyDirectories
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputDirectory
@@ -34,22 +40,233 @@ import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.JavaExec
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
+import org.gradle.kotlin.dsl.listProperty
 import org.gradle.kotlin.dsl.property
+import org.gradle.process.ExecOperations
+import org.gradle.workers.WorkAction
+import org.gradle.workers.WorkParameters
+import org.gradle.workers.WorkerExecutor
 import java.io.File
+import java.net.ConnectException
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.Socket
+import java.time.Duration
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import javax.inject.Inject
+
+interface BatchTestWorkParameters : WorkParameters {
+    val workingDir: DirectoryProperty
+    val classpath: ConfigurableFileCollection
+    val mainClass: Property<String>
+    val javaExecutable: RegularFileProperty
+    val jvmArgs: ListProperty<String>
+    val environment: MapProperty<String, String>
+    val args: ListProperty<String>
+    val dynamicPortProperties: ListProperty<String>
+    val jmx: RegularFileProperty
+    val inputDirectory: DirectoryProperty
+    val csvFile: RegularFileProperty
+    val xmlFile: RegularFileProperty
+    val logFile: RegularFileProperty
+    val jtlFile: RegularFileProperty
+    val errFile: RegularFileProperty
+    val ignoreErrorLogs: Property<Boolean>
+
+    val serverEnabled: Property<Boolean>
+    val serverHost: Property<String>
+    val serverLogFile: RegularFileProperty
+    val serverStartupTimeout: Property<Duration>
+    val serverMaxHeapSize: Property<String>
+    val serverJvmArgs: ListProperty<String>
+    val serverSystemProperties: MapProperty<String, String>
+    val serverArgs: ListProperty<String>
+}
+
+abstract class BatchTestWorkAction @Inject constructor(
+    private val execOperations: ExecOperations
+) : WorkAction<BatchTestWorkParameters> {
+
+    private fun allocateFreePort(retries: Int = 10): Int {
+        repeat(retries - 1) {
+            try {
+                ServerSocket(0).use { return it.localPort }
+            } catch (_: Exception) {
+                Thread.sleep(25)
+            }
+        }
+        ServerSocket(0).use { return it.localPort }
+    }
+
+    private fun waitForPort(host: String, port: Int, timeout: Duration) {
+        val start = System.nanoTime()
+        while (System.nanoTime() - start < timeout.toNanos()) {
+            try {
+                Socket(host, port).close()
+                return
+            } catch (_: ConnectException) {
+                Thread.sleep(25)
+            }
+        }
+        throw GradleException("Unable to connect to $host:$port with timeout of $timeout")
+    }
+
+    private fun deleteWorkfiles() {
+        listOf(
+            parameters.csvFile.get().asFile,
+            parameters.xmlFile.get().asFile,
+            parameters.logFile.get().asFile,
+            parameters.jtlFile.get().asFile,
+            parameters.errFile.get().asFile,
+        ).forEach { it.delete() }
+        if (parameters.serverEnabled.get()) {
+            parameters.serverLogFile.get().asFile.delete()
+        }
+    }
+
+    private fun File.readAsCrLf() =
+        inputStream().use { AutoCRLFInputStream(it, false).readBytes() }
+
+    private fun compareFiles(summary: MutableList<String>, actualFile: File): Boolean {
+        val actual = actualFile.readAsCrLf()
+        val fileName = actualFile.name
+        val expectedFile = parameters.inputDirectory.file(fileName).get().asFile
+        val expected = expectedFile.readAsCrLf()
+        if (expected.contentEquals(actual)) {
+            return true
+        }
+
+        summary.add("unexpected output $fileName")
+        println("ERROR: unexpected output for $fileName:")
+        println("  - expected ${expectedFile.length()} bytes, $expectedFile")
+        println("  + actual ${actualFile.length()} bytes, $actualFile")
+
+        val e = RawText(expected)
+        val a = RawText(actual)
+        val diffAlgorithm = DiffAlgorithm.getAlgorithm(DiffAlgorithm.SupportedAlgorithm.HISTOGRAM)
+        val edits = diffAlgorithm.diff(RawTextComparator.DEFAULT, e, a)
+        DiffFormatter(System.out).format(edits, e, a)
+        return false
+    }
+
+    private fun catLogFile(
+        log: File,
+        summary: MutableList<String>,
+        ignoreErrors: Boolean = false
+    ) {
+        if (log.length() == 0L) {
+            println("No errors present in the logfile $log (the file is empty)")
+            return
+        }
+        if (ignoreErrors) {
+            println("WARNING: the task was configured to ignore errors in the output log")
+        } else {
+            summary.add("errors in ${log.name}")
+        }
+        println("Logfile contents (errors during the test, see $log):")
+        log.inputStream().use { it.copyTo(System.out) }
+    }
+
+    override fun execute() {
+        deleteWorkfiles()
+
+        val clientArgs = parameters.args.get().toMutableList()
+        for (propName in parameters.dynamicPortProperties.get()) {
+            clientArgs.add("-J$propName=${allocateFreePort()}")
+        }
+
+        val serverExecutor = if (parameters.serverEnabled.get()) {
+            Executors.newSingleThreadExecutor { r ->
+                Thread(r, "batch-test-server").apply { isDaemon = true }
+            }
+        } else {
+            null
+        }
+
+        try {
+            val serverFuture = if (serverExecutor != null) {
+                val serverPort = allocateFreePort()
+                val serverHost = parameters.serverHost.get()
+                clientArgs.add("-R$serverHost:$serverPort")
+                val future = serverExecutor.submit {
+                    execOperations.javaexec {
+                        executable = parameters.javaExecutable.get().asFile.path
+                        workingDir = parameters.workingDir.get().asFile
+                        mainClass.set(parameters.mainClass.get())
+                        classpath(parameters.classpath)
+                        standardOutput = System.out.writer().withPrefix("[server] ")
+                        errorOutput = System.err.writer().withPrefix("[server] ")
+                        maxHeapSize = parameters.serverMaxHeapSize.get()
+                        jvmArgs(parameters.serverJvmArgs.get())
+                        systemProperties(parameters.serverSystemProperties.get())
+                        systemProperty("server_port", serverPort)
+                        args(parameters.serverArgs.get())
+                    }
+                        .rethrowFailure()
+                        .assertNormalExitValue()
+                }
+                waitForPort(serverHost, serverPort, parameters.serverStartupTimeout.get())
+                future
+            } else {
+                null
+            }
+
+            execOperations.javaexec {
+                executable = parameters.javaExecutable.get().asFile.path
+                workingDir = parameters.workingDir.get().asFile
+                mainClass.set(parameters.mainClass.get())
+                classpath(parameters.classpath)
+                jvmArgs(parameters.jvmArgs.get())
+                environment = parameters.environment.get()
+                args(clientArgs)
+            }
+                .rethrowFailure()
+                .assertNormalExitValue()
+
+            if (serverFuture != null) {
+                try {
+                    serverFuture.get(2, TimeUnit.SECONDS)
+                } catch (_: TimeoutException) {
+                    serverFuture.cancel(true)
+                }
+            }
+        } finally {
+            serverExecutor?.shutdownNow()
+        }
+
+        val summary = mutableListOf<String>()
+        compareFiles(summary, parameters.csvFile.get().asFile)
+        compareFiles(summary, parameters.xmlFile.get().asFile)
+        catLogFile(parameters.logFile.get().asFile, summary, parameters.ignoreErrorLogs.get())
+        if (parameters.serverEnabled.get()) {
+            catLogFile(parameters.serverLogFile.get().asFile, summary)
+        }
+
+        if (summary.isNotEmpty()) {
+            throw GradleException("Failures detected while testing ${parameters.jmx.get()}: $summary")
+        }
+        deleteWorkfiles()
+    }
+}
 
 abstract class BatchTest @Inject constructor(objects: ObjectFactory) : JavaExec() {
     companion object {
         const val BATCH_TESTS_GROUP_NAME = "Batch test"
     }
 
+    @get:Inject
+    abstract val workerExecutor: WorkerExecutor
+
     @Input
     val ignoreErrorLogs = objects.property<Boolean>().convention(false)
 
     @Input
     val testName = objects.property<String>()
+
+    @Input
+    val dynamicPortProperties = objects.listProperty<String>().convention(emptyList())
 
     @InputDirectory
     @IgnoreEmptyDirectories
@@ -86,11 +303,11 @@ abstract class BatchTest @Inject constructor(objects: ObjectFactory) : JavaExec(
 
     @Internal
     val logFile = objects.fileProperty()
-        .convention(outputDirectory.file(testName.map { "$it.log" }))
+        .convention(outputDirectory.file("$name.log"))
 
     @Internal
     val jtlFile = objects.fileProperty()
-        .convention(outputDirectory.file(testName.map { "$it.jtl" }))
+        .convention(outputDirectory.file("$name.jtl"))
 
     @Internal
     val csvFile = objects.fileProperty()
@@ -150,106 +367,53 @@ abstract class BatchTest @Inject constructor(objects: ObjectFactory) : JavaExec(
         }
     }
 
-    protected fun getFreePort(retries: Int = 10): Int {
-        repeat(retries - 1) {
-            try {
-                ServerSocket(0).use {
-                    return it.localPort
-                }
-            } catch (_: Exception) {
-                Thread.sleep(25)
-            }
-        }
-        ServerSocket(0).use {
-            return it.localPort
-        }
-    }
-
     fun jmeterArgument(name: String, value: String) {
         args("-J$name=$value")
     }
 
-    private fun deleteWorkfiles() {
-        project.delete(csvFile, xmlFile, logFile, jtlFile, errFile)
-    }
-
-    private fun File.readAsCrLf() =
-        inputStream().use { AutoCRLFInputStream(it, false).readBytes() }
-
-    fun compareFiles(summary: MutableList<String>, actualFile: File): Boolean {
-        val actual = actualFile.readAsCrLf()
-        val fileName = actualFile.name
-        val expectedFile = inputDirectory.file(fileName).get().asFile
-        val expected = expectedFile.readAsCrLf()
-        if (expected.contentEquals(actual)) {
-            return true
-        }
-
-        summary.add("unexpected output $fileName")
-        println("ERROR: unexpected output for $fileName:")
-        println("  - expected ${expectedFile.length()} bytes, $expectedFile")
-        println("  + actual ${actualFile.length()} bytes, $actualFile")
-
-        val e = RawText(expected)
-        val a = RawText(actual)
-        val diffAlgorithm = DiffAlgorithm.getAlgorithm(DiffAlgorithm.SupportedAlgorithm.HISTOGRAM)
-        val edits = diffAlgorithm.diff(RawTextComparator.DEFAULT, e, a)
-        DiffFormatter(System.out).format(edits, e, a)
-        return false
-    }
-
-    override fun exec() {
+    protected open fun configureWorkParameters(params: BatchTestWorkParameters) {
         systemProperty("user.language", userLanguage.get())
         systemProperty("user.region", userRegion.get())
         systemProperty("user.country", userCountry.get())
-        args("-p${jmeterProperties.get().asFile.name}")
-        args("-q", batchProperties.get())
-        args("-n")
-        args("-t", jmx.get())
-        args("-i", log4jXml.get())
-        args("-j", logFile.get())
-        args("-l", jtlFile.get())
+
+        val allArgs = (args ?: emptyList()).toMutableList()
+        allArgs.add("-p${jmeterProperties.get().asFile.name}")
+        allArgs.addAll(listOf("-q", batchProperties.get().asFile.absolutePath))
+        allArgs.add("-n")
+        allArgs.addAll(listOf("-t", jmx.get().asFile.absolutePath))
+        allArgs.addAll(listOf("-i", log4jXml.get().asFile.absolutePath))
+        allArgs.addAll(listOf("-j", logFile.get().asFile.absolutePath))
+        allArgs.addAll(listOf("-l", jtlFile.get().asFile.absolutePath))
         // Check properties can be passed to local/remote tests
-        args("-Jmodule=Module")
-        args("-Gmodule=Module")
+        allArgs.add("-Jmodule=Module")
+        allArgs.add("-Gmodule=Module")
         // Check property can be used for filenames in local/remote tests (no need to defined as -G)
-        args("-JCSVFILE=${csvFile.get()}")
+        allArgs.add("-JCSVFILE=${csvFile.get().asFile.absolutePath}")
 
-        deleteWorkfiles()
-
-        super.exec()
-
-        val summary = mutableListOf<String>()
-        checkErrors(summary)
-
-        if (summary.isNotEmpty()) {
-            throw GradleException("Failures detected while testing ${jmx.get()}: $summary")
-        }
-        deleteWorkfiles()
+        params.workingDir.set(workingDir)
+        params.classpath.from(classpath)
+        params.mainClass.set(mainClass)
+        params.javaExecutable.set(javaLauncher.map { it.executablePath })
+        params.jvmArgs.set(allJvmArgs)
+        params.environment.set(environment.mapValues { (_, v) -> v.toString() })
+        params.args.set(allArgs)
+        params.dynamicPortProperties.set(dynamicPortProperties)
+        params.jmx.set(jmx)
+        params.inputDirectory.set(inputDirectory)
+        params.csvFile.set(csvFile)
+        params.xmlFile.set(xmlFile)
+        params.logFile.set(logFile)
+        params.jtlFile.set(jtlFile)
+        params.errFile.set(errFile)
+        params.ignoreErrorLogs.set(ignoreErrorLogs)
+        params.serverEnabled.set(false)
     }
 
-    protected open fun checkErrors(summary: MutableList<String>) {
-        compareFiles(summary, csvFile.get().asFile)
-        compareFiles(summary, xmlFile.get().asFile)
-        val log = logFile.get().asFile
-        catLogFile(log, summary, ignoreErrorLogs.get())
-    }
-
-    protected fun catLogFile(
-        log: File,
-        summary: MutableList<String>,
-        ignoreErrors: Boolean = false
-    ) {
-        if (log.length() == 0L) {
-            println("No errors present in the logfile $log (the file is empty)")
-            return
+    override fun exec() {
+        // Submit without awaiting so Gradle can execute independent batch tests concurrently
+        // within :src:dist-check up to --max-workers.
+        workerExecutor.noIsolation().submit(BatchTestWorkAction::class.java) {
+            configureWorkParameters(this)
         }
-        if (ignoreErrors) {
-            println("WARNING: the task was configured to ignore errors in the output log")
-        } else {
-            summary.add("errors in ${log.name}")
-        }
-        println("Logfile contents (errors during the test, see $log):")
-        log.inputStream().use { it.copyTo(System.out) }
     }
 }

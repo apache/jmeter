@@ -33,7 +33,8 @@
           <stringProp name="parameters"></stringProp>
           <stringProp name="script">import org.apache.jmeter.protocol.http.control.HttpMirrorServer;
 
-HttpMirrorServer mirrorServer = new HttpMirrorServer(8081, 10, 10);
+int mirrorPort = Integer.parseInt(props.getProperty(&quot;mirror.port&quot;, &quot;8081&quot;));
+HttpMirrorServer mirrorServer = new HttpMirrorServer(mirrorPort, 10, 10);
 props.put(&quot;MIRROR_SERVER&quot;, mirrorServer);
 
 mirrorServer.start();</stringProp>
@@ -79,7 +80,7 @@ mirrorServer.start();</stringProp>
             <collectionProp name="Asserion.test_strings">
               <stringProp name="1492901334">GET /test HTTP/1.1</stringProp>
               <stringProp name="894172713">Connection: keep-alive</stringProp>
-              <stringProp name="2117109222">Host: localhost:8081</stringProp>
+              <stringProp name="2117109222">Host: localhost:${__P(mirror.port,8081)}</stringProp>
               <stringProp name="1052466409">User-Agent: </stringProp>
             </collectionProp>
             <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
@@ -143,7 +144,7 @@ mirrorServer.start();</stringProp>
             <collectionProp name="Asserion.test_strings">
               <stringProp name="70454">GET</stringProp>
               <stringProp name="894172713">Connection: keep-alive</stringProp>
-              <stringProp name="2117109222">Host: localhost:8081</stringProp>
+              <stringProp name="2117109222">Host: localhost:${__P(mirror.port,8081)}</stringProp>
               <stringProp name="1052466409">User-Agent: </stringProp>
               <stringProp name="827169597">/test?name=value</stringProp>
             </collectionProp>
@@ -196,7 +197,7 @@ mirrorServer.start();</stringProp>
             <collectionProp name="Asserion.test_strings">
               <stringProp name="70454">GET</stringProp>
               <stringProp name="894172713">Connection: keep-alive</stringProp>
-              <stringProp name="2117109222">Host: localhost:8081</stringProp>
+              <stringProp name="2117109222">Host: localhost:${__P(mirror.port,8081)}</stringProp>
               <stringProp name="1052466409">User-Agent: </stringProp>
               <stringProp name="-1326526456">/test?name0=value0&amp;name1=value1</stringProp>
             </collectionProp>
@@ -255,7 +256,7 @@ mirrorServer.start();</stringProp>
               <collectionProp name="Asserion.test_strings">
                 <stringProp name="1492901334">GET /test HTTP/1.1</stringProp>
                 <stringProp name="894172713">Connection: keep-alive</stringProp>
-                <stringProp name="2117109222">Host: localhost:8081</stringProp>
+                <stringProp name="2117109222">Host: localhost:${__P(mirror.port,8081)}</stringProp>
                 <stringProp name="1052466409">User-Agent: </stringProp>
                 <stringProp name="1663251538">Get with body</stringProp>
               </collectionProp>
@@ -272,7 +273,7 @@ mirrorServer.start();</stringProp>
             <collectionProp name="Arguments.arguments"/>
           </elementProp>
           <stringProp name="HTTPSampler.domain">localhost</stringProp>
-          <stringProp name="HTTPSampler.port">8081</stringProp>
+          <stringProp name="HTTPSampler.port">${__P(mirror.port,8081)}</stringProp>
           <stringProp name="HTTPSampler.protocol"></stringProp>
           <stringProp name="HTTPSampler.contentEncoding"></stringProp>
           <stringProp name="HTTPSampler.path"></stringProp>
@@ -453,7 +454,7 @@ mirrorServer.start();</stringProp>
             <collectionProp name="Arguments.arguments"/>
           </elementProp>
           <stringProp name="HTTPSampler.domain">localhost</stringProp>
-          <stringProp name="HTTPSampler.port">8081</stringProp>
+          <stringProp name="HTTPSampler.port">${__P(mirror.port,8081)}</stringProp>
           <stringProp name="HTTPSampler.protocol">http</stringProp>
           <stringProp name="HTTPSampler.contentEncoding"></stringProp>
           <stringProp name="HTTPSampler.path"></stringProp>
@@ -489,7 +490,7 @@ mirrorServer.start();</stringProp>
               </elementProp>
               <elementProp name="" elementType="Header">
                 <stringProp name="Header.name">X-SetHeaders</stringProp>
-                <stringProp name="Header.value">Location:http://localhost:8081/redirect</stringProp>
+                <stringProp name="Header.value">Location:http://localhost:${__P(mirror.port,8081)}/redirect</stringProp>
               </elementProp>
               <elementProp name="" elementType="Header">
                 <stringProp name="Header.name">X-ResponseStatus</stringProp>
@@ -561,7 +562,7 @@ mirrorServer.start();</stringProp>
                 </elementProp>
                 <elementProp name="" elementType="Header">
                   <stringProp name="Header.name">X-SetHeaders</stringProp>
-                  <stringProp name="Header.value">Location:http://localhost:8081/redirect</stringProp>
+                  <stringProp name="Header.value">Location:http://localhost:${__P(mirror.port,8081)}/redirect</stringProp>
                 </elementProp>
                 <elementProp name="" elementType="Header">
                   <stringProp name="Header.name">X-ResponseStatus</stringProp>
@@ -627,7 +628,7 @@ mirrorServer.start();</stringProp>
               </elementProp>
               <elementProp name="" elementType="Header">
                 <stringProp name="Header.name">X-SetHeaders</stringProp>
-                <stringProp name="Header.value">Location:http://localhost:8081/redirect</stringProp>
+                <stringProp name="Header.value">Location:http://localhost:${__P(mirror.port,8081)}/redirect</stringProp>
               </elementProp>
               <elementProp name="" elementType="Header">
                 <stringProp name="Header.name">X-ResponseStatus</stringProp>
@@ -685,7 +686,7 @@ mirrorServer.start();</stringProp>
               </elementProp>
               <elementProp name="" elementType="Header">
                 <stringProp name="Header.name">X-SetHeaders</stringProp>
-                <stringProp name="Header.value">Location:http://localhost:8081/redirect</stringProp>
+                <stringProp name="Header.value">Location:http://localhost:${__P(mirror.port,8081)}/redirect</stringProp>
               </elementProp>
               <elementProp name="" elementType="Header">
                 <stringProp name="Header.name">X-ResponseStatus</stringProp>
@@ -726,7 +727,7 @@ mirrorServer.start();</stringProp>
             <collectionProp name="Arguments.arguments"/>
           </elementProp>
           <stringProp name="HTTPSampler.domain">localhost</stringProp>
-          <stringProp name="HTTPSampler.port">8081</stringProp>
+          <stringProp name="HTTPSampler.port">${__P(mirror.port,8081)}</stringProp>
           <stringProp name="HTTPSampler.protocol">http</stringProp>
           <stringProp name="HTTPSampler.contentEncoding"></stringProp>
           <stringProp name="HTTPSampler.path"></stringProp>
@@ -777,7 +778,7 @@ mirrorServer.start();</stringProp>
               <stringProp name="894172713">Connection: keep-alive</stringProp>
               <stringProp name="-1680100360">Accept-Encoding: gzip</stringProp>
               <stringProp name="224767425">Content-Length: 12</stringProp>
-              <stringProp name="2117109222">Host: localhost:8081</stringProp>
+              <stringProp name="2117109222">Host: localhost:${__P(mirror.port,8081)}</stringProp>
               <stringProp name="1052466409">User-Agent: </stringProp>
             </collectionProp>
             <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
@@ -837,7 +838,7 @@ mirrorServer.start();</stringProp>
               <stringProp name="-530323176">POST /test?name0=value0 HTTP/1.1</stringProp>
               <stringProp name="894172713">Connection: keep-alive</stringProp>
               <stringProp name="-1680100360">Accept-Encoding: gzip</stringProp>
-              <stringProp name="2117109222">Host: localhost:8081</stringProp>
+              <stringProp name="2117109222">Host: localhost:${__P(mirror.port,8081)}</stringProp>
               <stringProp name="1052466409">User-Agent: </stringProp>
               <stringProp name="-1722553038">Content-Type: multipart/form-data; boundary=</stringProp>
               <stringProp name="54777371">Content-Disposition: form-data; name=&quot;name1&quot;</stringProp>
@@ -912,7 +913,7 @@ mirrorServer.start();</stringProp>
               <stringProp name="-530323176">POST /test?name0=value0 HTTP/1.1</stringProp>
               <stringProp name="894172713">Connection: keep-alive</stringProp>
               <stringProp name="-1680100360">Accept-Encoding: gzip</stringProp>
-              <stringProp name="2117109222">Host: localhost:8081</stringProp>
+              <stringProp name="2117109222">Host: localhost:${__P(mirror.port,8081)}</stringProp>
               <stringProp name="1052466409">User-Agent: </stringProp>
               <stringProp name="-1722553038">Content-Type: multipart/form-data; boundary=</stringProp>
               <stringProp name="54777371">Content-Disposition: form-data; name=&quot;name1&quot;</stringProp>
@@ -992,7 +993,7 @@ if(prev.getSamplerData().indexOf(textToCheck) &lt; 0) {
               <stringProp name="894172713">Connection: keep-alive</stringProp>
               <stringProp name="-1680100360">Accept-Encoding: gzip</stringProp>
               <stringProp name="224767427">Content-Length: 14</stringProp>
-              <stringProp name="2117109222">Host: localhost:8081</stringProp>
+              <stringProp name="2117109222">Host: localhost:${__P(mirror.port,8081)}</stringProp>
               <stringProp name="1052466409">User-Agent: </stringProp>
               <stringProp name="897616683">Veni vidi vici</stringProp>
             </collectionProp>
@@ -1067,7 +1068,7 @@ if(prev.getSamplerData().indexOf(textToCheck) &lt; 0) {
               <stringProp name="-530323176">POST /test?name0=value0 HTTP/1.1</stringProp>
               <stringProp name="894172713">Connection: keep-alive</stringProp>
               <stringProp name="-1680100360">Accept-Encoding: gzip</stringProp>
-              <stringProp name="2117109222">Host: localhost:8081</stringProp>
+              <stringProp name="2117109222">Host: localhost:${__P(mirror.port,8081)}</stringProp>
               <stringProp name="1052466409">User-Agent: </stringProp>
               <stringProp name="-1722553038">Content-Type: multipart/form-data; boundary=</stringProp>
               <stringProp name="-1500123463">Content-Disposition: form-data; name=&quot;fileName&quot;; filename=&quot;user.properties&quot;</stringProp>
@@ -1136,7 +1137,7 @@ if(prev.getSamplerData().indexOf(textToCheck) &lt; 0) {
           <ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="RA_response_contains" enabled="true">
             <collectionProp name="Asserion.test_strings">
               <stringProp name="-1439390532">Sample user.properties file</stringProp>
-              <stringProp name="2117109222">Host: localhost:8081</stringProp>
+              <stringProp name="2117109222">Host: localhost:${__P(mirror.port,8081)}</stringProp>
               <stringProp name="-1351522793">User-Agent:</stringProp>
             </collectionProp>
             <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
@@ -1206,7 +1207,7 @@ if(prev.getSamplerData().indexOf(textToCheck) &lt; 0) {
               <stringProp name="-1500123463">Content-Disposition: form-data; name=&quot;fileName&quot;; filename=&quot;user.properties&quot;</stringProp>
               <stringProp name="1533831720">Content-Transfer-Encoding: binary</stringProp>
               <stringProp name="-1150149293">boundary=</stringProp>
-              <stringProp name="-1014315474">PUT http://localhost:8081/test?name0=value0</stringProp>
+              <stringProp name="-1014315474">PUT http://localhost:${__P(mirror.port,8081)}/test?name0=value0</stringProp>
             </collectionProp>
             <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
             <boolProp name="Assertion.assume_success">false</boolProp>
@@ -1218,7 +1219,7 @@ if(prev.getSamplerData().indexOf(textToCheck) &lt; 0) {
             <collectionProp name="Asserion.test_strings">
               <stringProp name="-1439390532">Sample user.properties file</stringProp>
               <stringProp name="-1351522793">User-Agent:</stringProp>
-              <stringProp name="2117109222">Host: localhost:8081</stringProp>
+              <stringProp name="2117109222">Host: localhost:${__P(mirror.port,8081)}</stringProp>
             </collectionProp>
             <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
             <boolProp name="Assertion.assume_success">false</boolProp>
@@ -1298,7 +1299,7 @@ if(prev.getSamplerData().indexOf(textToCheck) &lt; 0) {
             <collectionProp name="Asserion.test_strings">
               <stringProp name="-1439390532">Sample user.properties file</stringProp>
               <stringProp name="1737626343">PUT /test?name0=value0 HTTP/1.1</stringProp>
-              <stringProp name="2117109222">Host: localhost:8081</stringProp>
+              <stringProp name="2117109222">Host: localhost:${__P(mirror.port,8081)}</stringProp>
               <stringProp name="-1351522793">User-Agent:</stringProp>
             </collectionProp>
             <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
@@ -1458,7 +1459,7 @@ if(prev.getSamplerData().indexOf(textToCheck) &lt; 0) {
             <ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="RA_response_contains" enabled="true">
               <collectionProp name="Asserion.test_strings">
                 <stringProp name="1737626343">PUT /test?name0=value0 HTTP/1.1</stringProp>
-                <stringProp name="2117109222">Host: localhost:8081</stringProp>
+                <stringProp name="2117109222">Host: localhost:${__P(mirror.port,8081)}</stringProp>
                 <stringProp name="-1351522793">User-Agent:</stringProp>
               </collectionProp>
               <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
@@ -1539,7 +1540,7 @@ if(prev.getSamplerData().indexOf(textToCheck) &lt; 0) {
             <ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="RA_response_contains" enabled="true">
               <collectionProp name="Asserion.test_strings">
                 <stringProp name="1737626343">PUT /test?name0=value0 HTTP/1.1</stringProp>
-                <stringProp name="2117109222">Host: localhost:8081</stringProp>
+                <stringProp name="2117109222">Host: localhost:${__P(mirror.port,8081)}</stringProp>
                 <stringProp name="-1351522793">User-Agent:</stringProp>
                 <stringProp name="-2028138089">name1=value1</stringProp>
               </collectionProp>

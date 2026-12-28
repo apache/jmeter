@@ -17,9 +17,7 @@
 
 package org.apache.jmeter.control
 
-import io.mockk.mockk
 import org.apache.jmeter.junit.stubs.TestSampler
-import org.apache.jmeter.testelement.TestElement
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -68,7 +66,7 @@ class RandomOrderControllerTest {
 
     @Test
     fun `next() is null if isDone() is true`() {
-        sut.addTestElement(mockk<TestElement>())
+        sut.addTestElement(TestSampler("dummy"))
         sut.initialize()
         sut.isDone = true
 

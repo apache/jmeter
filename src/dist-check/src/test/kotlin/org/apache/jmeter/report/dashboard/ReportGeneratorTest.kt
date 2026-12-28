@@ -20,6 +20,7 @@ package org.apache.jmeter.report.dashboard
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.apache.jmeter.junit.JMeterTestCase
 import org.apache.jmeter.util.JMeterUtils
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -35,15 +36,38 @@ import kotlin.io.path.copyToRecursively
 
 @Isolated("modifies shared properties")
 class ReportGeneratorTest : JMeterTestCase() {
+    companion object {
+        private const val TEMP_DIR_PROP = "jmeter.reportgenerator.temp_dir"
+        private const val OUTPUT_DIR_PROP = "jmeter.reportgenerator.outputdir"
+        private const val TEMPLATE_DIR_PROP = "jmeter.reportgenerator.exporter.html.property.template_dir"
+    }
+
     @TempDir
     lateinit var testDirectory: File
 
     @TempDir
     lateinit var reportTempDirectory: File
 
+    private var savedProperties: Map<String, String?> = emptyMap()
+
     @BeforeEach
     fun useTempDirectoryForReportFiles() {
-        JMeterUtils.setProperty("jmeter.reportgenerator.temp_dir", File(reportTempDirectory, "temp").absolutePath)
+        val props = JMeterUtils.getJMeterProperties()
+        savedProperties = listOf(TEMP_DIR_PROP, OUTPUT_DIR_PROP, TEMPLATE_DIR_PROP)
+            .associateWith { props.getProperty(it) }
+        JMeterUtils.setProperty(TEMP_DIR_PROP, File(reportTempDirectory, "temp").absolutePath)
+    }
+
+    @AfterEach
+    fun restoreReportProperties() {
+        val props = JMeterUtils.getJMeterProperties()
+        for ((key, value) in savedProperties) {
+            if (value == null) {
+                props.remove(key)
+            } else {
+                props.setProperty(key, value)
+            }
+        }
     }
 
     /**
@@ -66,30 +90,13 @@ class ReportGeneratorTest : JMeterTestCase() {
             overwrite = true,
         )
         Files.walk(roTemplate).use { it.forEach { p -> p.toFile().setReadOnly() } }
-        JMeterUtils.setProperty("jmeter.reportgenerator.exporter.html.property.template_dir", roTemplate.absolutePathString())
+        JMeterUtils.setProperty(TEMPLATE_DIR_PROP, roTemplate.absolutePathString())
 
         val mapper = ObjectMapper()
         val expected = ReportGenerator::class.java.getResource("/org/apache/jmeter/gui/report/HTMLReportExpect.json")
         val expectedRoot = mapper.readTree(expected)
 
-        JMeterUtils.setProperty("jmeter.reportgenerator.outputdir", testDirectory.absolutePath)
-        val reportGenerator = ReportGenerator(
-            combine("testfiles", "HTMLReportTestFile.csv"), null
-        )
-        reportGenerator.generate()
-        val statistics = File(testDirectory, "statistics.json")
-        val actualRoot = mapper.readTree(statistics)
-
-        assertEquals(expectedRoot, actualRoot, "test report json file")
-    }
-
-    @Test
-    fun `check that report generation succeeds and statistics json are generated`() {
-        val mapper = ObjectMapper()
-        val expected = ReportGenerator::class.java.getResource("/org/apache/jmeter/gui/report/HTMLReportExpect.json")
-        val expectedRoot = mapper.readTree(expected)
-
-        JMeterUtils.setProperty("jmeter.reportgenerator.outputdir", testDirectory.absolutePath)
+        JMeterUtils.setProperty(OUTPUT_DIR_PROP, testDirectory.absolutePath)
         val reportGenerator = ReportGenerator(
             combine("testfiles", "HTMLReportTestFile.csv"), null
         )

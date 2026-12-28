@@ -20,16 +20,14 @@ package org.apache.jmeter.rmi;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
-import java.io.File;
 import java.net.InetAddress;
 import java.net.ServerSocket;
-import java.nio.file.Path;
 import java.rmi.Remote;
 import java.rmi.server.UnicastRemoteObject;
-import java.util.concurrent.TimeUnit;
 
+import org.apache.jmeter.junit.JMeterTestUtils;
+import org.apache.jmeter.util.JMeterUtils;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 class SSLRMISocketFactoryTest {
 
@@ -70,8 +68,9 @@ class SSLRMISocketFactoryTest {
      * instances. See https://github.com/apache/jmeter/issues/6929
      */
     @Test
-    void exportSeveralObjectsOnSameFixedPort(@TempDir Path dir) throws Exception {
-        String keyStore = createKeyStore(dir);
+    void exportSeveralObjectsOnSameFixedPort() throws Exception {
+        JMeterTestUtils.setupJMeterHome();
+        String keyStore = JMeterUtils.getJMeterBinDir() + "/rmi_keystore.jks";
         int port;
         try (ServerSocket socket = new ServerSocket(0, 0, InetAddress.getLoopbackAddress())) {
             port = socket.getLocalPort();
@@ -93,23 +92,5 @@ class SSLRMISocketFactoryTest {
         } catch (java.rmi.NoSuchObjectException e) {
             // not exported
         }
-    }
-
-    private static String createKeyStore(Path dir) throws Exception {
-        File keyStore = dir.resolve("rmi_keystore.jks").toFile();
-        String keytool = Path.of(System.getProperty("java.home"), "bin", "keytool").toString();
-        Process process = new ProcessBuilder(keytool, "-genkeypair", "-keyalg", "RSA", "-keysize", "2048",
-                "-alias", ALIAS, "-dname", "CN=rmi", "-validity", "1",
-                "-storetype", "JKS", "-keystore", keyStore.getAbsolutePath(),
-                "-storepass", PASSWORD, "-keypass", PASSWORD)
-                .redirectErrorStream(true)
-                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                .start();
-        if (!process.waitFor(60, TimeUnit.SECONDS)) {
-            process.destroyForcibly();
-            throw new IllegalStateException("keytool did not finish in time");
-        }
-        assertEquals(0, process.exitValue(), "keytool exit code");
-        return keyStore.getAbsolutePath();
     }
 }

@@ -17,12 +17,18 @@
 
 package org.apache.jorphan.exec;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.KeyStore;
+import java.security.cert.X509Certificate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 import org.apache.jorphan.util.JOrphanUtils;
@@ -33,18 +39,20 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 
-@Execution(ExecutionMode.SAME_THREAD)
+@Execution(ExecutionMode.CONCURRENT)
 public class TestKeyToolUtils {
 
-    private static File keystore;
+    private static Path caKeystore;
     private static String password;
     private static final int validity = 1;
 
     @BeforeAll
     public static void setup(@TempDir Path keystoreDir) throws IOException {
-        keystore = keystoreDir.resolve("dummy-keystore.jks").toFile();
+        caKeystore = keystoreDir.resolve("dummy-keystore.jks");
         password = JOrphanUtils.generateRandomAlphanumericPassword(32);
-        KeyToolUtils.generateProxyCA(keystore, password, validity);
+        KeyToolUtils.generateProxyCA(caKeystore.toFile(), password, validity);
+        assertTrue(Files.exists(keystoreDir.resolve("ApacheJMeterTemporaryRootCA.crt")), "exported root CA .crt");
+        assertTrue(Files.exists(keystoreDir.resolve("ApacheJMeterTemporaryRootCA.usr")), "exported root CA .usr");
     }
 
     /**
@@ -65,13 +73,42 @@ public class TestKeyToolUtils {
     }
 
     @Test
-    public void testIPBasedCert() throws Exception {
+    public void testIPBasedCert(@TempDir Path dir) throws Exception {
+        File keystore = copyCaKeystore(dir);
         KeyToolUtils.generateHostCert(keystore, password, "10.1.2.3", validity);
+        X509Certificate cert = loadCert(keystore, "10.1.2.3");
+        assertTrue(cert.getSubjectX500Principal().getName().contains("CN=ip10.1.2.3"),
+                () -> "unexpected subject: " + cert.getSubjectX500Principal());
+        Collection<List<?>> sans = cert.getSubjectAlternativeNames();
+        assertNotNull(sans, "SAN extension must be present");
+        assertTrue(sans.stream().anyMatch(e -> Integer.valueOf(7).equals(e.get(0)) && "10.1.2.3".equals(e.get(1))),
+                () -> "expected IP SAN 10.1.2.3, got " + sans);
     }
 
     @Test
-    public void testDNSNameBasedCert() throws Exception {
+    public void testDNSNameBasedCert(@TempDir Path dir) throws Exception {
+        File keystore = copyCaKeystore(dir);
         KeyToolUtils.generateHostCert(keystore, password, "www.example.invalid", validity);
+        X509Certificate cert = loadCert(keystore, "www.example.invalid");
+        assertTrue(cert.getSubjectX500Principal().getName().contains("CN=www.example.invalid"),
+                () -> "unexpected subject: " + cert.getSubjectX500Principal());
+        Collection<List<?>> sans = cert.getSubjectAlternativeNames();
+        assertNotNull(sans, "SAN extension must be present");
+        assertTrue(sans.stream().anyMatch(e -> Integer.valueOf(2).equals(e.get(0)) && "www.example.invalid".equals(e.get(1))),
+                () -> "expected DNS SAN www.example.invalid, got " + sans);
+    }
+
+    private static File copyCaKeystore(Path dir) throws IOException {
+        Path copy = dir.resolve("dummy-keystore.jks");
+        Files.copy(caKeystore, copy);
+        return copy.toFile();
+    }
+
+    private static X509Certificate loadCert(File keystoreFile, String alias) throws Exception {
+        KeyStore ks = KeyStore.getInstance(keystoreFile, password.toCharArray());
+        X509Certificate cert = (X509Certificate) ks.getCertificate(alias);
+        assertNotNull(cert, () -> "certificate for alias " + alias + " must exist");
+        return cert;
     }
 
 }

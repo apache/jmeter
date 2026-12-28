@@ -28,6 +28,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -43,9 +44,12 @@ import org.eclipse.jgit.diff.RawText;
 import org.eclipse.jgit.diff.RawTextComparator;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.FieldSource;
 
+@Execution(ExecutionMode.CONCURRENT)
 public class TestSaveService extends JMeterTestCase {
 
     // testLoadAndSave test files
@@ -90,8 +94,9 @@ public class TestSaveService extends JMeterTestCase {
     private static final boolean saveOut = JMeterUtils.getPropDefault("testsaveservice.saveout", false);
 
     @BeforeAll
-    static void initXmlSecurity() {
+    static void initXmlSecurity() throws IOException {
         Init.init();
+        SaveService.loadProperties();
     }
 
     @Test
@@ -120,11 +125,11 @@ public class TestSaveService extends JMeterTestCase {
         Path expectedOutput = testFilePath.resolveSibling(testFilePath.getFileName().toString().replace(".jmx", ".expected.jmx"));
         Path expectedFilePath = Files.exists(expectedOutput) ? expectedOutput : testFilePath;
 
-        String expectedXml = normalizeXml(
-                Files.readAllBytes(
-                        expectedFilePath
-                )
-        );
+        byte[] expectedBytes = Files.readAllBytes(expectedFilePath);
+        if (!saveOut && Arrays.equals(expectedBytes, resavedXml)) {
+            return;
+        }
+        String expectedXml = normalizeXml(expectedBytes);
         String actualXml = normalizeXml(resavedXml);
 
         if (saveOut) {

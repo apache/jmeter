@@ -17,6 +17,11 @@
 
 package org.apache.jmeter.protocol.http.sampler;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.io.File;
@@ -25,13 +30,19 @@ import org.apache.jmeter.junit.JMeterTestCase;
 import org.apache.jmeter.protocol.http.util.HTTPFileArg;
 import org.apache.jmeter.samplers.SampleResult;
 import org.apache.jmeter.services.FileServer;
+import org.apache.jmeter.wiremock.WireMockExtension;
 import org.apache.jorphan.test.JMeterSerialTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
+import com.github.tomakehurst.wiremock.WireMockServer;
+
+@ExtendWith(WireMockExtension.class)
 public class TestSerializedHTTPSampler extends JMeterTestCase implements JMeterSerialTest {
 
     @Test
-    public void checkThatFilesAreReadRelativeToBaseDir() {
+    public void checkThatFilesAreReadRelativeToBaseDir(WireMockServer server) {
+        server.stubFor(post(urlEqualTo("/post")).willReturn(aResponse().withStatus(200)));
         String baseDirPath = FileServer.getFileServer().getBaseDir();
         File baseDir = new File(baseDirPath);
         try {
@@ -39,12 +50,14 @@ public class TestSerializedHTTPSampler extends JMeterTestCase implements JMeterS
             FileServer.getFileServer().setBase(file.getParentFile());
             HTTPSamplerBase sampler = new HTTPSampler3();
             sampler.setMethod("POST");
-            sampler.setPath("https://httpbin.org/post");
+            sampler.setPath(server.url("/post"));
             sampler.setHTTPFiles(new HTTPFileArg[]{new HTTPFileArg(file.getName(), "", "")});
 
             SampleResult sample = sampler.sample();
+            assertEquals("200", sample.getResponseCode(), sample::getResponseDataAsString);
             assertFalse(sample.getResponseDataAsString().contains("java.io.FileNotFoundException:"),
                     () -> sample.getResponseDataAsString() + " should not contain java.io.FileNotFoundException:");
+            server.verify(postRequestedFor(urlEqualTo("/post")));
         } finally {
             FileServer.getFileServer().setBase(baseDir);
         }

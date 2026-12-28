@@ -17,10 +17,7 @@
 
 package org.apache.jmeter.control
 
-import io.mockk.every
-import io.mockk.mockk
 import org.apache.jmeter.junit.stubs.TestSampler
-import org.apache.jmeter.samplers.Sampler
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Disabled
@@ -87,7 +84,7 @@ class RunTimeTest {
     @Test
     fun `Immediately returns null when runtime is set to 0`() {
         sut.runtime = 0
-        sut.addTestElement(mockk<Sampler>())
+        sut.addTestElement(TestSampler("s1"))
 
         assertNull(sut.next(), ".next()")
     }
@@ -95,31 +92,21 @@ class RunTimeTest {
     @Test
     fun `Immediately returns null if only Controllers are present`() {
         sut.runtime = 10
-        sut.addTestElement(
-            mockk<Controller> {
-                every { next() } returns null
-                every { isDone } returns true
-            }
-        )
-        sut.addTestElement(
-            mockk<Controller> {
-                every { next() } returns null
-                every { isDone } returns true
-            }
-        )
+        sut.addTestElement(GenericController().apply { isDone = true })
+        sut.addTestElement(GenericController().apply { isDone = true })
 
         assertNull(sut.next(), ".next()")
     }
 
     @Test
     fun `within time limit samplers are returned until empty`() {
-        val mockSampler = mockk<Sampler>()
+        val sampler = TestSampler("s1")
         sut.runtime = 10
-        sut.addTestElement(mockSampler)
-        sut.addTestElement(mockSampler)
+        sut.addTestElement(sampler)
+        sut.addTestElement(sampler)
 
         assertEquals(
-            listOf(mockSampler, mockSampler, null),
+            listOf(sampler, sampler, null),
             listOf(sut.next(), sut.next(), sut.next()),
             "there are two elements, so first two .next() should return them, then null"
         )

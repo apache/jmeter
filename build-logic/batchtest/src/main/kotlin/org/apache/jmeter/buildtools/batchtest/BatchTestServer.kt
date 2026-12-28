@@ -25,23 +25,14 @@ import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.OutputFile
 import org.gradle.kotlin.dsl.findByType
 import org.gradle.kotlin.dsl.property
-import org.gradle.process.ExecOperations
 import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
-import java.net.ConnectException
-import java.net.Socket
 import java.time.Duration
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
 import javax.inject.Inject
 
 abstract class BatchTestServer @Inject constructor(objects: ObjectFactory) : BatchTest(objects) {
-    private val executor =
-        Executors.newFixedThreadPool(project.gradle.startParameter.maxWorkerCount)
-
     @Internal
     val serverLogFile = objects.fileProperty()
-        .convention(outputDirectory.file(testName.map { "${it}Server.log" }))
+        .convention(outputDirectory.file("${name}Server.log"))
 
     @OutputFile
     val jacocoExecFile = objects.fileProperty()
@@ -51,94 +42,52 @@ abstract class BatchTestServer @Inject constructor(objects: ObjectFactory) : Bat
     val startupTimeout = objects.property<Duration>()
         .convention(Duration.ofSeconds(15))
 
-    @get:Inject
-    abstract val execOperations: ExecOperations
+    override fun configureWorkParameters(params: BatchTestWorkParameters) {
+        super.configureWorkParameters(params)
 
-    private fun deleteWorkfiles() {
-        project.delete(serverLogFile)
-    }
-
-    private fun waitForPort(host: String, port: Int, timeout: Duration): Boolean {
-        val start = System.nanoTime()
-        while (System.nanoTime() - start <  timeout.toNanos()) {
-            try {
-                Socket(host, port).close()
-                return true
-            } catch (_: ConnectException) {
-                /* ignore */
-                Thread.sleep(50)
-            }
-        }
-        throw GradleException("Unable to connect to $host:$port with timeout of $timeout")
-    }
-
-    override fun checkErrors(summary: MutableList<String>) {
-        super.checkErrors(summary)
-        catLogFile(serverLogFile.get().asFile, summary)
-    }
-
-    override fun exec() {
-        deleteWorkfiles()
-
-        val client = this
-        val serverPort = getFreePort()
         val serverHost = getServerHost()
-        args("-R$serverHost:$serverPort")
         val jacoco = extensions.findByType<JacocoTaskExtension>()
-        // The extension might not exist, so don't fail if so
-        // When the extension is present, we get javaagent argumet from it
-        val jvmarg = jacoco?.takeIf { it.isEnabled }?.let {
+        val serverJacocoArg = jacoco?.takeIf { it.isEnabled }?.let {
             val dst = it.destinationFile ?: throw GradleException("destinationFile is not configured for task $this")
             val serverExec = jacocoExecFile.get().asFile
             it.setDestinationFile(serverExec)
             if (serverExec.exists()) {
                 // We want to capture new coverage, not a merged result from previous runs
-                // so previous .exec should be deleted if exists
                 serverExec.delete()
             }
             val jvmarg = it.asJvmArg
-
             it.setDestinationFile(dst)
             jvmarg
         }
-        val server = executor.submit {
-            execOperations.javaexec {
-                workingDir = serverWorkingDir.get().asFile
-                mainClass.set("org.apache.jmeter.NewDriver")
-                classpath(client.classpath)
-                standardOutput = System.out.writer().withPrefix("[server] ")
-                errorOutput = System.err.writer().withPrefix("[server] ")
-                maxHeapSize = client.maxHeapSize
-                jvmArgs("-Xss256k", "-XX:MaxMetaspaceSize=128m")
-                if (jvmarg != null) {
-                    jvmArgs(jvmarg)
-                }
-                systemProperty("java.rmi.server.hostname", serverHost)
-                systemProperty("server_port", serverPort)
-                systemProperty("java.awt.headless", "true")
-                systemProperty("user.language", userLanguage.get())
-                systemProperty("user.region", userRegion.get())
-                systemProperty("user.country", userCountry.get())
 
-                args("-p${jmeterProperties.get().asFile.name}")
-                args("-q", batchProperties.get())
-                args("-i", log4jXml.get())
-                args("-j", serverLogFile.get())
-                args("-s", "-Jserver.exitaftertest=true")
-            }
-                .rethrowFailure()
-                .assertNormalExitValue()
+        val serverJvmArgs = mutableListOf("-Xss256k", "-XX:MaxMetaspaceSize=128m")
+        if (serverJacocoArg != null) {
+            serverJvmArgs.add(serverJacocoArg)
         }
 
-        waitForPort(serverHost, serverPort, startupTimeout.get())
-        super.exec()
-
-        try {
-            server.get(1, TimeUnit.SECONDS)
-        } catch (e: TimeoutException) {
-            server.cancel(true)
-        }
-
-        deleteWorkfiles()
+        params.serverEnabled.set(true)
+        params.serverHost.set(serverHost)
+        params.serverLogFile.set(serverLogFile)
+        params.serverStartupTimeout.set(startupTimeout)
+        params.serverMaxHeapSize.set(maxHeapSize)
+        params.serverJvmArgs.set(serverJvmArgs)
+        params.serverSystemProperties.set(
+            mapOf(
+                "java.rmi.server.hostname" to serverHost,
+                "java.awt.headless" to "true",
+                "user.language" to userLanguage.get(),
+                "user.region" to userRegion.get(),
+                "user.country" to userCountry.get(),
+            )
+        )
+        params.serverArgs.set(
+            listOf(
+                "-p${jmeterProperties.get().asFile.name}",
+                "-q", batchProperties.get().asFile.absolutePath,
+                "-i", log4jXml.get().asFile.absolutePath,
+                "-j", serverLogFile.get().asFile.absolutePath,
+                "-s", "-Jserver.exitaftertest=true",
+            )
+        )
     }
 }

@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.apache.jmeter.threads.JMeterContextService;
 import org.apache.jmeter.threads.TestJMeterContextService;
@@ -28,41 +29,35 @@ import org.apache.jmeter.util.BeanShellInterpreter;
 import org.apache.jmeter.util.ScriptingTestElement;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Isolated;
 
+@Isolated("testTimer3 asserts the number of threads in the JVM, and any test that runs a JMeterThread changes it")
 class ConstantThroughputTimerTest {
 
     @Test
-    void testTimer1() throws Exception {
-        ConstantThroughputTimer timer = new ConstantThroughputTimer();
+    void testTimer1() {
+        AtomicLong clock = new AtomicLong(1_000_000L);
+        ConstantThroughputTimer timer = new ConstantThroughputTimer() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            long currentTimeMillis() {
+                return clock.get();
+            }
+        };
         @SuppressWarnings("deprecation")
         int calcMode = timer.getCalcMode();
         assertEquals(0, calcMode);// Assume this thread only
         assertEquals(ConstantThroughputTimer.Mode.ThisThreadOnly, timer.getMode());// Assume this thread only
         timer.setThroughput(60.0);// 1 per second
-        long start = System.currentTimeMillis();
         long delay = timer.delay(); // Initialise
         assertEquals(0, delay);
-        // The test tries to check if the calculated delay is correct.
-        // If the build machine is busy, then the sleep(500) may take longer in
-        // which case the calculated delay should be shorter.
-        // Since the test aims at 1 per second, the delay should be 1000 - elapsed.
-        // The test currently assumes elapsed is 500.
 
-        Thread.sleep(500);
-        long elapsed = System.currentTimeMillis() - start;
-        long expected = 1000-elapsed; // 1 second less what has already elapsed
-        if (expected < 0) {
-            expected = 0;
-        }
-        assertAlmostEquals(expected, timer.delay(), 50);
-    }
+        clock.addAndGet(500);
+        assertEquals(500, timer.delay(), "Remaining delay after 500ms at 60/min");
 
-    private static void assertAlmostEquals(long expected, long actual, long delta) {
-        long actualDelta = Math.abs(actual - expected);
-        if (actualDelta > delta) {
-            fail("Expected " + expected + " within delta of " + delta
-                    + ", but got " + actual + " which is a delta of " + actualDelta);
-        }
+        clock.addAndGet(1500);
+        assertEquals(0, timer.delay(), "Behind schedule after 1500ms at 60/min");
     }
     @Test
     void testTimer2() throws Exception {
@@ -74,6 +69,7 @@ class ConstantThroughputTimerTest {
         assertEquals(1000, timer.calculateCurrentTarget(0)); // Should delay for 1 second
         timer.setThroughput(60000.0);// 1 per milli-second
         assertEquals(1, timer.calculateCurrentTarget(0)); // Should delay for 1 milli-second
+        assertEquals(0, timer.delay(), "first delay() using system clock should run immediately");
     }
 
     @Test
@@ -84,20 +80,29 @@ class ConstantThroughputTimerTest {
         int calcMode = timer.getCalcMode();
         assertEquals(1, calcMode);// All threads
         assertEquals(ConstantThroughputTimer.Mode.AllActiveThreads, timer.getMode());// All threads
-        for(int i=1; i<=10; i++){
-            TestJMeterContextService.incrNumberOfThreads();
+        int added = 0;
+        try {
+            for (int i = 1; i <= 10; i++) {
+                TestJMeterContextService.incrNumberOfThreads();
+                added++;
+            }
+            assertEquals(10, JMeterContextService.getNumberOfThreads());
+            timer.setThroughput(600.0);// 10 per second
+            assertEquals(1000, timer.calculateCurrentTarget(0)); // Should delay for 1 second
+            timer.setThroughput(600000.0);// 10 per milli-second
+            assertEquals(1, timer.calculateCurrentTarget(0)); // Should delay for 1 milli-second
+            for (int i = 1; i <= 990; i++) {
+                TestJMeterContextService.incrNumberOfThreads();
+                added++;
+            }
+            assertEquals(1000, JMeterContextService.getNumberOfThreads());
+            timer.setThroughput(60000000.0);// 1000 per milli-second
+            assertEquals(1, timer.calculateCurrentTarget(0)); // Should delay for 1 milli-second
+        } finally {
+            for (int i = 0; i < added; i++) {
+                TestJMeterContextService.decrNumberOfThreads();
+            }
         }
-        assertEquals(10, JMeterContextService.getNumberOfThreads());
-        timer.setThroughput(600.0);// 10 per second
-        assertEquals(1000, timer.calculateCurrentTarget(0)); // Should delay for 1 second
-        timer.setThroughput(600000.0);// 10 per milli-second
-        assertEquals(1, timer.calculateCurrentTarget(0)); // Should delay for 1 milli-second
-        for(int i=1; i<=990; i++){
-            TestJMeterContextService.incrNumberOfThreads();
-        }
-        assertEquals(1000, JMeterContextService.getNumberOfThreads());
-        timer.setThroughput(60000000.0);// 1000 per milli-second
-        assertEquals(1, timer.calculateCurrentTarget(0)); // Should delay for 1 milli-second
     }
 
     @Test

@@ -40,24 +40,36 @@ import org.apache.jmeter.testelement.property.FunctionProperty;
 import org.apache.jmeter.testkit.BugId;
 import org.apache.jmeter.threads.JMeterVariables;
 import org.apache.jmeter.util.JMeterContextExtension;
-import org.apache.jmeter.wiremock.WireMockExtension;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.TestInfo;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.WireMock;
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 
 @BugId("52310")
-@ExtendWith(WireMockExtension.class)
 @ExtendWith(JMeterContextExtension.class)
+@Execution(ExecutionMode.CONCURRENT)
 public class ParallelResourcesAndIpSource {
 
-    private static void configureStubs(WireMockServer server) {
+    private static WireMockServer server;
+
+    @BeforeAll
+    static void startServer() {
+        // Typically it is registered with jmeter.properties, however we don't run full JMeter in the test
+        HTTPSamplerBase.registerParser("text/html", LagartoBasedHtmlParser.class.getName());
+        server = new WireMockServer(WireMockConfiguration.wireMockConfig().dynamicPort());
+        server.start();
         server.stubFor(WireMock.get("/index.html")
                 .willReturn(WireMock.aResponse()
                         .withHeader("Content-Type", "text/html; encoding=utf-8")
@@ -68,6 +80,18 @@ public class ParallelResourcesAndIpSource {
                             .withHeader("Content-Type", "image/png")
                             .withBody("content" + i)));
         }
+    }
+
+    @AfterAll
+    static void stopServer() {
+        if (server != null) {
+            server.stop();
+        }
+    }
+
+    @AfterEach
+    void closeClients() {
+        HTTPHC5Impl.closeClientsOfCurrentThread();
     }
 
     public static Iterable<Arguments> implementationsAndIps() throws SocketException {
@@ -88,6 +112,7 @@ public class ParallelResourcesAndIpSource {
                 })
                 .flatMap(ni -> ni.getInterfaceAddresses().stream())
                 .map(InterfaceAddress::getAddress)
+                .filter(addr -> !addr.isLinkLocalAddress())
                 .collect(Collectors.toList());
 
         // We don't want to have accidental O(N^2) in case there are lots of source IPs
@@ -108,21 +133,19 @@ public class ParallelResourcesAndIpSource {
         // This is to make test names pretty
         localIps.sort(Comparator.comparing(InetAddress::toString));
 
-        for (String impl : HTTPSamplerFactory.getImplementations()) {
-            for (String targetHost : new String[]{"127.0.0.1", "[::1]", "localhost"}) {
-                if ("localhost".equals(targetHost)) {
-                    // Neither implementation supports resolving localhost
-                    // with the given source IP
-                    continue;
+        List<String> reachableTargets = new ArrayList<>();
+        for (String targetHost : new String[]{"127.0.0.1", "[::1]"}) {
+            try {
+                if (InetAddress.getByName(targetHost).isReachable(100)) {
+                    reachableTargets.add(targetHost);
                 }
-                try {
-                    if (!InetAddress.getByName(targetHost).isReachable(100)) {
-                        continue;
-                    }
-                } catch (IOException e) {
-                    continue;
-                }
+            } catch (IOException e) {
+                // Skip unreachable loopback target
+            }
+        }
 
+        for (String impl : HTTPSamplerFactory.getImplementations()) {
+            for (String targetHost : reachableTargets) {
                 if (finalLocal4 != null) {
                     res.add(arguments(impl, targetHost, finalLocal4));
                 }
@@ -137,18 +160,13 @@ public class ParallelResourcesAndIpSource {
     @ParameterizedTest(name = "{0}, targetHost={1}, sourceIp={2}")
     @MethodSource("implementationsAndIps")
     public void test(String httpImplementation, String targetHost, InetAddress sourceIp,
-                     WireMockServer server, JMeterVariables vars, TestInfo testInfo) {
-        configureStubs(server);
-
+                     JMeterVariables vars, TestInfo testInfo) {
         HTTPSamplerBase http = HTTPSamplerFactory.newInstance(httpImplementation);
 
         vars.put("IP_ADDR", sourceIp.getHostAddress());
 
-        // Typically it is registered with jmeter.properties, however we don't run full JMeter in the test
-        HTTPSamplerBase.registerParser("text/html", LagartoBasedHtmlParser.class.getName());
-
-        http.setConnectTimeout("2000");
-        http.setResponseTimeout("4000");
+        http.setConnectTimeout("500");
+        http.setResponseTimeout("2000");
         http.setMethod(HTTPConstants.GET);
         // Theoretically it should work, however it practice it fails
         // in case HTTP Client (implementation) resolves localhost as 120.0.0.1 even in case

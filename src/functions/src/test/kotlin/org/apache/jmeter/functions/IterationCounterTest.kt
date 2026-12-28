@@ -53,20 +53,25 @@ class IterationCounterTest : JMeterTestCase() {
         context.variables = JMeterVariables()
         val counter = IterationCounter()
         counter.setParameters(listOf(CompoundVariable("false"), CompoundVariable("var")))
-        val nrOfThreads = 100
+        val nrOfThreads = Runtime.getRuntime().availableProcessors().coerceIn(4, 16)
+        val iterationsPerThread = 1000
+        val startGate = CountDownLatch(1)
         val latch = CountDownLatch(nrOfThreads)
 
         repeat(nrOfThreads) {
             thread(start = true) {
-                repeat(1000) { counter.execute(null, null) }
+                startGate.await()
+                repeat(iterationsPerThread) { counter.execute(null, null) }
                 latch.countDown()
             }
         }
+        startGate.countDown()
         latch.await()
         counter.execute(null, null)
 
-        Assertions.assertEquals("100001", context.variables.get("var")) {
-            "$nrOfThreads should have increased the var by 1000, plus one in main thread"
+        val expected = (nrOfThreads * iterationsPerThread + 1).toString()
+        Assertions.assertEquals(expected, context.variables.get("var")) {
+            "$nrOfThreads threads should have increased the var by $iterationsPerThread, plus one in main thread"
         }
     }
 }

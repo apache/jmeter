@@ -34,7 +34,10 @@ import java.util.List;
 
 import org.apache.jmeter.protocol.http.control.AuthManager;
 import org.apache.jmeter.protocol.http.util.HTTPConstants;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -57,6 +60,30 @@ class TestHTTPHC5Authentication {
     /** Start of the Base64 encoding of an NTLM type 3 (authenticate) message. */
     private static final String NTLM_TYPE_3 = "NTLM TlRMTVNTUAAD.*";
 
+    private static WireMockServer server;
+
+    /**
+     * The request journal is bounded, so that an authentication that does not end fails the test on its
+     * timeout, rather than filling the heap with the requests it sends.
+     */
+    @BeforeAll
+    static void startServer() {
+        server = new WireMockServer(WireMockConfiguration.wireMockConfig().dynamicPort().maxRequestJournalEntries(100));
+        server.start();
+    }
+
+    @AfterAll
+    static void stopServer() {
+        if (server != null) {
+            server.stop();
+        }
+    }
+
+    @BeforeEach
+    void resetServer() {
+        server.resetAll();
+    }
+
     @AfterEach
     void closeClientsOfThisThread() {
         HTTPHC5Impl.closeClientsOfCurrentThread();
@@ -69,54 +96,42 @@ class TestHTTPHC5Authentication {
     @ParameterizedTest
     @ValueSource(strings = {"HTTP/1.1", "HTTP/2"})
     void answersAnNtlmChallengeWithTheDomainOfTheAuthorizationManager(String httpVersion) throws Exception {
-        WireMockServer server = createServer();
-        server.start();
-        try {
-            stubNtlm(server, "/ntlm", HTTPConstants.HEADER_AUTHORIZATION, "WWW-Authenticate", 401);
-            AuthManager authManager = new AuthManager();
-            authManager.set(-1, server.url("/"), "user", "pass", "EXAMPLE", "", AuthManager.Mechanism.BASIC);
-            HTTPSamplerBase sampler = newSampler(httpVersion);
-            sampler.setAuthManager(authManager);
+        stubNtlm(server, "/ntlm", HTTPConstants.HEADER_AUTHORIZATION, "WWW-Authenticate", 401);
+        AuthManager authManager = new AuthManager();
+        authManager.set(-1, server.url("/"), "user", "pass", "EXAMPLE", "", AuthManager.Mechanism.BASIC);
+        HTTPSamplerBase sampler = newSampler(httpVersion);
+        sampler.setAuthManager(authManager);
 
-            HTTPSampleResult result = sampler.sample(new URL(server.url("/ntlm")), HTTPConstants.GET, false, 1);
+        HTTPSampleResult result = sampler.sample(new URL(server.url("/ntlm")), HTTPConstants.GET, false, 1);
 
-            assertEquals("200", result.getResponseCode(), result::getResponseMessage);
-            List<String> authorizations = headerValues(server, "/ntlm", HTTPConstants.HEADER_AUTHORIZATION);
-            assertTrue(authorizations.contains(basic("user", "pass")),
-                    () -> "the credentials should have been sent pre-emptively as Basic first: " + authorizations);
-            byte[] authenticate = ntlmMessage(authorizations, 3);
-            assertEquals("user", securityBufferString(authenticate, 36), "user of the NTLM authenticate message");
-            assertEquals("EXAMPLE", securityBufferString(authenticate, 28), "domain of the NTLM authenticate message");
-        } finally {
-            server.stop();
-        }
+        assertEquals("200", result.getResponseCode(), result::getResponseMessage);
+        List<String> authorizations = headerValues(server, "/ntlm", HTTPConstants.HEADER_AUTHORIZATION);
+        assertTrue(authorizations.contains(basic("user", "pass")),
+                () -> "the credentials should have been sent pre-emptively as Basic first: " + authorizations);
+        byte[] authenticate = ntlmMessage(authorizations, 3);
+        assertEquals("user", securityBufferString(authenticate, 36), "user of the NTLM authenticate message");
+        assertEquals("EXAMPLE", securityBufferString(authenticate, 28), "domain of the NTLM authenticate message");
     }
 
     /** Like a corporate proxy that only offers NTLM, answered with the proxy user of the sampler. */
     @ParameterizedTest
     @ValueSource(strings = {"HTTP/1.1", "HTTP/2"})
     void answersAnNtlmChallengeOfTheProxy(String httpVersion) throws Exception {
-        WireMockServer proxy = createServer();
-        proxy.start();
-        try {
-            stubNtlm(proxy, "/through-proxy", "Proxy-Authorization", "Proxy-Authenticate", 407);
-            HTTPSamplerBase sampler = newSampler(httpVersion);
-            sampler.setProxyHost("localhost");
-            sampler.setProxyPortInt(Integer.toString(proxy.port()));
-            sampler.setProxyUser("proxyuser");
-            sampler.setProxyPass("proxypass");
+        stubNtlm(server, "/through-proxy", "Proxy-Authorization", "Proxy-Authenticate", 407);
+        HTTPSamplerBase sampler = newSampler(httpVersion);
+        sampler.setProxyHost("localhost");
+        sampler.setProxyPortInt(Integer.toString(server.port()));
+        sampler.setProxyUser("proxyuser");
+        sampler.setProxyPass("proxypass");
 
-            // The target has to be another host than the proxy, as HttpClient keeps the state of an
-            // authentication per host, which the NTLM handshakes with the two would otherwise share
-            HTTPSampleResult result = sampler.sample(
-                    new URL("http://127.0.0.1:" + proxy.port() + "/through-proxy"), HTTPConstants.GET, false, 1);
+        // The target has to be another host than the proxy, as HttpClient keeps the state of an
+        // authentication per host, which the NTLM handshakes with the two would otherwise share
+        HTTPSampleResult result = sampler.sample(
+                new URL("http://127.0.0.1:" + server.port() + "/through-proxy"), HTTPConstants.GET, false, 1);
 
-            assertEquals("200", result.getResponseCode(), result::getResponseMessage);
-            byte[] authenticate = ntlmMessage(headerValues(proxy, "/through-proxy", "Proxy-Authorization"), 3);
-            assertEquals("proxyuser", securityBufferString(authenticate, 36), "user of the NTLM authenticate message");
-        } finally {
-            proxy.stop();
-        }
+        assertEquals("200", result.getResponseCode(), result::getResponseMessage);
+        byte[] authenticate = ntlmMessage(headerValues(server, "/through-proxy", "Proxy-Authorization"), 3);
+        assertEquals("proxyuser", securityBufferString(authenticate, 36), "user of the NTLM authenticate message");
     }
 
     /**
@@ -126,85 +141,67 @@ class TestHTTPHC5Authentication {
     @ParameterizedTest
     @ValueSource(strings = {"HTTP/1.1", "HTTP/2"})
     void answersADigestChallengeForAnEntryWithTheBasicMechanism(String httpVersion) throws Exception {
-        WireMockServer server = createServer();
-        server.start();
-        try {
-            server.stubFor(get(urlEqualTo("/digest")).atPriority(1)
-                    .withHeader(HTTPConstants.HEADER_AUTHORIZATION, matching("Digest .*username=\"user\".*"))
-                    .willReturn(aResponse().withStatus(200)));
-            server.stubFor(get(urlEqualTo("/digest")).atPriority(10)
-                    .willReturn(aResponse().withStatus(401).withHeader("WWW-Authenticate",
-                            "Digest realm=\"test\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\", qop=\"auth\"")));
-            AuthManager authManager = new AuthManager();
-            authManager.set(-1, server.url("/"), "user", "pass", "", "", AuthManager.Mechanism.BASIC);
-            HTTPSamplerBase sampler = newSampler(httpVersion);
-            sampler.setAuthManager(authManager);
+        server.stubFor(get(urlEqualTo("/digest")).atPriority(1)
+                .withHeader(HTTPConstants.HEADER_AUTHORIZATION, matching("Digest .*username=\"user\".*"))
+                .willReturn(aResponse().withStatus(200)));
+        server.stubFor(get(urlEqualTo("/digest")).atPriority(10)
+                .willReturn(aResponse().withStatus(401).withHeader("WWW-Authenticate",
+                        "Digest realm=\"test\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\", qop=\"auth\"")));
+        AuthManager authManager = new AuthManager();
+        authManager.set(-1, server.url("/"), "user", "pass", "", "", AuthManager.Mechanism.BASIC);
+        HTTPSamplerBase sampler = newSampler(httpVersion);
+        sampler.setAuthManager(authManager);
 
-            HTTPSampleResult result = sampler.sample(new URL(server.url("/digest")), HTTPConstants.GET, false, 1);
+        HTTPSampleResult result = sampler.sample(new URL(server.url("/digest")), HTTPConstants.GET, false, 1);
 
-            assertEquals("200", result.getResponseCode(), result::getResponseMessage);
-        } finally {
-            server.stop();
-        }
+        assertEquals("200", result.getResponseCode(), result::getResponseMessage);
     }
 
     /** The credentials of an entry with a realm only answer a challenge of that realm, as with HttpClient4. */
     @ParameterizedTest
     @CsvSource({"jmeter, 200", "other, 401"})
     void answersOnlyChallengesOfTheRealmOfTheEntry(String challengedRealm, String expectedCode) throws Exception {
-        WireMockServer server = createServer();
-        server.start();
-        try {
-            server.stubFor(get(urlEqualTo("/realm")).atPriority(1)
-                    .withHeader(HTTPConstants.HEADER_AUTHORIZATION, matching("Basic .*"))
-                    .willReturn(aResponse().withStatus(200)));
-            server.stubFor(get(urlEqualTo("/realm")).atPriority(10)
-                    .willReturn(aResponse().withStatus(401)
-                            .withHeader("WWW-Authenticate", "Basic realm=\"" + challengedRealm + "\"")));
-            AuthManager authManager = new AuthManager();
-            // DIGEST, as an entry with the BASIC mechanism sends its credentials before any challenge
-            authManager.set(-1, server.url("/"), "user", "pass", "", "jmeter", AuthManager.Mechanism.DIGEST);
-            HTTPSamplerBase sampler = newSampler("HTTP/1.1");
-            sampler.setAuthManager(authManager);
+        server.stubFor(get(urlEqualTo("/realm")).atPriority(1)
+                .withHeader(HTTPConstants.HEADER_AUTHORIZATION, matching("Basic .*"))
+                .willReturn(aResponse().withStatus(200)));
+        server.stubFor(get(urlEqualTo("/realm")).atPriority(10)
+                .willReturn(aResponse().withStatus(401)
+                        .withHeader("WWW-Authenticate", "Basic realm=\"" + challengedRealm + "\"")));
+        AuthManager authManager = new AuthManager();
+        // DIGEST, as an entry with the BASIC mechanism sends its credentials before any challenge
+        authManager.set(-1, server.url("/"), "user", "pass", "", "jmeter", AuthManager.Mechanism.DIGEST);
+        HTTPSamplerBase sampler = newSampler("HTTP/1.1");
+        sampler.setAuthManager(authManager);
 
-            HTTPSampleResult result = sampler.sample(new URL(server.url("/realm")), HTTPConstants.GET, false, 1);
+        HTTPSampleResult result = sampler.sample(new URL(server.url("/realm")), HTTPConstants.GET, false, 1);
 
-            assertEquals(expectedCode, result.getResponseCode(), result::getResponseMessage);
-        } finally {
-            server.stop();
-        }
+        assertEquals(expectedCode, result.getResponseCode(), result::getResponseMessage);
     }
 
     /** The pre-emptive Basic credentials are reported with the request, and accounted for in the sent bytes. */
     @Test
     void reportsThePreemptiveBasicCredentials() throws Exception {
-        WireMockServer server = createServer();
-        server.start();
-        try {
-            server.stubFor(get(urlEqualTo("/basic")).willReturn(aResponse().withStatus(200)));
-            URL url = new URL(server.url("/basic"));
-            HTTPSampleResult anonymous = newSampler("HTTP/1.1").sample(url, HTTPConstants.GET, false, 1);
-            AuthManager authManager = new AuthManager();
-            authManager.set(-1, server.url("/"), "user", "pass", "", "", AuthManager.Mechanism.BASIC);
-            HTTPSamplerBase sampler = newSampler("HTTP/1.1");
-            sampler.setAuthManager(authManager);
+        server.stubFor(get(urlEqualTo("/basic")).willReturn(aResponse().withStatus(200)));
+        URL url = new URL(server.url("/basic"));
+        HTTPSampleResult anonymous = newSampler("HTTP/1.1").sample(url, HTTPConstants.GET, false, 1);
+        AuthManager authManager = new AuthManager();
+        authManager.set(-1, server.url("/"), "user", "pass", "", "", AuthManager.Mechanism.BASIC);
+        HTTPSamplerBase sampler = newSampler("HTTP/1.1");
+        sampler.setAuthManager(authManager);
 
-            HTTPSampleResult authenticated = sampler.sample(url, HTTPConstants.GET, false, 1);
+        HTTPSampleResult authenticated = sampler.sample(url, HTTPConstants.GET, false, 1);
 
-            assertEquals("200", authenticated.getResponseCode());
-            assertEquals(List.of(basic("user", "pass")),
-                    server.findAll(anyRequestedFor(urlEqualTo("/basic"))).stream()
-                            .filter(request -> request.containsHeader(HTTPConstants.HEADER_AUTHORIZATION))
-                            .map(request -> request.getHeader(HTTPConstants.HEADER_AUTHORIZATION))
-                            .toList());
-            assertTrue(authenticated.getRequestHeaders().contains("Authorization: " + basic("user", "pass") + "\n"),
-                    authenticated::getRequestHeaders);
-            assertEquals(anonymous.getSentBytes()
-                            + HTTPMessageSizes.headerLength(HTTPConstants.HEADER_AUTHORIZATION, basic("user", "pass")),
-                    authenticated.getSentBytes());
-        } finally {
-            server.stop();
-        }
+        assertEquals("200", authenticated.getResponseCode());
+        assertEquals(List.of(basic("user", "pass")),
+                server.findAll(anyRequestedFor(urlEqualTo("/basic"))).stream()
+                        .filter(request -> request.containsHeader(HTTPConstants.HEADER_AUTHORIZATION))
+                        .map(request -> request.getHeader(HTTPConstants.HEADER_AUTHORIZATION))
+                        .toList());
+        assertTrue(authenticated.getRequestHeaders().contains("Authorization: " + basic("user", "pass") + "\n"),
+                authenticated::getRequestHeaders);
+        assertEquals(anonymous.getSentBytes()
+                        + HTTPMessageSizes.headerLength(HTTPConstants.HEADER_AUTHORIZATION, basic("user", "pass")),
+                authenticated.getSentBytes());
     }
 
     /**
@@ -276,13 +273,5 @@ class TestHTTPHC5Authentication {
         HTTPSamplerBase sampler = HTTPSamplerFactory.newInstance("HttpClient5");
         sampler.setHttpVersion(httpVersion);
         return sampler;
-    }
-
-    /**
-     * The request journal is bounded, so that an authentication that does not end fails the test on its
-     * timeout, rather than filling the heap with the requests it sends.
-     */
-    private static WireMockServer createServer() {
-        return new WireMockServer(WireMockConfiguration.wireMockConfig().dynamicPort().maxRequestJournalEntries(100));
     }
 }

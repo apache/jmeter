@@ -28,30 +28,76 @@ import java.awt.Frame;
 import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
 import java.awt.event.ComponentEvent;
+import java.util.HashMap;
 import java.util.List;
-import java.util.UUID;
-import java.util.prefs.BackingStoreException;
+import java.util.Map;
+import java.util.prefs.AbstractPreferences;
 import java.util.prefs.Preferences;
 
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 public class MainFrameStateTest {
 
+    private static final class InMemoryPreferences extends AbstractPreferences {
+        private final Map<String, String> values = new HashMap<>();
+
+        InMemoryPreferences() {
+            super(null, "");
+        }
+
+        @Override
+        protected void putSpi(String key, String value) {
+            values.put(key, value);
+        }
+
+        @Override
+        protected String getSpi(String key) {
+            return values.get(key);
+        }
+
+        @Override
+        protected void removeSpi(String key) {
+            values.remove(key);
+        }
+
+        @Override
+        protected void removeNodeSpi() {
+            values.clear();
+        }
+
+        @Override
+        protected String[] keysSpi() {
+            return values.keySet().toArray(new String[0]);
+        }
+
+        @Override
+        protected String[] childrenNamesSpi() {
+            return new String[0];
+        }
+
+        @Override
+        protected AbstractPreferences childSpi(String name) {
+            return new InMemoryPreferences();
+        }
+
+        @Override
+        protected void syncSpi() {
+        }
+
+        @Override
+        protected void flushSpi() {
+        }
+    }
+
     private Preferences prefs;
 
     @BeforeEach
     public void setUp() {
-        prefs = Preferences.userRoot().node("/org/apache/jmeter/test/mainframestate-" + UUID.randomUUID());
-    }
-
-    @AfterEach
-    public void tearDown() throws BackingStoreException {
-        prefs.removeNode();
+        prefs = new InMemoryPreferences();
     }
 
     @Test

@@ -17,8 +17,6 @@
 
 package org.apache.jmeter.testelement
 
-import io.mockk.mockk
-import io.mockk.spyk
 import org.apache.jmeter.testelement.property.CollectionProperty
 import org.apache.jmeter.testelement.property.TestElementProperty
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -27,6 +25,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class AbstractTestElementTest {
+    private class DummyTestElement : AbstractTestElement()
+
     @Test
     fun `clone can remove properties`() {
         class ElementWithDefaultComment : AbstractTestElement() {
@@ -59,9 +59,9 @@ class AbstractTestElementTest {
 
     @Test
     fun `set outer properties as temporary when using a TestElementProperty`() {
-        val sut = spyk<AbstractTestElement>()
-        val outerElement = mockk<TestElement>(relaxed = true)
-        val innerElement = mockk<TestElement>(relaxed = true)
+        val sut = DummyTestElement()
+        val outerElement = DummyTestElement()
+        val innerElement = DummyTestElement()
         val outerProp = TestElementProperty("outerProp", outerElement)
         val innerProp = TestElementProperty("innerProp", innerElement)
         outerProp.addProperty(innerProp)
@@ -78,7 +78,7 @@ class AbstractTestElementTest {
 
     @Test
     fun `set all properties as temporary when using a MultiProperty`() {
-        val sut = spyk<AbstractTestElement>()
+        val sut = DummyTestElement()
         val outerProp = CollectionProperty()
         val innerProp = CollectionProperty()
 

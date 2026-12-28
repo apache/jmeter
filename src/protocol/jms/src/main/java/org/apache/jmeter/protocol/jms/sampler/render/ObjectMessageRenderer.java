@@ -36,6 +36,10 @@ import com.thoughtworks.xstream.XStream;
 
 class ObjectMessageRenderer implements MessageRenderer<Serializable> {
 
+    private static final class XStreamHolder {
+        private static final XStream INSTANCE = JMeterUtils.createXStream();
+    }
+
     TextMessageRenderer delegate;
 
     public ObjectMessageRenderer(TextMessageRenderer delegate) {
@@ -66,8 +70,7 @@ class ObjectMessageRenderer implements MessageRenderer<Serializable> {
     public Serializable getValueFromText(final String xmlMessage) {
       Serializable readObject = null;
       try {
-          XStream xstream = JMeterUtils.createXStream();
-          readObject = (Serializable) xstream.fromXML(xmlMessage, readObject);
+          readObject = (Serializable) XStreamHolder.INSTANCE.fromXML(xmlMessage, readObject);
       } catch (Exception e) {
           throw new IllegalStateException("Unable to load object instance from text", e);
       }
@@ -85,7 +88,7 @@ class ObjectMessageRenderer implements MessageRenderer<Serializable> {
             encoding = findEncoding(filename);
         }
         String stringValue = delegate.getValueFromFile(filename, encoding, hasVariable, cache);
-        return (Serializable) JMeterUtils.createXStream().fromXML(stringValue);
+        return (Serializable) XStreamHolder.INSTANCE.fromXML(stringValue);
     }
 
     /** Try to determine encoding based on XML prolog, if none <code>null</code> is returned. **/
@@ -101,6 +104,6 @@ class ObjectMessageRenderer implements MessageRenderer<Serializable> {
     }
 
     protected Serializable getContent(String filename) {
-        return (Serializable) JMeterUtils.createXStream().fromXML(new File(filename));
+        return (Serializable) XStreamHolder.INSTANCE.fromXML(new File(filename));
     }
 }

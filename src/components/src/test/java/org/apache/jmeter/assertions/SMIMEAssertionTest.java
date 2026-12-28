@@ -29,9 +29,9 @@ import javax.mail.Session;
 import javax.mail.internet.MimeMessage;
 
 import org.apache.jmeter.samplers.SampleResult;
-import org.apache.jorphan.test.JMeterSerialTest;
-import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 /**
  * Tests for the SMIMEAssertion.
@@ -90,15 +90,16 @@ import org.junit.jupiter.api.Test;
  * If a new signed email is generated, the signer key and certificate will
  * change, and thus the tests will have to be changed as well (serial number!).
  */
-public class SMIMEAssertionTest implements JMeterSerialTest {
+@ResourceLock("Security.BouncyCastle")
+public class SMIMEAssertionTest {
 
-    private MimeMessage msg;
-    private SampleResult parent;
+    private static MimeMessage msg;
+    private static SampleResult parent;
 
-    @BeforeEach
-    public void setUp() throws MessagingException, IOException {
+    @BeforeAll
+    public static void setUp() throws MessagingException, IOException {
         Session mailSession = Session.getDefaultInstance(new Properties());
-        msg = new MimeMessage(mailSession, this.getClass().getResourceAsStream(
+        msg = new MimeMessage(mailSession, SMIMEAssertionTest.class.getResourceAsStream(
                 "signed_email.eml"));
         parent = new SampleResult();
         parent.sampleStart();
@@ -175,7 +176,7 @@ public class SMIMEAssertionTest implements JMeterSerialTest {
         assertFalse(result.isFailure(), "Result should not fail: " + result.getFailureMessage());
     }
 
-    private SampleResult createChildSample() throws MessagingException,
+    private static SampleResult createChildSample() throws MessagingException,
             IOException {
         SampleResult child = new SampleResult();
         child.setSampleLabel("Message " + msg.getMessageNumber());

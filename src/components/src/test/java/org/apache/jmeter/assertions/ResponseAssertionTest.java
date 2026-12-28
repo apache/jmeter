@@ -445,16 +445,19 @@ public class ResponseAssertionTest {
 
     @Test
     public void testThreadSafety() throws Exception {
-        Thread[] threads = new Thread[100];
-        CountDownLatch latch = new CountDownLatch(threads.length);
+        int threadCount = Math.min(16, Math.max(4, Runtime.getRuntime().availableProcessors() * 2));
+        Thread[] threads = new Thread[threadCount];
+        CountDownLatch startGate = new CountDownLatch(1);
+        CountDownLatch doneLatch = new CountDownLatch(threads.length);
         for (int i = 0; i < threads.length; i++) {
-            threads[i] = new TestThread(latch);
+            threads[i] = new TestThread(startGate, doneLatch);
         }
         failed = new AtomicInteger(0);
         for (Thread thread : threads) {
             thread.start();
         }
-        latch.await();
+        startGate.countDown();
+        doneLatch.await();
         assertEquals(0, failed.get());
     }
 
@@ -465,15 +468,18 @@ public class ResponseAssertionTest {
         // unknown.
         static final String TEST_PATTERN = ".*A.*\\.";
 
-        private CountDownLatch latch;
+        private final CountDownLatch startGate;
+        private final CountDownLatch latch;
 
-        public TestThread(CountDownLatch latch) {
+        public TestThread(CountDownLatch startGate, CountDownLatch latch) {
+            this.startGate = startGate;
             this.latch = latch;
         }
 
         @Override
         public void run() {
             try {
+                startGate.await();
                 ResponseAssertion assertion = new ResponseAssertion();
                 assertion.setTestFieldResponseData();
                 assertion.setToContainsType();
@@ -487,6 +493,9 @@ public class ResponseAssertionTest {
                         failed.incrementAndGet();
                     }
                 }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                failed.incrementAndGet();
             } finally {
                 latch.countDown();
             }

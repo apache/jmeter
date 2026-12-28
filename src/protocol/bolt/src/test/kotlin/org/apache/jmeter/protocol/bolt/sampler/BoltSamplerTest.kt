@@ -17,12 +17,10 @@
 
 package org.apache.jmeter.protocol.bolt.sampler
 
-import io.mockk.every
-import io.mockk.justRun
-import io.mockk.mockk
 import org.apache.jmeter.protocol.bolt.config.BoltConnectionElement
 import org.apache.jmeter.samplers.Entry
 import org.apache.jmeter.samplers.SampleResult
+import org.apache.jmeter.test.proxy
 import org.apache.jmeter.threads.JMeterContextService
 import org.apache.jmeter.threads.JMeterVariables
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -34,6 +32,7 @@ import org.neo4j.driver.Driver
 import org.neo4j.driver.Record
 import org.neo4j.driver.Result
 import org.neo4j.driver.Session
+import org.neo4j.driver.TransactionConfig
 import org.neo4j.driver.exceptions.ClientException
 import org.neo4j.driver.summary.ResultSummary
 import org.neo4j.driver.summary.SummaryCounters
@@ -41,17 +40,34 @@ import org.neo4j.driver.summary.SummaryCounters
 class BoltSamplerTest {
     lateinit var sampler: BoltSampler
     lateinit var entry: Entry
-    lateinit var session: Session
+    private var runHandler: (String, Map<*, *>, TransactionConfig) -> Result = { _, _, _ ->
+        error("Unexpected session.run call")
+    }
+    private var sessionClosed = false
 
     @BeforeEach
     fun setup() {
         sampler = BoltSampler()
         entry = Entry()
-        session = mockk<Session> {
-            justRun { close() }
+        sessionClosed = false
+        val session = proxy<Session> { method, args ->
+            when (method.name) {
+                "close" -> {
+                    sessionClosed = true
+                    null
+                }
+                "run" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    runHandler(args[0] as String, args[1] as Map<*, *>, args[2] as TransactionConfig)
+                }
+                else -> throw UnsupportedOperationException("Unexpected Session.${method.name}")
+            }
         }
-        val driver = mockk<Driver> {
-            every { session(any()) } returns session
+        val driver = proxy<Driver> { method, _ ->
+            when (method.name) {
+                "session" -> session
+                else -> throw UnsupportedOperationException("Unexpected Driver.${method.name}")
+            }
         }
         val boltConfig = BoltConnectionElement()
         val variables = JMeterVariables()
@@ -64,12 +80,15 @@ class BoltSamplerTest {
     @Test
     fun `should execute return success on successful query`() {
         sampler.cypher = "MATCH x"
-        every {
-            session.run("MATCH x", mapOf(), any())
-        } returns getEmptyQueryResult()
+        runHandler = { query, params, _ ->
+            assertEquals("MATCH x", query)
+            assertEquals(emptyMap<Any, Any>(), params)
+            getEmptyQueryResult()
+        }
         val response = sampler.sample(entry)
 
         assertSuccessResult(response, "Records: Skipped")
+        assertTrue(sessionClosed, "Session should be closed after query")
     }
 
     private fun assertSuccessResult(response: SampleResult, responseDataTail: String) {
@@ -117,9 +136,11 @@ class BoltSamplerTest {
     @Test
     fun `should not display results by default`() {
         sampler.cypher = "MATCH x"
-        every {
-            session.run("MATCH x", mapOf(), any())
-        } returns getPopulatedQueryResult()
+        runHandler = { query, params, _ ->
+            assertEquals("MATCH x", query)
+            assertEquals(emptyMap<Any, Any>(), params)
+            getPopulatedQueryResult()
+        }
         val response = sampler.sample(entry)
 
         assertSuccessResult(response, "Records: Skipped")
@@ -129,17 +150,19 @@ class BoltSamplerTest {
     fun `should display results if asked`() {
         sampler.cypher = "MATCH x"
         sampler.isRecordQueryResults = true
-        every {
-            session.run("MATCH x", mapOf(), any())
-        } returns getPopulatedQueryResult()
+        runHandler = { query, params, _ ->
+            assertEquals("MATCH x", query)
+            assertEquals(emptyMap<Any, Any>(), params)
+            getPopulatedQueryResult()
+        }
         val response = sampler.sample(entry)
-        assertSuccessResult(response, "Mock for type 'Record'")
+        assertSuccessResult(response, "Record[row]")
     }
 
     @Test
     fun `should return error on failed query`() {
         sampler.cypher = "MATCH x"
-        every { session.run("MATCH x", mapOf(), any()) } throws RuntimeException("a message")
+        runHandler = { _, _, _ -> throw RuntimeException("a message") }
         val response = sampler.sample(entry)
 
         assertFailureResult(response, "500", "a message", samplerStarted = true)
@@ -157,7 +180,7 @@ class BoltSamplerTest {
     @Test
     fun `should return db error code`() {
         sampler.cypher = "MATCH x"
-        every { session.run("MATCH x", mapOf(), any()) } throws ClientException("a code", "a message")
+        runHandler = { _, _, _ -> throw ClientException("a code", "a message") }
         val response = sampler.sample(entry)
         assertEquals("a code", response.responseCode)
     }
@@ -166,28 +189,50 @@ class BoltSamplerTest {
     fun `should ignore invalid timeout values`() {
         sampler.cypher = "MATCH x"
         sampler.txTimeout = -1
-        every { session.run("MATCH x", mapOf(), any()) } returns getEmptyQueryResult()
+        runHandler = { _, _, _ -> getEmptyQueryResult() }
         val response = sampler.sample(entry)
         assertSuccessResult(response, "Records: Skipped")
     }
 
-    private fun getEmptyQueryResult() =
-        mockk<Result> {
-            every { consume() } returns mockk<ResultSummary> {
-                every { counters() } returns mockk<SummaryCounters>(relaxed = true)
+    private fun getEmptyQueryResult(): Result = fakeResult(emptyList())
+
+    private fun getPopulatedQueryResult(): Result =
+        fakeResult(
+            listOf(
+                fakeRecord("Record[row]"),
+                fakeRecord("Record[row]"),
+                fakeRecord("Record[row]"),
+            )
+        )
+
+    private fun fakeResult(records: List<Record>): Result {
+        val counters = proxy<SummaryCounters> { method, _ ->
+            when (method.returnType) {
+                Boolean::class.javaPrimitiveType -> false
+                Int::class.javaPrimitiveType -> 0
+                else -> null
             }
         }
-
-    @Suppress("LABEL_NAME_CLASH")
-    private fun getPopulatedQueryResult() =
-        mockk<Result> {
-            every { consume() } returns mockk<ResultSummary> {
-                every { counters() } returns mockk<SummaryCounters>(relaxed = true)
+        val summary = proxy<ResultSummary> { method, _ ->
+            when (method.name) {
+                "counters" -> counters
+                else -> throw UnsupportedOperationException("Unexpected ResultSummary.${method.name}")
             }
-            every { list() } returns listOf(
-                mockk<Record> { every { this@mockk.toString() } returns "Mock for type 'Record'" },
-                mockk<Record> { every { this@mockk.toString() } returns "Mock for type 'Record'" },
-                mockk<Record> { every { this@mockk.toString() } returns "Mock for type 'Record'" },
-            )
+        }
+        return proxy<Result> { method, _ ->
+            when (method.name) {
+                "consume" -> summary
+                "list" -> records
+                else -> throw UnsupportedOperationException("Unexpected Result.${method.name}")
+            }
+        }
+    }
+
+    private fun fakeRecord(text: String): Record =
+        proxy<Record> { method, _ ->
+            when (method.name) {
+                "toString" -> text
+                else -> throw UnsupportedOperationException("Unexpected Record.${method.name}")
+            }
         }
 }

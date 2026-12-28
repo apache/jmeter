@@ -25,5 +25,4 @@ dependencies {
     implementation("org.apache.commons:commons-dbcp2")
 
     testImplementation(testFixtures(projects.src.core))
-    testImplementation("io.mockk:mockk")
 }

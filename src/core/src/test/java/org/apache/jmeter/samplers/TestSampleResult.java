@@ -17,87 +17,108 @@
 
 package org.apache.jmeter.samplers;
 
+import java.util.concurrent.atomic.AtomicLong;
+
 import org.apache.jmeter.assertions.AssertionResult;
 import org.apache.jmeter.junit.JMeterTestCase;
 import org.apache.jmeter.testelement.TestPlan;
 import org.apache.jmeter.util.Calculator;
 import org.apache.jmeter.util.LogRecordingDelegatingLogger;
 import org.apache.jorphan.test.JMeterSerialTest;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.slf4j.Logger;
 
 class TestSampleResult implements JMeterSerialTest {
 
-    @Test
-    void testElapsedTrue() throws Exception {
-        SampleResult res = new SampleResult(true);
+    private static final class FakeClockSampleResult extends SampleResult {
+        private static final long serialVersionUID = 1L;
+        private final AtomicLong clockMillis;
 
-        // Check sample increments OK
-        res.sampleStart();
-        Thread.sleep(110); // Needs to be greater than the minimum to allow for boundary errors
-        res.sampleEnd();
-        long time = res.getTime();
-        if (time < 100) {
-            Assertions.fail("Sample time should be >=100, actual " + time);
+        FakeClockSampleResult(boolean nanoTime, AtomicLong clockMillis) {
+            super(nanoTime);
+            this.clockMillis = clockMillis;
+        }
+
+        FakeClockSampleResult(boolean nanoTime, long nanoThreadSleep, AtomicLong clockMillis) {
+            super(nanoTime, nanoThreadSleep);
+            this.clockMillis = clockMillis;
+        }
+
+        @Override
+        long initOffset() {
+            return useNanoTime ? 0L : Long.MIN_VALUE;
+        }
+
+        @Override
+        public long currentTimeInMillis() {
+            return clockMillis.get();
+        }
+    }
+
+    private Logger originalLogger;
+
+    @AfterEach
+    void restoreLogger() {
+        if (originalLogger != null) {
+            SampleResult.log = originalLogger;
+            originalLogger = null;
         }
     }
 
     @Test
-    void testElapsedFalse() throws Exception {
-        SampleResult res = new SampleResult(false);
+    void testElapsedTrue() {
+        AtomicLong clock = new AtomicLong(1_000_000L);
+        SampleResult res = new FakeClockSampleResult(true, clock);
 
-        // Check sample increments OK
         res.sampleStart();
-        Thread.sleep(110); // Needs to be greater than the minimum to allow for boundary errors
+        clock.addAndGet(110);
         res.sampleEnd();
-        long time = res.getTime();
-        if (time < 100) {
-            Assertions.fail("Sample time should be >=100, actual " + time);
-        }
+        Assertions.assertEquals(110, res.getTime(), "Sample elapsed time");
     }
 
     @Test
-    void testPauseFalse() throws Exception {
-        SampleResult res = new SampleResult(false);
-        // Check sample increments OK
+    void testElapsedFalse() {
+        AtomicLong clock = new AtomicLong(1_000_000L);
+        SampleResult res = new FakeClockSampleResult(false, clock);
+
         res.sampleStart();
-        long totalSampleTime = sleep(100); // accumulate the time spent 'sampling'
+        clock.addAndGet(110);
+        res.sampleEnd();
+        Assertions.assertEquals(110, res.getTime(), "Sample elapsed time");
+    }
+
+    @Test
+    void testPauseFalse() {
+        AtomicLong clock = new AtomicLong(1_000_000L);
+        SampleResult res = new FakeClockSampleResult(false, clock);
+        res.sampleStart();
+        clock.addAndGet(100);
         res.samplePause();
 
-        Thread.sleep(200); // This should be ignored
+        clock.addAndGet(200); // This should be ignored
 
-        // Re-increment
         res.sampleResume();
-        totalSampleTime += sleep(100);
+        clock.addAndGet(100);
         res.sampleEnd();
-        long sampleTime = res.getTime();
-        assertAlmostEquals(totalSampleTime, sampleTime, 50, "Accumulated sample time");
+        Assertions.assertEquals(200, res.getTime(), "Accumulated sample time");
     }
 
-    private static void assertAlmostEquals(long expected, long actual, long delta, String message) {
-        long actualDelta = Math.abs(expected - actual);
-        if (actualDelta > delta) {
-            Assertions.fail(() -> message + ", expected " + expected
-                    + " within delta of " + delta + ", but got " + actual
-                    + " which results in actual delta of " + actualDelta);
-        }
-    }
     @Test
-    void testPauseTrue() throws Exception {
-        SampleResult res = new SampleResult(true);
-        // Check sample increments OK
+    void testPauseTrue() {
+        AtomicLong clock = new AtomicLong(1_000_000L);
+        SampleResult res = new FakeClockSampleResult(true, clock);
         res.sampleStart();
-        long totalSampleTime = sleep(100); // accumulate the time spent 'sampling'
+        clock.addAndGet(100);
         res.samplePause();
 
-        Thread.sleep(200); // this should be ignored
+        clock.addAndGet(200); // this should be ignored
 
-        // Re-increment
         res.sampleResume();
-        totalSampleTime += sleep(100);
+        clock.addAndGet(100);
         res.sampleEnd();
-        long sampleTime = res.getTime();
-        assertAlmostEquals(totalSampleTime, sampleTime, 50, "Accumulated sample time");
+        Assertions.assertEquals(200, res.getTime(), "Accumulated sample time");
     }
 
     private LogRecordingDelegatingLogger recordLogger;
@@ -106,6 +127,7 @@ class TestSampleResult implements JMeterSerialTest {
         if (SampleResult.log instanceof LogRecordingDelegatingLogger logRecordingDelegatingLogger) {
             recordLogger = logRecordingDelegatingLogger;
         } else {
+            originalLogger = SampleResult.log;
             recordLogger = new LogRecordingDelegatingLogger(SampleResult.log);
             SampleResult.log = recordLogger;
         }
@@ -198,13 +220,14 @@ class TestSampleResult implements JMeterSerialTest {
         testSubResults(nanoTime, 0L, pause); // Don't use nanoThread
     }
 
-    private static void testSubResults(boolean nanoTime, long nanoThreadSleep, long pause) throws Exception {
+    private static void testSubResults(boolean nanoTime, long nanoThreadSleep, long pause) {
         // This test tries to emulate a http sample, with two
         // subsamples, representing images that are downloaded for the
         // page representing the first sample.
+        AtomicLong clock = new AtomicLong(1_000_000L);
 
         // Sample that will get two sub results, simulates a web page load
-        SampleResult parent = new SampleResult(nanoTime, nanoThreadSleep);
+        SampleResult parent = new FakeClockSampleResult(nanoTime, nanoThreadSleep, clock);
 
         JMeterTestCase.assertPrimitiveEquals(nanoTime, parent.useNanoTime);
         Assertions.assertEquals(nanoThreadSleep, parent.nanoThreadSleep);
@@ -212,7 +235,7 @@ class TestSampleResult implements JMeterSerialTest {
         long beginTest = parent.currentTimeInMillis();
 
         parent.sampleStart();
-        Thread.sleep(100);
+        clock.addAndGet(100);
         parent.setBytes(300L);
         parent.setSampleLabel("Parent Sample");
         parent.setSuccessful(true);
@@ -220,9 +243,9 @@ class TestSampleResult implements JMeterSerialTest {
         long parentElapsed = parent.getTime();
 
         // Sample with no sub results, simulates an image download
-        SampleResult child1 = new SampleResult(nanoTime);
+        SampleResult child1 = new FakeClockSampleResult(nanoTime, clock);
         child1.sampleStart();
-        Thread.sleep(100);
+        clock.addAndGet(100);
         child1.setBytes(100L);
         child1.setSampleLabel("Child1 Sample");
         child1.setSuccessful(true);
@@ -238,14 +261,14 @@ class TestSampleResult implements JMeterSerialTest {
         long actualPause = 0;
         if (pause > 0) {
             long t1 = parent.currentTimeInMillis();
-            Thread.sleep(pause);
+            clock.addAndGet(pause);
             actualPause = parent.currentTimeInMillis() - t1;
         }
 
         // Sample with no sub results, simulates an image download
-        SampleResult child2 = new SampleResult(nanoTime);
+        SampleResult child2 = new FakeClockSampleResult(nanoTime, clock);
         child2.sampleStart();
-        Thread.sleep(100);
+        clock.addAndGet(100);
         child2.setBytes(200L);
         child2.setSampleLabel("Child2 Sample");
         child2.setSuccessful(true);
@@ -272,28 +295,10 @@ class TestSampleResult implements JMeterSerialTest {
 
         long sumSamplesTimes = parentElapsed + child1Elapsed + actualPause + child2Elapsed;
 
-        /*
-         * Parent elapsed total should be no smaller than the sum of the individual samples.
-         * It may be greater by the timer granularity.
-         */
-
-        long diff = parentElapsedTotal - sumSamplesTimes;
-        // Allows for scheduling delays on a busy machine, while staying well below the 100 ms
-        // sleeps, so a sample or pause counted twice or not at all is still detected
-        long maxDiff = 50;
-        if (diff < 0 || diff > maxDiff) {
-            Assertions.fail("ParentElapsed: " + parentElapsedTotal + " - " + " sum(samples): " + sumSamplesTimes
-                    + " => " + diff + " not in [0," + maxDiff + "]; nanotime=" + nanoTime);
-        }
-
-        // The overall time to run the test must be no less than,
-        // and may be greater (but not much greater) than the parent elapsed time
-
-        diff = overallTime - parentElapsedTotal;
-        if (diff < 0 || diff > maxDiff) {
-            Assertions.fail("TestElapsed: " + overallTime + " - " + " ParentElapsed: " + parentElapsedTotal
-                    + " => " + diff + " not in [0," + maxDiff + "]; nanotime=" + nanoTime);
-        }
+        Assertions.assertEquals(sumSamplesTimes, parentElapsedTotal,
+                "ParentElapsed should equal sum(samples); nanotime=" + nanoTime);
+        Assertions.assertEquals(parentElapsedTotal, overallTime,
+                "TestElapsed should equal ParentElapsed; nanotime=" + nanoTime);
 
         // Check that calculator gets the correct statistics from the sample
         Calculator calculator = new Calculator();
@@ -456,14 +461,6 @@ class TestSampleResult implements JMeterSerialTest {
                 "only an empty message, so there is no failure message");
         res.addAssertionResult(new AssertionResult("failed").setResultForFailure("error"));
         Assertions.assertEquals("error", res.getFirstAssertionFailureMessage());
-    }
-
-    // sleep and return how long we actually slept
-    // may be rather longer if the system is busy
-    private static long sleep(long ms) throws InterruptedException {
-        long start = System.currentTimeMillis();
-        Thread.sleep(ms);
-        return System.currentTimeMillis() - start;
     }
 
     @Test

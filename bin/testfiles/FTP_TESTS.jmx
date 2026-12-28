@@ -26,7 +26,7 @@
           </elementProp>
           <elementProp name="port" elementType="Argument">
             <stringProp name="Argument.name">port</stringProp>
-            <stringProp name="Argument.value">2222</stringProp>
+            <stringProp name="Argument.value">${__P(ftp.port,2222)}</stringProp>
             <stringProp name="Argument.metadata">=</stringProp>
           </elementProp>
           <elementProp name="passivePort" elementType="Argument">
@@ -39,7 +39,7 @@
       <hashTree/>
       <ConfigTestElement guiclass="FtpConfigGui" testclass="ConfigTestElement" testname="FTP Request Defaults" enabled="true">
         <stringProp name="FTPSampler.server">localhost</stringProp>
-        <stringProp name="FTPSampler.port">2222</stringProp>
+        <stringProp name="FTPSampler.port">${port}</stringProp>
         <stringProp name="FTPSampler.filename"></stringProp>
         <stringProp name="FTPSampler.localfilename"></stringProp>
         <stringProp name="FTPSampler.inputdata"></stringProp>
@@ -125,8 +125,8 @@ props.put(&quot;FTP_SERVER&quot;, server);
         </TestAction>
         <hashTree>
           <UniformRandomTimer guiclass="UniformRandomTimerGui" testclass="UniformRandomTimer" testname="Pause" enabled="true">
-            <stringProp name="ConstantTimer.delay">1000</stringProp>
-            <stringProp name="RandomTimer.range">100</stringProp>
+            <stringProp name="ConstantTimer.delay">10</stringProp>
+            <stringProp name="RandomTimer.range">10</stringProp>
           </UniformRandomTimer>
           <hashTree/>
         </hashTree>

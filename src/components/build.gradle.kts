@@ -79,9 +79,7 @@ dependencies {
     testRuntimeOnly("org.bouncycastle:bcpkix-jdk18on")
     testRuntimeOnly("org.bouncycastle:bcprov-jdk18on")
     testImplementation("nl.jqno.equalsverifier:equalsverifier")
-    testImplementation(testFixtures(projects.src.testkitWiremock))
     testFixturesImplementation(testFixtures(projects.src.core))
-    testImplementation("io.mockk:mockk")
 }
 
 if (!buildParameters.enableJavaFx) {

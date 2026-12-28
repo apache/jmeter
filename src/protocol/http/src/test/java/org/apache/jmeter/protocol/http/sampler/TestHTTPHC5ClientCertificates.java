@@ -38,8 +38,10 @@ import org.apache.jmeter.threads.JMeterContextService;
 import org.apache.jmeter.threads.JMeterVariables;
 import org.apache.jmeter.util.SSLManager;
 import org.apache.jorphan.exec.KeyToolUtils;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Isolated;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -64,15 +66,37 @@ class TestHTTPHC5ClientCertificates {
     private static final List<String> KEY_STORE_PROPERTIES = List.of(SSLManager.JAVAX_NET_SSL_KEY_STORE,
             "javax.net.ssl.keyStorePassword", "javax.net.ssl.keyStoreType");
 
-    private final Map<String, String> savedProperties = new HashMap<>();
+    private static final Map<String, String> savedProperties = new HashMap<>();
+
+    private static WireMockServer server;
 
     @BeforeAll
-    static void requireKeytool() {
+    static void startServer(@TempDir Path dir) throws Exception {
         assumeTrue(KeyToolUtils.haveKeytool(), "keytool is needed to create the client certificates");
+        Path keyStore = dir.resolve("client.p12");
+        KeyToolUtils.genkeypair(keyStore.toFile(), "first", PASSWORD, 30, "cn=first", null);
+        KeyToolUtils.genkeypair(keyStore.toFile(), "second", PASSWORD, 30, "cn=second", null);
+        Path trustStore = trustOnly(keyStore, "second", dir.resolve("server-trust.p12"));
+        useJMeterKeyStore(keyStore);
+
+        server = new WireMockServer(WireMockConfiguration.wireMockConfig()
+                .httpDisabled(true)
+                .dynamicHttpsPort()
+                .http2TlsDisabled(false)
+                .needClientAuth(true)
+                .trustStorePath(trustStore.toString())
+                .trustStorePassword(PASSWORD)
+                .trustStoreType("PKCS12"));
+        server.start();
+        server.stubFor(get(urlEqualTo("/mtls")).willReturn(aResponse().withStatus(200)));
     }
 
-    @AfterEach
-    void restoreKeyStore() {
+    @AfterAll
+    static void stopServerAndRestoreKeyStore() {
+        if (server != null) {
+            server.stop();
+            server = null;
+        }
         HTTPHC5Impl.closeClientsOfCurrentThread();
         savedProperties.forEach((name, value) -> {
             if (value == null) {
@@ -81,7 +105,20 @@ class TestHTTPHC5ClientCertificates {
                 System.setProperty(name, value);
             }
         });
+        savedProperties.clear();
         SSLManager.reset();
+    }
+
+    @BeforeEach
+    void selectSecondCertificate() {
+        JMeterVariables variables = new JMeterVariables();
+        variables.put(ALIAS_VARIABLE, "second");
+        JMeterContextService.getContext().setVariables(variables);
+    }
+
+    @AfterEach
+    void closeClients() {
+        HTTPHC5Impl.closeClientsOfCurrentThread();
         JMeterContextService.getContext().setVariables(null);
     }
 
@@ -92,44 +129,21 @@ class TestHTTPHC5ClientCertificates {
      */
     @ParameterizedTest
     @ValueSource(strings = {"HTTP/1.1", "HTTP/2", "HTTP/2 Strict"})
-    void presentsTheClientCertificateSelectedByTheAliasVariable(String httpVersion, @TempDir Path dir)
-            throws Exception {
-        Path keyStore = dir.resolve("client.p12");
-        KeyToolUtils.genkeypair(keyStore.toFile(), "first", PASSWORD, 30, "cn=first", null);
-        KeyToolUtils.genkeypair(keyStore.toFile(), "second", PASSWORD, 30, "cn=second", null);
-        Path trustStore = trustOnly(keyStore, "second", dir.resolve("server-trust.p12"));
-        useJMeterKeyStore(keyStore);
-        JMeterVariables variables = new JMeterVariables();
-        variables.put(ALIAS_VARIABLE, "second");
-        JMeterContextService.getContext().setVariables(variables);
+    void presentsTheClientCertificateSelectedByTheAliasVariable(String httpVersion) throws Exception {
+        HTTPSamplerBase sampler = HTTPSamplerFactory.newInstance("HttpClient5");
+        sampler.setHttpVersion(httpVersion);
 
-        WireMockServer server = new WireMockServer(WireMockConfiguration.wireMockConfig()
-                .httpDisabled(true)
-                .dynamicHttpsPort()
-                .http2TlsDisabled(false)
-                .needClientAuth(true)
-                .trustStorePath(trustStore.toString())
-                .trustStorePassword(PASSWORD)
-                .trustStoreType("PKCS12"));
-        server.start();
-        try {
-            server.stubFor(get(urlEqualTo("/mtls")).willReturn(aResponse().withStatus(200)));
-            HTTPSamplerBase sampler = HTTPSamplerFactory.newInstance("HttpClient5");
-            sampler.setHttpVersion(httpVersion);
+        HTTPSampleResult result = sampler.sample(
+                new URL("https://localhost:" + server.httpsPort() + "/mtls"), HTTPConstants.GET, false, 1);
 
-            HTTPSampleResult result = sampler.sample(
-                    new URL("https://localhost:" + server.httpsPort() + "/mtls"), HTTPConstants.GET, false, 1);
-
-            assertEquals("200", result.getResponseCode(),
-                    () -> result.getResponseMessage() + "\n" + result.getResponseDataAsString());
-            String expectedProtocol = httpVersion.startsWith("HTTP/2") ? "HTTP/2" : "HTTP/1.1";
-            assertEquals(expectedProtocol, result.getResponseHeaders().substring(0, expectedProtocol.length()));
-        } finally {
-            server.stop();
-        }
+        assertEquals("200", result.getResponseCode(),
+                () -> result.getResponseMessage() + "\n" + result.getResponseDataAsString());
+        String expectedProtocol = httpVersion.startsWith("HTTP/2") ? "HTTP/2" : "HTTP/1.1";
+        assertEquals(expectedProtocol, result.getResponseHeaders().substring(0, expectedProtocol.length()));
     }
 
-    private void useJMeterKeyStore(Path keyStore) {
+    private static void useJMeterKeyStore(Path keyStore) {
+        savedProperties.clear();
         for (String name : KEY_STORE_PROPERTIES) {
             savedProperties.put(name, System.getProperty(name));
         }

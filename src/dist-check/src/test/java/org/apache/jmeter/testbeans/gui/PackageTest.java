@@ -37,7 +37,8 @@ import org.apache.jmeter.testbeans.TestBean;
 import org.apache.jmeter.testelement.TestElement;
 import org.apache.jmeter.util.JMeterUtils;
 import org.apache.jorphan.reflect.ClassFinder;
-import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.parallel.Isolated;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -58,40 +59,37 @@ import org.slf4j.LoggerFactory;
 public final class PackageTest extends JMeterTestCase {
     private static final Logger log = LoggerFactory.getLogger(PackageTest.class);
 
-    private static final Locale defaultLocale = new Locale("en","");
+    private static final Locale defaultLocale = new Locale("en", "");
 
-    private BeanInfo beanInfo;
+    private static Locale originalLocale;
 
-    private ResourceBundle bundle;
-
-    public void setUp(Class<?> testBeanClass, Locale testLocale) {
-        JMeterUtils.setLocale(testLocale);
-        Introspector.flushFromCaches(testBeanClass);
-        try {
-            beanInfo = Introspector.getBeanInfo(testBeanClass);
-            bundle = (ResourceBundle) beanInfo.getBeanDescriptor().getValue(GenericTestBeanCustomizer.RESOURCE_BUNDLE);
-        } catch (IntrospectionException e) {
-            log.error("Can't get beanInfo for {}", testBeanClass, e);
-            throw new Error(e.toString(), e); // Programming error. Don't continue.
-        }
-        if (bundle == null) {
-            throw new Error("This can't happen!");
-        }
+    @BeforeAll
+    static void saveLocale() {
+        originalLocale = JMeterUtils.getLocale();
     }
 
-    @AfterEach
-    public void tearDown() {
-        JMeterUtils.setLocale(Locale.getDefault());
+    @AfterAll
+    static void restoreLocale() {
+        JMeterUtils.setLocale(originalLocale != null ? originalLocale : Locale.getDefault());
     }
 
     @ParameterizedTest
     @MethodSource("testBeans")
-    public void runTest(Class<?> testBeanClass, Locale testLocale, ResourceBundle defaultBundle) {
-        setUp(testBeanClass, testLocale);
-        if (bundle == defaultBundle) {
-            checkAllNecessaryKeysPresent(bundle, defaultBundle);
+    public void runTest(
+            Class<?> testBeanClass,
+            Locale testLocale,
+            ResourceBundle defaultBundle,
+            BeanInfo defaultBeanInfo) {
+        if (testLocale.equals(defaultLocale)) {
+            checkAllNecessaryKeysPresent(defaultBeanInfo, defaultBundle);
         } else {
-            checkNoInventedKeys(bundle, defaultBundle);
+            ResourceBundle bundle = ResourceBundle.getBundle(
+                    testBeanClass.getName() + "Resources",
+                    testLocale,
+                    testBeanClass.getClassLoader());
+            if (!bundle.equals(defaultBundle)) {
+                checkNoInventedKeys(bundle, defaultBundle);
+            }
         }
     }
 
@@ -104,7 +102,7 @@ public final class PackageTest extends JMeterTestCase {
         }
     }
 
-    public void checkAllNecessaryKeysPresent(ResourceBundle bundle, ResourceBundle defaultBundle) {
+    public void checkAllNecessaryKeysPresent(BeanInfo beanInfo, ResourceBundle defaultBundle) {
         // Check that all necessary keys are there:
 
         // displayName is always mandatory:
@@ -134,11 +132,11 @@ public final class PackageTest extends JMeterTestCase {
 
             String name = descriptor.getName();
 
-            bundle.getString(name + ".displayName");
+            defaultBundle.getString(name + ".displayName");
 
             String group = (String) descriptor.getValue(GenericTestBeanCustomizer.GROUP);
             if (group != null) {
-                bundle.getString(group + ".displayName");
+                defaultBundle.getString(group + ".displayName");
             }
         }
     }
@@ -151,12 +149,30 @@ public final class PackageTest extends JMeterTestCase {
 
         JMeterUtils.setLocale(defaultLocale);
         String defaultLocaleId = defaultLocale.toString();
+        String[] languages = JMeterMenuBar.getLanguages();
+        List<Locale> nonDefaultLocales = new ArrayList<>();
+        for (String lang : languages) {
+            final String[] language = lang.split("_");
+            Locale locale = null;
+            if (language.length == 1) {
+                locale = new Locale(language[0]);
+            } else if (language.length == 2) {
+                locale = new Locale(language[0], language[1]);
+            }
+            if (locale != null && !locale.toString().equals(defaultLocaleId)) {
+                nonDefaultLocales.add(locale);
+            }
+        }
+
         List<Class<?>> beansWithMissingBundle = new ArrayList<>();
         for (String className : testBeanClassNames) {
             Class<?> testBeanClass = Class.forName(className);
+            Introspector.flushFromCaches(testBeanClass);
+            BeanInfo beanInfo;
             ResourceBundle defaultBundle;
             try {
-                defaultBundle = (ResourceBundle) Introspector.getBeanInfo(testBeanClass).getBeanDescriptor().getValue(
+                beanInfo = Introspector.getBeanInfo(testBeanClass);
+                defaultBundle = (ResourceBundle) beanInfo.getBeanDescriptor().getValue(
                         GenericTestBeanCustomizer.RESOURCE_BUNDLE);
             } catch (IntrospectionException e) {
                 throw new Error("Can't get beanInfo for " + testBeanClass, e);
@@ -171,24 +187,9 @@ public final class PackageTest extends JMeterTestCase {
                 continue;
             }
 
-            suite.add(arguments(testBeanClass, defaultLocale, defaultBundle));
-
-            String[] languages = JMeterMenuBar.getLanguages();
-            for (String lang : languages) {
-                final String[] language = lang.split("_");
-                if (language.length == 1) {
-                    Locale locale = new Locale(language[0]);
-                    if (locale.toString().equals(defaultLocaleId)) {
-                        continue;
-                    }
-                    suite.add(arguments(testBeanClass, locale, defaultBundle));
-                } else if (language.length == 2) {
-                    Locale locale = new Locale(language[0], language[1]);
-                    if (locale.toString().equals(defaultLocaleId)) {
-                        continue;
-                    }
-                    suite.add(arguments(testBeanClass, locale, defaultBundle));
-                }
+            suite.add(arguments(testBeanClass, defaultLocale, defaultBundle, beanInfo));
+            for (Locale locale : nonDefaultLocales) {
+                suite.add(arguments(testBeanClass, locale, defaultBundle, null));
             }
         }
         if (!beansWithMissingBundle.isEmpty()) {

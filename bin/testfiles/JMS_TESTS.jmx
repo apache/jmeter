@@ -61,8 +61,8 @@ try {
         </TestAction>
         <hashTree>
           <UniformRandomTimer guiclass="UniformRandomTimerGui" testclass="UniformRandomTimer" testname="Pause" enabled="true">
-            <stringProp name="ConstantTimer.delay">1000</stringProp>
-            <stringProp name="RandomTimer.range">100</stringProp>
+            <stringProp name="ConstantTimer.delay">100</stringProp>
+            <stringProp name="RandomTimer.range">20</stringProp>
           </UniformRandomTimer>
           <hashTree/>
         </hashTree>
@@ -122,7 +122,10 @@ import org.slf4j.LoggerFactory;
 import javax.naming.InitialContext;
 import javax.naming.Context;
 import java.util.Properties;
-def thread = Thread.start {
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+CountDownLatch replied = new CountDownLatch(1);
+def thread = Thread.startDaemon {
 	Properties props = new Properties();
 	props.setProperty(Context.INITIAL_CONTEXT_FACTORY,		&quot;org.apache.activemq.jndi.ActiveMQInitialContextFactory&quot;);
 	props.setProperty(Context.PROVIDER_URL,&quot;tcp://127.0.0.1:61616&quot;);
@@ -140,8 +143,8 @@ def thread = Thread.start {
 		log.info(&quot;Starting connection to &quot;+Parameters);
 		con.start();                                             // start the connection (more)
 		MessageConsumer consumer = session.createConsumer(dest);
-		consumer.setMessageListener(new MyMessageListener(session));
-		Thread.sleep(15000);
+		consumer.setMessageListener(new MyMessageListener(session, replied));
+		replied.await(15, TimeUnit.SECONDS);
 		session.close();
 		log.info(&quot;Closed session&quot;);
 	} finally {
@@ -154,8 +157,10 @@ SampleResult.setResponseData(&quot;Started Message Consumer&quot;, &quot;UTF-8&q
 class MyMessageListener implements MessageListener {
 	Logger log = LoggerFactory.getLogger(MyMessageListener.class);
 	Session session;
-	public MyMessageListener(Session session) {
+	CountDownLatch replied;
+	public MyMessageListener(Session session, CountDownLatch replied) {
 		this.session = session;
+		this.replied = replied;
 	}
 	public void onMessage(Message message) {
 	        TextMessage textMessage = (TextMessage) message;
@@ -172,6 +177,8 @@ class MyMessageListener implements MessageListener {
 			sender.close();
 	        } catch (JMSException e) {
 	            log.error(&quot;Error replying to message&quot;, e);
+	        } finally {
+	            replied.countDown();
 	        }
 	    }
 }
@@ -262,7 +269,7 @@ class MyMessageListener implements MessageListener {
           <stringProp name="JMSSampler.ReceiveQueue">dynamicQueues/requestQueue2</stringProp>
           <boolProp name="JMSSampler.isNonPersistent">false</boolProp>
           <boolProp name="JMSSampler.useReqMsgIdAsCorrelId">false</boolProp>
-          <stringProp name="JMSSampler.timeout"></stringProp>
+          <stringProp name="JMSSampler.timeout">250</stringProp>
           <stringProp name="HTTPSamper.xml_data">Test-with-customer-correlationId-and-jms-properties-no-matching-selector</stringProp>
           <stringProp name="JMSSampler.initialContextFactory">org.apache.activemq.jndi.ActiveMQInitialContextFactory</stringProp>
           <stringProp name="JMSSampler.contextProviderUrl">tcp://localhost:61616</stringProp>
@@ -380,8 +387,8 @@ class MyMessageListener implements MessageListener {
         </TestAction>
         <hashTree>
           <UniformRandomTimer guiclass="UniformRandomTimerGui" testclass="UniformRandomTimer" testname="Pause" enabled="true">
-            <stringProp name="ConstantTimer.delay">1000</stringProp>
-            <stringProp name="RandomTimer.range">100</stringProp>
+            <stringProp name="ConstantTimer.delay">100</stringProp>
+            <stringProp name="RandomTimer.range">20</stringProp>
           </UniformRandomTimer>
           <hashTree/>
         </hashTree>
@@ -481,8 +488,8 @@ finally {
         </TestAction>
         <hashTree>
           <UniformRandomTimer guiclass="UniformRandomTimerGui" testclass="UniformRandomTimer" testname="Pause" enabled="true">
-            <stringProp name="ConstantTimer.delay">1000</stringProp>
-            <stringProp name="RandomTimer.range">100</stringProp>
+            <stringProp name="ConstantTimer.delay">100</stringProp>
+            <stringProp name="RandomTimer.range">20</stringProp>
           </UniformRandomTimer>
           <hashTree/>
         </hashTree>
@@ -595,8 +602,8 @@ finally {
         </TestAction>
         <hashTree>
           <UniformRandomTimer guiclass="UniformRandomTimerGui" testclass="UniformRandomTimer" testname="Pause" enabled="true">
-            <stringProp name="ConstantTimer.delay">1000</stringProp>
-            <stringProp name="RandomTimer.range">100</stringProp>
+            <stringProp name="ConstantTimer.delay">100</stringProp>
+            <stringProp name="RandomTimer.range">20</stringProp>
           </UniformRandomTimer>
           <hashTree/>
         </hashTree>
@@ -675,7 +682,7 @@ finally {
           <intProp name="JMSSampler.communicationStyle">1</intProp>
           <boolProp name="JMSSampler.isNonPersistent">false</boolProp>
           <boolProp name="JMSSampler.useReqMsgIdAsCorrelId">true</boolProp>
-          <stringProp name="JMSSampler.timeout">2000</stringProp>
+          <stringProp name="JMSSampler.timeout">250</stringProp>
           <stringProp name="JMSSampler.jmsNumberOfSamplesToAggregate"></stringProp>
           <stringProp name="HTTPSamper.xml_data">test</stringProp>
           <stringProp name="JMSSampler.initialContextFactory">org.apache.activemq.jndi.ActiveMQInitialContextFactory</stringProp>
@@ -903,8 +910,8 @@ propFloat	1.2</stringProp>
         </TestAction>
         <hashTree>
           <UniformRandomTimer guiclass="UniformRandomTimerGui" testclass="UniformRandomTimer" testname="Pause" enabled="true">
-            <stringProp name="ConstantTimer.delay">1000</stringProp>
-            <stringProp name="RandomTimer.range">100</stringProp>
+            <stringProp name="ConstantTimer.delay">100</stringProp>
+            <stringProp name="RandomTimer.range">20</stringProp>
           </UniformRandomTimer>
           <hashTree/>
         </hashTree>
@@ -923,7 +930,7 @@ propFloat	1.2</stringProp>
           <stringProp name="jms_error_reconnect_on_codes"></stringProp>
           <stringProp name="TestPlan.comments">Non matching selector</stringProp>
           <stringProp name="jms.selector">propInt = 2</stringProp>
-          <stringProp name="jms.timeout">3000</stringProp>
+          <stringProp name="jms.timeout">300</stringProp>
         </SubscriberSampler>
         <hashTree>
           <ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Response Assertion" enabled="true">
@@ -943,8 +950,8 @@ propFloat	1.2</stringProp>
         </TestAction>
         <hashTree>
           <UniformRandomTimer guiclass="UniformRandomTimerGui" testclass="UniformRandomTimer" testname="Pause" enabled="true">
-            <stringProp name="ConstantTimer.delay">1000</stringProp>
-            <stringProp name="RandomTimer.range">100</stringProp>
+            <stringProp name="ConstantTimer.delay">100</stringProp>
+            <stringProp name="RandomTimer.range">20</stringProp>
           </UniformRandomTimer>
           <hashTree/>
         </hashTree>
@@ -1058,8 +1065,8 @@ propFloat	1.2</stringProp>
         </TestAction>
         <hashTree>
           <UniformRandomTimer guiclass="UniformRandomTimerGui" testclass="UniformRandomTimer" testname="Pause" enabled="true">
-            <stringProp name="ConstantTimer.delay">1000</stringProp>
-            <stringProp name="RandomTimer.range">100</stringProp>
+            <stringProp name="ConstantTimer.delay">100</stringProp>
+            <stringProp name="RandomTimer.range">20</stringProp>
           </UniformRandomTimer>
           <hashTree/>
         </hashTree>
@@ -1077,7 +1084,7 @@ propFloat	1.2</stringProp>
           <stringProp name="jms.client_choice">jms_subscriber_on_message</stringProp>
           <stringProp name="jms_error_reconnect_on_codes"></stringProp>
           <stringProp name="TestPlan.comments">Non matching selector</stringProp>
-          <stringProp name="jms.timeout">3000</stringProp>
+          <stringProp name="jms.timeout">300</stringProp>
           <stringProp name="jms.selector">propInt = 2</stringProp>
         </SubscriberSampler>
         <hashTree>
@@ -1098,8 +1105,8 @@ propFloat	1.2</stringProp>
         </TestAction>
         <hashTree>
           <UniformRandomTimer guiclass="UniformRandomTimerGui" testclass="UniformRandomTimer" testname="Pause" enabled="true">
-            <stringProp name="ConstantTimer.delay">1000</stringProp>
-            <stringProp name="RandomTimer.range">100</stringProp>
+            <stringProp name="ConstantTimer.delay">100</stringProp>
+            <stringProp name="RandomTimer.range">20</stringProp>
           </UniformRandomTimer>
           <hashTree/>
         </hashTree>
@@ -1213,8 +1220,8 @@ propFloat	1.2</stringProp>
         </TestAction>
         <hashTree>
           <UniformRandomTimer guiclass="UniformRandomTimerGui" testclass="UniformRandomTimer" testname="Pause" enabled="true">
-            <stringProp name="ConstantTimer.delay">5000</stringProp>
-            <stringProp name="RandomTimer.range">100</stringProp>
+            <stringProp name="ConstantTimer.delay">200</stringProp>
+            <stringProp name="RandomTimer.range">20</stringProp>
           </UniformRandomTimer>
           <hashTree/>
         </hashTree>
@@ -1337,7 +1344,7 @@ propFloat	1.2</stringProp>
           <stringProp name="jms_error_reconnect_on_codes"></stringProp>
           <stringProp name="TestPlan.comments">Will not receive message as messages are Non Persistent and  it is initialized for each sample</stringProp>
           <stringProp name="jms.selector">propInt = 1</stringProp>
-          <stringProp name="jms.timeout">3000</stringProp>
+          <stringProp name="jms.timeout">300</stringProp>
           <boolProp name="jms.destination_static">false</boolProp>
         </SubscriberSampler>
         <hashTree>

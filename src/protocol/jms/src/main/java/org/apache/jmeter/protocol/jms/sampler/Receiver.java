@@ -37,7 +37,9 @@ import jakarta.jms.Session;
 public final class Receiver implements Runnable {
     private static final Logger log = LoggerFactory.getLogger(Receiver.class);
 
-    private volatile boolean active;
+    private volatile boolean active = true;
+
+    private final Thread receiverThread;
 
     private final Session session;
 
@@ -75,6 +77,7 @@ public final class Receiver implements Runnable {
             consumer = session.createConsumer(receiveQueue, jmsSelector);
         }
         this.useResMsgIdAsCorrelId = useResMsgIdAsCorrelId;
+        this.receiverThread = new Thread(this, Thread.currentThread().getName() + "-JMS-Receiver");
         log.debug("Receiver - ctor. Starting connection now");
         conn.start();
         log.info("Receiver - ctor. Connection to messaging system established");
@@ -104,51 +107,70 @@ public final class Receiver implements Runnable {
             String principal, String credentials, boolean useResMsgIdAsCorrelId, String jmsSelector)
             throws JMSException {
         Receiver receiver = new Receiver(factory, receiveQueue, principal, credentials, useResMsgIdAsCorrelId, jmsSelector);
-        Thread thread = new Thread(receiver, Thread.currentThread().getName()+"-JMS-Receiver");
-        thread.start();
+        receiver.receiverThread.start();
         return receiver;
     }
 
     @Override
     public void run() {
-        active = true;
         Message reply;
 
-        while (active) {
-            reply = null;
-            try {
-                reply = consumer.receive(5000);
-                if (reply != null) {
-                    String messageKey;
-                    final MessageAdmin admin = MessageAdmin.getAdmin();
-                    if (useResMsgIdAsCorrelId){
-                        messageKey = reply.getJMSMessageID();
-                        synchronized (admin) {// synchronize with FixedQueueExecutor
-                            admin.putReply(messageKey, reply);
-                        }
-                    } else {
-                        messageKey = reply.getJMSCorrelationID();
-                        if (messageKey == null) {// JMSMessageID cannot be null
-                            log.warn("Received message with correlation id null. Discarding message ...");
-                        } else {
-                            synchronized (admin) {
+        try {
+            while (active) {
+                reply = null;
+                try {
+                    reply = consumer.receive(5000);
+                    if (reply != null) {
+                        String messageKey;
+                        final MessageAdmin admin = MessageAdmin.getAdmin();
+                        if (useResMsgIdAsCorrelId){
+                            messageKey = reply.getJMSMessageID();
+                            synchronized (admin) {// synchronize with FixedQueueExecutor
                                 admin.putReply(messageKey, reply);
+                            }
+                        } else {
+                            messageKey = reply.getJMSCorrelationID();
+                            if (messageKey == null) {// JMSMessageID cannot be null
+                                log.warn("Received message with correlation id null. Discarding message ...");
+                            } else {
+                                synchronized (admin) {
+                                    admin.putReply(messageKey, reply);
+                                }
                             }
                         }
                     }
-                }
 
-            } catch (JMSException e1) {
-                log.error("Error handling receive",e1);
+                } catch (JMSException e1) {
+                    if (active) {
+                        log.error("Error handling receive", e1);
+                    } else {
+                        log.debug("Receiver deactivated while receiving", e1);
+                    }
+                }
             }
+        } finally {
+            // Some JMS clients fail close() on an interrupted thread. The lock makes this wait for the interrupt
+            // of a deactivate() that is still running, and a later deactivate() finds the receiver inactive.
+            synchronized (this) {
+                active = false;
+                Thread.interrupted();
+            }
+            Utils.close(consumer, log);
+            Utils.close(session, log);
+            Utils.close(conn, log);
         }
-        Utils.close(consumer, log);
-        Utils.close(session, log);
-        Utils.close(conn, log);
     }
 
-    public void deactivate() {
+    /**
+     * Stops receiving messages and makes the receiver thread close the consumer, the session, and the connection.
+     * Returns without waiting for the close. Repeated calls have no effect.
+     */
+    public synchronized void deactivate() {
+        if (!active) {
+            return;
+        }
         active = false;
+        receiverThread.interrupt();
     }
 
 }

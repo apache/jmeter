@@ -67,7 +67,8 @@ public class JSyntaxTextArea extends RSyntaxTextArea {
     /** Configured font {@link #cachedDefaultTheme} was loaded with, or {@code null} for the platform default. */
     private static Font cachedDefaultThemeFont;
 
-    private final Properties languageProperties = JMeterUtils.loadProperties("org/apache/jmeter/gui/util/textarea.properties"); //$NON-NLS-1$
+    private static final Properties LANGUAGE_PROPERTIES =
+            JMeterUtils.loadProperties("org/apache/jmeter/gui/util/textarea.properties"); //$NON-NLS-1$
 
     private final boolean disableUndo;
     /** Font before the zoom scale is applied, so that repeated theme updates do not compound the scale. */
@@ -367,7 +368,7 @@ public class JSyntaxTextArea extends RSyntaxTextArea {
           // But how to find the name of the offending GUI element in the case of a TestBean?
           super.setSyntaxEditingStyle(SyntaxConstants.SYNTAX_STYLE_NONE);
         } else {
-          final String style = languageProperties.getProperty(language);
+          final String style = LANGUAGE_PROPERTIES.getProperty(language);
           if (style == null) {
               super.setSyntaxEditingStyle(SyntaxConstants.SYNTAX_STYLE_NONE);
           } else {

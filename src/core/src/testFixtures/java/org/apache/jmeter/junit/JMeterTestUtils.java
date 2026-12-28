@@ -32,7 +32,7 @@ public class JMeterTestUtils {
      * Set jmeter home and return file prefix
      * @return file prefix which is path from jmeter home to jmeter.properties
      */
-    public static String setupJMeterHome() {
+    public static synchronized String setupJMeterHome() {
         if (filePrefix == null) {
             String prefix = ".";
             for (int i = 0; i < 5 && !new File(prefix, "bin/jmeter.properties").canRead(); i++) {

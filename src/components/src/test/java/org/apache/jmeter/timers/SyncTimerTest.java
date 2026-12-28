@@ -38,10 +38,10 @@ import org.junit.jupiter.api.Test;
  *   <li>the timer's own timeout, if one is set.</li>
  * </ul>
  *
- * <p>Each test sets one limit to 200ms and the other to 20s or leaves it unset.
- * A correct timer stops after about 200ms.
+ * <p>Each test sets one limit to 40ms and the other to 20s or leaves it unset.
+ * A correct timer stops after about 40ms.
  * The test fails if the wait takes 5s or more, which allows for a slow CI machine.
- * A timer that ignored the 200ms limit would wait 20s or forever, so it would fail.
+ * A timer that ignored the 40ms limit would wait 20s or forever, so it would fail.
  */
 public class SyncTimerTest {
 
@@ -50,7 +50,7 @@ public class SyncTimerTest {
 
     @Test
     public void testTimerWithScheduledEndpoint() {
-        long schedulerDuration = 200L;
+        long schedulerDuration = 40L;
         setupScheduledThread(schedulerDuration);
         SyncTimer timer = new SyncTimer();
         timer.setGroupSize(2);
@@ -64,7 +64,7 @@ public class SyncTimerTest {
     @Test
     public void testTimerWithLongerScheduledEndpointThanTimeoutForTimer() {
         long schedulerDuration = LONG_LIMIT_MS;
-        long timerTimeout = 200L;
+        long timerTimeout = 40L;
         setupScheduledThread(schedulerDuration);
         SyncTimer timer = new SyncTimer();
         timer.setGroupSize(2);
@@ -78,7 +78,7 @@ public class SyncTimerTest {
 
     @Test
     public void testTimerWithShorterScheduledEndpointThanTimeoutForTimer() {
-        long schedulerDuration = 200L;
+        long schedulerDuration = 40L;
         long timerTimeout = LONG_LIMIT_MS;
         setupScheduledThread(schedulerDuration);
         SyncTimer timer = new SyncTimer();

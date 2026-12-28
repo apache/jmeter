@@ -22,6 +22,7 @@ import java.net.BindException;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
@@ -91,6 +92,9 @@ public class HttpMirrorServer extends Thread implements Stoppable, NonTestElemen
     // Saves the error if one occurs
     private volatile Exception except;
 
+    /** Reaches zero when the server listens on its port, or when it has stopped. */
+    private final CountDownLatch startup = new CountDownLatch(1);
+
     private final int daemonPort;
     private final int maxThreadPoolSize;
     private final int maxQueueSize;
@@ -129,19 +133,20 @@ public class HttpMirrorServer extends Thread implements Stoppable, NonTestElemen
         ServerSocket mainSocket = null;
         ThreadPoolExecutor threadPoolExecutor = null;
 
-        if (maxThreadPoolSize > 0) {
-            threadPoolExecutor = new ThreadPoolExecutor(
-                    maxThreadPoolSize / 2, maxThreadPoolSize,
-                    KEEP_ALIVE_TIME,
-                    TimeUnit.SECONDS,
-                    new ArrayBlockingQueue<>(maxQueueSize));
-            threadPoolExecutor.setRejectedExecutionHandler(new ThreadPoolExecutor.DiscardPolicy());
-        }
-
         try {
+            if (maxThreadPoolSize > 0) {
+                threadPoolExecutor = new ThreadPoolExecutor(
+                        maxThreadPoolSize / 2, maxThreadPoolSize,
+                        KEEP_ALIVE_TIME,
+                        TimeUnit.SECONDS,
+                        new ArrayBlockingQueue<>(maxQueueSize));
+                threadPoolExecutor.setRejectedExecutionHandler(new ThreadPoolExecutor.DiscardPolicy());
+            }
+
             getLogger().info("Creating HttpMirror ... on port {}", daemonPort);
             mainSocket = new ServerSocket(daemonPort);
             mainSocket.setSoTimeout(ACCEPT_TIMEOUT);
+            startup.countDown();
             getLogger().info("HttpMirror up and running!");
             while (isRunning) {
                 try {
@@ -175,6 +180,7 @@ public class HttpMirrorServer extends Thread implements Stoppable, NonTestElemen
             except = e;
             getLogger().warn("HttpMirror Server stopped", e);
         } finally {
+            startup.countDown();
             if (threadPoolExecutor != null) {
                 threadPoolExecutor.shutdownNow();
             }
@@ -185,6 +191,17 @@ public class HttpMirrorServer extends Thread implements Stoppable, NonTestElemen
     @Override
     public void stopServer() {
         isRunning = false;
+    }
+
+    /**
+     * Waits until the server listens on its port or fails to start.
+     * After an {@link Exception}, {@link #getException()} returns it.
+     *
+     * @return {@code false} if neither happened within the timeout
+     * @throws InterruptedException if the calling thread is interrupted while it waits
+     */
+    boolean awaitStartup(long timeout, TimeUnit unit) throws InterruptedException {
+        return startup.await(timeout, unit);
     }
 
     public Exception getException() {
