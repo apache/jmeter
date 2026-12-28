@@ -160,7 +160,10 @@ public class AnchorModifier extends AbstractTestElement implements PreProcessor,
         String base = "";
         NodeList baseList = html.getElementsByTagName("base"); // $NON-NLS-1$
         if (baseList.getLength() > 0) {
-            base = baseList.item(0).getAttributes().getNamedItem("href").getNodeValue(); // $NON-NLS-1$
+            Node baseHref = baseList.item(0).getAttributes().getNamedItem("href");// $NON-NLS-1$
+            if(baseHref != null) {
+                base = baseHref.getNodeValue();
+            }
         }
         NodeList nodeList = html.getElementsByTagName("a"); // $NON-NLS-1$
         for (int i = 0; i < nodeList.getLength(); i++) {
@@ -195,8 +198,10 @@ public class AnchorModifier extends AbstractTestElement implements PreProcessor,
        String base = "";
        NodeList baseList = html.getElementsByTagName("base"); // $NON-NLS-1$
        if (baseList.getLength() > 0) {
-           base = baseList.item(0).getAttributes().getNamedItem("href") // $NON-NLS-1$
-                   .getNodeValue();
+         Node baseHref = baseList.item(0).getAttributes().getNamedItem("href");// $NON-NLS-1$
+            if(baseHref != null) {
+                base = baseHref.getNodeValue();
+            }
        }
        NodeList nodeList = html.getElementsByTagName("frame"); // $NON-NLS-1$
        for (int i = 0; i < nodeList.getLength(); i++) {

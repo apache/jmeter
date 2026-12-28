@@ -379,4 +379,24 @@ public class TestAnchorModifier extends JMeterTestCase {
         config.setProtocol(HTTPConstants.PROTOCOL_HTTP);
         return config;
     }
+    @Test
+    public void testBaseWithoutHrefDoesNotThrowNPE() throws Exception {
+        String html = "<html><head><base target=\"_blank\"></head>"+ "<body><a href=\"page.html\">Link</a></body></html>";
+        HTTPSampleResult res= new HTTPSampleResult();
+        res.setURL(new java.net.URL("https://example.org/dir/index.html"));
+        res.setResponseData(html , java.nio.charset.StandardCharsets.UTF_8.name());
+        res.setDataType (org.apache.jmeter.samplers.SampleResult.TEXT);
+        res.setResponseCode("200");
+
+        HTTPSamplerBase context= new HTTPNullSampler();
+        context.setProtocol("https");
+        context.setDomain("example.org");
+        context.setPath("/dir/page.html");
+        context.setMethod(HTTPConstants.GET);
+
+        jmctx.setCurrentSampler(context);
+        jmctx.setPreviousResult(res);
+
+        Assertions.assertDoesNotThrow(() -> parser.process());
+    }
 }
