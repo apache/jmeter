@@ -20,6 +20,7 @@ package org.apache.jmeter.protocol.tcp.sampler;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.Arrays;
 
 import org.apache.jmeter.samplers.SampleResult;
 import org.apache.jmeter.util.JMeterUtils;
@@ -82,13 +83,17 @@ public class LengthPrefixedBinaryTCPClientImpl extends TCPClientDecorator {
         int msgLen = 0;
         byte[] lengthBuffer = new byte[lengthPrefixLen];
         try {
-            if (is.read(lengthBuffer, 0, lengthPrefixLen) == lengthPrefixLen) {
+            int prefixBytes = JOrphanUtils.read(is, lengthBuffer, 0, lengthPrefixLen);
+            if (prefixBytes > 0) {
                 sampleResult.latencyEnd();
+                if (prefixBytes < lengthPrefixLen) {
+                    throw incompleteRead("length prefix", lengthBuffer, prefixBytes);
+                }
                 msgLen = byteArrayToInt(lengthBuffer);
                 msg = new byte[msgLen];
                 int bytes = JOrphanUtils.read(is, msg, 0, msgLen);
                 if (bytes < msgLen) {
-                    log.warn("Incomplete message read, expected: {} got: {}", msgLen, bytes);
+                    throw incompleteRead("message", msg, bytes);
                 }
             }
 
@@ -101,6 +106,14 @@ public class LengthPrefixedBinaryTCPClientImpl extends TCPClientDecorator {
         catch(IOException e) {
             throw new ReadException("", e, JOrphanUtils.baToHexString(msg));
         }
+    }
+
+    private static ReadException incompleteRead(String part, byte[] buffer, int bytesRead) {
+        return new ReadException(
+                "Connection closed before the whole " + part + " was read, expected: " + buffer.length
+                        + " bytes, got: " + bytesRead,
+                null,
+                JOrphanUtils.baToHexString(Arrays.copyOf(buffer, bytesRead)));
     }
 
     /**
