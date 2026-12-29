@@ -251,7 +251,7 @@ Defaults to: <code>true</code>
     Defaults to: unset
 </property>
 <property name="zoom_scale">
-    Multiplicative step factor applied for each Zoom In or Zoom Out action.<br/>
+    Multiplicative step factor (must be greater than <code>1.0</code>) applied for each Zoom In or Zoom Out action.<br/>
     Defaults to: <code>1.1</code>
 </property>
 <property name="not_in_menu">

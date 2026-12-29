@@ -186,6 +186,14 @@ public class ZoomInOutTest extends JMeterTestCase {
         assertEquals(1.25f, ZoomInOut.applyZoom(ActionNames.ZOOM_IN, prefs), 0.0001f);
 
         JMeterUIDefaults.INSTANCE.setScale(ZoomInOut.DEFAULT_ZOOM_LEVEL);
+        JMeterUtils.setProperty("zoom_scale", "1.0");
+        assertEquals(ZoomInOut.DEFAULT_ZOOM_SCALE, ZoomInOut.applyZoom(ActionNames.ZOOM_IN, prefs), 0.0001f);
+
+        JMeterUIDefaults.INSTANCE.setScale(ZoomInOut.DEFAULT_ZOOM_LEVEL);
+        JMeterUtils.setProperty("zoom_scale", "0.9");
+        assertEquals(ZoomInOut.DEFAULT_ZOOM_SCALE, ZoomInOut.applyZoom(ActionNames.ZOOM_IN, prefs), 0.0001f);
+
+        JMeterUIDefaults.INSTANCE.setScale(ZoomInOut.DEFAULT_ZOOM_LEVEL);
         JMeterUtils.setProperty("zoom_scale", "0.0");
         assertEquals(ZoomInOut.DEFAULT_ZOOM_SCALE, ZoomInOut.applyZoom(ActionNames.ZOOM_IN, prefs), 0.0001f);
 

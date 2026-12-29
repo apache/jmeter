@@ -123,7 +123,7 @@ public class ZoomInOut extends AbstractAction {
 
     private static float getZoomStep() {
         float step = JMeterUtils.getPropDefault("zoom_scale", DEFAULT_ZOOM_SCALE); // $NON-NLS-1$
-        if (!Float.isFinite(step) || step <= 0.0f) {
+        if (!Float.isFinite(step) || step <= 1.0f) {
             return DEFAULT_ZOOM_SCALE;
         }
         return step;
