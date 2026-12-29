@@ -63,6 +63,30 @@
       ]
     },
     {
+      "description": "ph-commons 11.0 requires Java 11+",
+      "matchPackageNames": [
+        "com.helger.commons:ph-commons"
+      ],
+      "allowedVersions": "< 11.0"
+    },
+    {
+      "description": "ph-css 7.0 requires Java 11",
+      "matchPackageNames": [
+        "com.helger:ph-css"
+      ],
+      "allowedVersions": "< 7.0"
+    },
+    {
+      "description": "Gradle 9.0 requires Java 17",
+      "matchManagers": [
+        "gradle-wrapper"
+      ],
+      "matchPackageNames": [
+        "gradle"
+      ],
+      "allowedVersions": "< 9.0"
+    },
+    {
       "groupName": "github official actions",
       "description": "actions/* and github/* are maintained by GitHub/Microsoft and can be updated together",
       "matchManagers": [
@@ -93,6 +117,13 @@
       ]
     },
     {
+      "description": "EqualsVerifier 4.0 requires Java 17",
+      "allowedVersions": "< 4.0",
+      "matchPackageNames": [
+        "nl.jqno.equalsverifier{/,}**"
+      ]
+    },
+    {
       "groupName": "org.ajoberstar.grgit",
       "description": "grgit 5.0 requires Java 11",
       "allowedVersions": "< 5.0",
@@ -106,6 +137,20 @@
       "allowedVersions": "< 5.17.0",
       "matchPackageNames": [
         "org.apache.activemq{/,}**"
+      ]
+    },
+    {
+      "description": "Log4j 3.0 requires Java 17",
+      "allowedVersions": "< 3.0",
+      "matchPackageNames": [
+        "org.apache.logging.log4j{/,}**"
+      ]
+    },
+    {
+      "description": "Apache Tika 3.0 requires Java 11",
+      "allowedVersions": "< 3.0",
+      "matchPackageNames": [
+        "org.apache.tika{/,}**"
       ]
     },
     {
@@ -124,10 +169,31 @@
       ]
     },
     {
+      "description": "JUnit 6.0 requires Java 17",
+      "allowedVersions": "< 6.0",
+      "matchPackageNames": [
+        "org.junit{/,}**"
+      ]
+    },
+    {
+      "description": "Neo4j Java Driver 5.0 requires Java 17",
+      "allowedVersions": "< 5.0",
+      "matchPackageNames": [
+        "org.neo4j.driver{/,}**"
+      ]
+    },
+    {
       "groupName": "org.slf4j",
       "allowedVersions": "< 2.0.0",
       "matchPackageNames": [
         "org.slf4j{/,}**"
+      ]
+    },
+    {
+      "description": "Spring Framework 6.0 requires Java 17",
+      "allowedVersions": "< 6.0",
+      "matchPackageNames": [
+        "org.springframework{/,}**"
       ]
     },
     {
