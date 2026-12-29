@@ -18,11 +18,12 @@
 package org.apache.jmeter.functions
 
 import org.apache.jmeter.engine.util.CompoundVariable
+import org.apache.jmeter.junit.JMeterTestCase
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 
-class CharFunctionTest {
+class CharFunctionTest : JMeterTestCase() {
     @ParameterizedTest
     @CsvSource(
         "165, 00A5",
