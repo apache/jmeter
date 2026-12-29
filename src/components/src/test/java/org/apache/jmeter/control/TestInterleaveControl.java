@@ -18,6 +18,7 @@
 package org.apache.jmeter.control;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import org.apache.jmeter.junit.JMeterTestCase;
 import org.apache.jmeter.junit.stubs.TestSampler;
@@ -227,6 +228,22 @@ public class TestInterleaveControl extends JMeterTestCase {
                 assertEquals(order[counter], sampler.getName(), "failed on" + counter);
                 counter++;
             }
+        }
+    }
+
+    @Test
+    public void emptyControllerAcrossThreadsDoesNothing() {
+        GenericController controller = new GenericController();
+        InterleaveControl empty = new InterleaveControl();
+        empty.setInterleaveAccrossThreads(true);
+        controller.addTestElement(empty);
+        controller.addTestElement(new TestSampler("one"));
+        controller.setRunningVersion(true);
+        empty.setRunningVersion(true);
+        controller.initialize();
+        for (int i = 0; i < 2; i++) {
+            assertEquals("one", controller.next().getName());
+            assertNull(controller.next());
         }
     }
 }

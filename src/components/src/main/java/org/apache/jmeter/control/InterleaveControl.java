@@ -194,7 +194,7 @@ public class InterleaveControl extends GenericController implements Serializable
     public void initialize() {
         super.initialize();
         // get a different start index
-        if(getInterleaveAccrossThreads()) {
+        if (getInterleaveAccrossThreads() && !getSubControllers().isEmpty()) {
             this.current = getThreadContext().getThreadNum() % getSubControllers().size();
         }
     }
