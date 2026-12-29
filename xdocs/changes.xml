@@ -198,6 +198,11 @@ Summary
     <li><pr>6945</pr>Import from cURL accepts a JMeter function whose arguments contain <code>:</code> or <code>/</code> in the host of the URL, like <code>http://${__P(host,a:b)}/path</code>, and rejects a URL with a port greater than 65535. Contributed by Duy Huynh (github.com/duyhnynh)</li>
   </ul>
 
+  <h3>FTP Request</h3>
+  <ul>
+    <li><issue>6990</issue><issue>6991</issue>Use the final reply of the server to decide whether a download succeeded. A transfer that the server ended with an error, such as <code>426</code>, was reported as successful, and the download of an empty file as failed.</li>
+  </ul>
+
   <h3>JDBC Sampler</h3>
   <ul>
     <li><pr>6861</pr><issue>6345</issue>Separate the JDBC statement's maximum row limit from the client-side <code>Limit ResultSet</code> option, so users can limit rows read by JMeter without allowing the JDBC driver or database to optimize away query work.</li>
