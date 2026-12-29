@@ -83,6 +83,7 @@ import org.apache.jmeter.gui.action.ActionRouter;
 import org.apache.jmeter.gui.action.KeyStrokes;
 import org.apache.jmeter.gui.action.LoadDraggedFile;
 import org.apache.jmeter.gui.action.LookAndFeelCommand;
+import org.apache.jmeter.gui.action.ZoomInOut;
 import org.apache.jmeter.gui.logging.GuiLogEventListener;
 import org.apache.jmeter.gui.logging.LogEventObject;
 import org.apache.jmeter.gui.tree.JMeterCellRenderer;
@@ -247,14 +248,12 @@ public class MainFrame extends JFrame implements TestStateListener, Remoteable, 
             // Shift down means "horizontal scrolling" on macOS, and we need only vertical one
             if ((e.getModifiersEx() & (ctrlAltMask | InputEvent.SHIFT_DOWN_MASK)) == ctrlAltMask) {
                 e.consume();
-                final float scale = 1.1f;
                 int rotation = e.getWheelRotation();
                 if (rotation > 0) { // DOWN
-                    JMeterUtils.applyScaleOnFonts(1.0f / scale);
+                    ZoomInOut.zoomOut();
                 } else if (rotation < 0) { // UP
-                    JMeterUtils.applyScaleOnFonts(scale);
+                    ZoomInOut.zoomIn();
                 }
-                JMeterUtils.refreshUI();
             }
         });
         addPropertyChangeListener("graphicsConfiguration", evt -> {

@@ -95,6 +95,9 @@ public final class KeyStrokes {
     public static final KeyStroke EXPAND_ALL        = KeyStroke.getKeyStroke(KeyEvent.VK_MINUS, CONTROL_MASK | InputEvent.SHIFT_DOWN_MASK);
     public static final KeyStroke EXPAND_ALL_SUBTRACT = KeyStroke.getKeyStroke(KeyEvent.VK_SUBTRACT,
                         CONTROL_MASK | InputEvent.SHIFT_DOWN_MASK);
+    public static final KeyStroke ZOOM_IN           = KeyStroke.getKeyStroke(KeyEvent.VK_EQUALS, CONTROL_MASK | InputEvent.ALT_DOWN_MASK);
+    public static final KeyStroke ZOOM_OUT          = KeyStroke.getKeyStroke(KeyEvent.VK_MINUS, CONTROL_MASK | InputEvent.ALT_DOWN_MASK);
+    public static final KeyStroke ZOOM_RESET        = KeyStroke.getKeyStroke(KeyEvent.VK_0, CONTROL_MASK | InputEvent.ALT_DOWN_MASK);
     public static final KeyStroke ALT_UP_ARROW      = KeyStroke.getKeyStroke(KeyEvent.VK_UP, InputEvent.ALT_DOWN_MASK);
     public static final KeyStroke ALT_DOWN_ARROW    = KeyStroke.getKeyStroke(KeyEvent.VK_DOWN, InputEvent.ALT_DOWN_MASK);
     public static final KeyStroke ALT_LEFT_ARROW    = KeyStroke.getKeyStroke(KeyEvent.VK_LEFT, InputEvent.ALT_DOWN_MASK);

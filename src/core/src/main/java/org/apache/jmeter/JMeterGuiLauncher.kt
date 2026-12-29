@@ -30,6 +30,7 @@ import org.apache.jmeter.gui.action.ActionNames
 import org.apache.jmeter.gui.action.ActionRouter
 import org.apache.jmeter.gui.action.Load
 import org.apache.jmeter.gui.action.LookAndFeelCommand
+import org.apache.jmeter.gui.action.ZoomInOut
 import org.apache.jmeter.gui.tree.JMeterTreeListener
 import org.apache.jmeter.gui.tree.JMeterTreeModel
 import org.apache.jmeter.gui.util.FocusRequester
@@ -84,7 +85,7 @@ public object JMeterGuiLauncher {
     }
 
     private suspend fun startGuiInternal(testFile: String?) {
-        JMeterUtils.applyHiDPIOnFonts()
+        ZoomInOut.applyInitialZoomLevel()
         setupLaF()
         val splash = SplashScreen()
         splash.showScreen()
