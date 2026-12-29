@@ -1352,6 +1352,8 @@ i.intValue(); // or use i.longValue()
 <code>${__char(13,10)}</code> = <code>${__char(0xD,0xA)}</code> = <code>${__char(015,012)}</code> = <code>CRLF</code>
 <br/>
 <code>${__char(165)}</code> = <code>&yen;</code> (yen)
+<br/>
+<code>${__char(0x1F600)}</code> = <code>&#x1F600;</code>
  </p>
 </component>
 

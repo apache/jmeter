@@ -62,8 +62,11 @@ public class CharFunction extends AbstractFunction {
             var numberString = ((CompoundVariable) val).execute().trim();
             try {
                 long value = Long.decode(numberString);
-                char ch = (char) value;
-                sb.append(ch);
+                if (value < Character.MIN_CODE_POINT || value > Character.MAX_CODE_POINT) {
+                    log.warn("Not a Unicode code point: {}", numberString);
+                    continue;
+                }
+                sb.appendCodePoint((int) value);
             } catch (NumberFormatException e) {
                 log.warn("Could not parse {} : {}", numberString, e.toString());
             }
