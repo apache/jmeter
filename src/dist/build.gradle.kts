@@ -673,7 +673,6 @@ val runGui by tasks.registering(JavaExec::class) {
     workingDir = File(project.rootDir, "bin")
     mainClass.set("org.apache.jmeter.NewDriver")
     classpath("$rootDir/bin/ApacheJMeter.jar")
-    jvmArgs("-Xss256k")
     jvmArgs("-XX:MaxMetaspaceSize=256m")
 
     val osName = System.getProperty("os.name")
