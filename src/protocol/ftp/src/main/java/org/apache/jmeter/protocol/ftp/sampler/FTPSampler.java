@@ -244,7 +244,9 @@ public class FTPSampler extends AbstractSampler implements Interruptible {
                                 res.setResponseMessage(ftp.getReplyString());
                             } else {
                                 long bytes = input.transferTo(target);
-                                ftpOK = bytes > 0;
+                                // The data connection must be closed before reading the final reply
+                                input.close();
+                                ftpOK = ftp.completePendingCommand();
                                 if (saveResponse) {
                                     saveResponse(res, binaryTransfer, baos);
                                 } else {
