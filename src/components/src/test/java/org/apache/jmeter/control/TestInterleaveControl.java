@@ -23,7 +23,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import org.apache.jmeter.junit.JMeterTestCase;
 import org.apache.jmeter.junit.stubs.TestSampler;
 import org.apache.jmeter.testelement.TestElement;
+import org.apache.jmeter.threads.JMeterContext;
+import org.apache.jmeter.threads.JMeterContextService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 public class TestInterleaveControl extends JMeterTestCase {
 
@@ -244,6 +248,25 @@ public class TestInterleaveControl extends JMeterTestCase {
         for (int i = 0; i < 2; i++) {
             assertEquals("one", controller.next().getName());
             assertNull(controller.next());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false, one", "true, two"})
+    public void threadNumberSelectsStartIndex(boolean acrossThreads, String first) {
+        InterleaveControl controller = new InterleaveControl();
+        controller.setInterleaveAccrossThreads(acrossThreads);
+        controller.addTestElement(new TestSampler("one"));
+        controller.addTestElement(new TestSampler("two"));
+        controller.setRunningVersion(true);
+        JMeterContext context = JMeterContextService.getContext();
+        int threadNum = context.getThreadNum();
+        context.setThreadNum(3);
+        try {
+            controller.initialize();
+            assertEquals(first, controller.next().getName());
+        } finally {
+            context.setThreadNum(threadNum);
         }
     }
 }
