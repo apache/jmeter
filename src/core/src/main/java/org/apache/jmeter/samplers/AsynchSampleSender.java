@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 import org.apache.jmeter.util.JMeterUtils;
 import org.apache.jorphan.util.JMeterError;
@@ -52,6 +53,8 @@ public class AsynchSampleSender extends AbstractSampleSender implements Serializ
     private final RemoteSampleListener listener;
 
     private transient BlockingQueue<SampleEvent> queue; // created by server in readResolve method
+
+    private transient Worker worker; // created by server in readResolve method
 
     private transient long queueWaits; // how many times we had to wait to queue a sample
 
@@ -84,7 +87,7 @@ public class AsynchSampleSender extends AbstractSampleSender implements Serializ
         int capacity = getCapacity();
         log.info("Using batch queue size (asynch.batch.queue.size): {}", capacity); // server log file
         queue = new ArrayBlockingQueue<>(capacity);
-        Worker worker = new Worker(queue, listener);
+        worker = new Worker(queue, listener);
         worker.setDaemon(true);
         worker.start();
         return this;
@@ -102,14 +105,32 @@ public class AsynchSampleSender extends AbstractSampleSender implements Serializ
     public void testEnded(String host) {
         log.debug("Test Ended on {}", host);
         try {
+            awaitQueuedSamples();
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            log.warn("Interrupted while sending the remaining samples", ex);
+        }
+        try {
             listener.testEnded(host);
-            queue.put(FINAL_EVENT);
         } catch (Exception ex) {
             log.warn("testEnded(host)", ex);
         }
         if (queueWaits > 0) {
             log.info("QueueWaits: {}; QueueWaitTime: {} (nanoseconds)", queueWaits, queueWaitTime);
         }
+    }
+
+    /**
+     * Waits until the worker has sent all queued samples. The client may close its result files
+     * when it is told that the test has ended, so samples that arrive later would be lost.
+     */
+    private void awaitQueuedSamples() throws InterruptedException {
+        // The worker stops when it loses the connection to the client, and then nothing drains the queue
+        boolean queued = false;
+        while (worker.isAlive() && !queued) { // mutant: equivalent RemoveConditionalMutator_EQUAL_IF#2 -- extra end markers are ignored
+            queued = queue.offer(FINAL_EVENT, 100, TimeUnit.MILLISECONDS);
+        }
+        worker.join();
     }
 
     @Override
