@@ -26,6 +26,7 @@ import org.junit.jupiter.params.provider.CsvSource
 class CharFunctionTest : JMeterTestCase() {
     @ParameterizedTest
     @CsvSource(
+        "0, 0000",
         "165, 00A5",
         "0xFFFF, FFFF",
         "0x10000, D800 DC00",
