@@ -55,7 +55,7 @@ public class Calculator {
 
     private final AtomicLong startTime = new AtomicLong();
 
-    private final LongAccumulator elapsedTime = new LongAccumulator(Math::max, Long.MIN_VALUE);
+    private final LongAccumulator endTime = new LongAccumulator(Math::max, Long.MIN_VALUE);
 
     public Calculator() {
         this("");
@@ -76,7 +76,7 @@ public class Calculator {
         sentBytes.reset();
         errors.reset();
         startTime.set(Long.MAX_VALUE);
-        elapsedTime.reset();
+        endTime.reset();
     }
 
     /**
@@ -116,7 +116,7 @@ public class Calculator {
 
     /**
      * Add details for a sample result, which may consist of multiple samples.
-     * Updates the number of bytes read and sent, error count, startTime and elapsedTime
+     * Updates the number of bytes read and sent, error count, startTime and endTime
      * @param res the sample result; might represent multiple values
      */
     public void addSample(SampleResult res) {
@@ -124,13 +124,12 @@ public class Calculator {
         addSentBytes(res.getSentBytes());
         addValue(res.getTime(),res.getSampleCount());
         errors.add(res.getErrorCount()); // account for multiple samples
-        long testStarted = startTime.get();
         // accumulateAndGet always performs the mutation, however, the "test start" timestamp is stable,
         // so we expect only a few operations to go through the slow path of accumulateAndGet
-        if (res.getStartTime() < testStarted) {
-            testStarted = startTime.accumulateAndGet(res.getStartTime(), Math::min);
+        if (res.getStartTime() < startTime.get()) {
+            startTime.accumulateAndGet(res.getStartTime(), Math::min);
         }
-        elapsedTime.accumulate(res.getEndTime() - testStarted);
+        endTime.accumulate(res.getEndTime());
     }
 
     /**
@@ -284,9 +283,11 @@ public class Calculator {
      * @return double rate
      */
     private double getRatePerSecond(long value) {
-        long elapsedTime = this.elapsedTime.get();
-        if (elapsedTime > 0) {
-            return value / ((double) elapsedTime / 1000); // 1000 = millisecs/sec
+        // Samples might arrive out of order, so the earliest start and the latest end can belong to different samples
+        long startTime = this.startTime.get();
+        long endTime = this.endTime.get();
+        if (endTime > startTime) {
+            return value / ((double) (endTime - startTime) / 1000); // 1000 = millisecs/sec
         }
         return 0.0;
     }
