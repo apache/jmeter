@@ -33,6 +33,8 @@ import org.apache.jmeter.threads.JMeterContextService;
 import org.apache.jmeter.threads.JMeterVariables;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 public class TestRegexFunction extends JMeterTestCase {
 
@@ -359,6 +361,30 @@ public class TestRegexFunction extends JMeterTestCase {
         variable.setParameters(params);
         String match = variable.execute(result, null);
         assertEquals("No Value Found", match);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "0.1, DEF",
+        "0.0, DEF",
+        "0, DEF",
+        "-1, DEF",
+        "-0.5, DEF",
+        "2.0, DEF",
+        "4, DEF",
+        "0.2, 1",
+        "0.5, 2",
+        "1.0, 3",
+        "1, 1",
+        "3, 3"
+    })
+    public void testMatchNumberBounds(String matchNumber, String expected) throws Exception {
+        result.setResponseData("a1 a2 a3", null);
+        params = makeParams("a(\\d)", "$1$", matchNumber, "", "DEF", "OUTVAR");
+        variable.setParameters(params);
+        assertEquals(expected, variable.execute(result, null));
+        assertEquals(expected, vars.getObject("OUTVAR"));
+        assertEquals("3", vars.getObject("OUTVAR_matchNr"));
     }
 
     @Test

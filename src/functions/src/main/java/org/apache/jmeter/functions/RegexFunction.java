@@ -200,19 +200,21 @@ public class RegexFunction extends AbstractFunction {
                     ThreadLocalRandom.current().nextInt(collectAllMatches.size()));
             return generateResult(result, name, tmplt, vars);
         } else {
-            try {
-                int index = Integer.parseInt(valueIndex) - 1;
-                if(index >= collectAllMatches.size()) {
-                    return defaultValue;
-                }
-                java.util.regex.MatchResult result = collectAllMatches.get(index);
-                return generateResult(result, name, tmplt, vars);
-            } catch (NumberFormatException e) {
-                float ratio = Float.parseFloat(valueIndex);
-                java.util.regex.MatchResult result = collectAllMatches
-                        .get((int) (collectAllMatches.size() * ratio + .5) - 1);
-                return generateResult(result, name, tmplt, vars);
+            int matchNumber = getMatchNumber(valueIndex, collectAllMatches.size());
+            if (matchNumber < 1 || matchNumber > collectAllMatches.size()) {
+                return defaultValue;
             }
+            return generateResult(collectAllMatches.get(matchNumber - 1), name, tmplt, vars);
+        }
+    }
+
+    private static int getMatchNumber(String valueIndex, int matchCount) {
+        try {
+            return Integer.parseInt(valueIndex);
+        } catch (NumberFormatException e) {
+            float ratio = Float.parseFloat(valueIndex);
+            // The documented ratio calculation produces a one-based match number.
+            return (int) (matchCount * ratio + .5);
         }
     }
 
@@ -267,19 +269,11 @@ public class RegexFunction extends AbstractFunction {
             MatchResult result = collectAllMatches.get(ThreadLocalRandom.current().nextInt(collectAllMatches.size()));
             return generateResult(result, name, tmplt, vars);
         } else {
-            try {
-                int index = Integer.parseInt(valueIndex) - 1;
-                if(index >= collectAllMatches.size()) {
-                    return defaultValue;
-                }
-                MatchResult result = collectAllMatches.get(index);
-                return generateResult(result, name, tmplt, vars);
-            } catch (NumberFormatException e) {
-                float ratio = Float.parseFloat(valueIndex);
-                MatchResult result = collectAllMatches
-                        .get((int) (collectAllMatches.size() * ratio + .5) - 1);
-                return generateResult(result, name, tmplt, vars);
+            int matchNumber = getMatchNumber(valueIndex, collectAllMatches.size());
+            if (matchNumber < 1 || matchNumber > collectAllMatches.size()) {
+                return defaultValue;
             }
+            return generateResult(collectAllMatches.get(matchNumber - 1), name, tmplt, vars);
         }
     }
 
