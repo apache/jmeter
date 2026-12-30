@@ -244,6 +244,16 @@ Defaults to: <code>true</code>
     HiDPI scale factor. Suggested value for HiDPI: <code>2.0</code>.
     Defaults to: <code>1.0</code>
 </property>
+<property name="jmeter.gui.zoom.level">
+    Initial GUI zoom level applied at startup (clamped to the range <code>0.25</code> to <code>4.0</code>).
+    When explicitly set, this overrides the last zoom level remembered in user preferences.
+    When unset, JMeter restores the last zoom level used in the GUI (falling back to HiDPI scaling or <code>1.0</code>).<br/>
+    Defaults to: unset
+</property>
+<property name="zoom_scale">
+    Multiplicative step factor (must be greater than <code>1.0</code>) applied for each Zoom In or Zoom Out action.<br/>
+    Defaults to: <code>1.1</code>
+</property>
 <property name="not_in_menu">
     Components to not display in JMeter GUI (GUI class name or static label).<br/>
 </property>
