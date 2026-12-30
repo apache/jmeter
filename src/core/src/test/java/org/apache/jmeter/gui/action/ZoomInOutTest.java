@@ -261,6 +261,14 @@ public class ZoomInOutTest extends JMeterTestCase {
         assertNotEquals(KeyStrokes.ZOOM_OUT, KeyStrokes.COLLAPSE_ALL);
         assertNotEquals(KeyStrokes.ZOOM_IN, KeyStrokes.EXPAND_ALL);
         assertNotEquals(KeyStrokes.ZOOM_RESET, KeyStrokes.CTRL_0);
+
+        int expectedModifiers = java.awt.event.InputEvent.CTRL_DOWN_MASK | java.awt.event.InputEvent.ALT_DOWN_MASK;
+        assertEquals(expectedModifiers, KeyStrokes.ZOOM_IN.getModifiers() & expectedModifiers);
+        assertEquals(expectedModifiers, KeyStrokes.ZOOM_OUT.getModifiers() & expectedModifiers);
+        assertEquals(expectedModifiers, KeyStrokes.ZOOM_RESET.getModifiers() & expectedModifiers);
+        assertEquals(0, KeyStrokes.ZOOM_IN.getModifiers() & java.awt.event.InputEvent.META_DOWN_MASK);
+        assertEquals(0, KeyStrokes.ZOOM_OUT.getModifiers() & java.awt.event.InputEvent.META_DOWN_MASK);
+        assertEquals(0, KeyStrokes.ZOOM_RESET.getModifiers() & java.awt.event.InputEvent.META_DOWN_MASK);
     }
 
     private static final class InMemoryPreferences extends AbstractPreferences {

@@ -95,9 +95,12 @@ public final class KeyStrokes {
     public static final KeyStroke EXPAND_ALL        = KeyStroke.getKeyStroke(KeyEvent.VK_MINUS, CONTROL_MASK | InputEvent.SHIFT_DOWN_MASK);
     public static final KeyStroke EXPAND_ALL_SUBTRACT = KeyStroke.getKeyStroke(KeyEvent.VK_SUBTRACT,
                         CONTROL_MASK | InputEvent.SHIFT_DOWN_MASK);
-    public static final KeyStroke ZOOM_IN           = KeyStroke.getKeyStroke(KeyEvent.VK_EQUALS, CONTROL_MASK | InputEvent.ALT_DOWN_MASK);
-    public static final KeyStroke ZOOM_OUT          = KeyStroke.getKeyStroke(KeyEvent.VK_MINUS, CONTROL_MASK | InputEvent.ALT_DOWN_MASK);
-    public static final KeyStroke ZOOM_RESET        = KeyStroke.getKeyStroke(KeyEvent.VK_0, CONTROL_MASK | InputEvent.ALT_DOWN_MASK);
+    // Use Ctrl+Alt (Ctrl+Option on macOS) instead of CONTROL_MASK+Alt so macOS Accessibility Zoom
+    // (Option+Command+= / Option+Command+-) does not intercept the zoom shortcuts
+    private static final int ZOOM_MASK = InputEvent.CTRL_DOWN_MASK | InputEvent.ALT_DOWN_MASK;
+    public static final KeyStroke ZOOM_IN           = KeyStroke.getKeyStroke(KeyEvent.VK_EQUALS, ZOOM_MASK);
+    public static final KeyStroke ZOOM_OUT          = KeyStroke.getKeyStroke(KeyEvent.VK_MINUS, ZOOM_MASK);
+    public static final KeyStroke ZOOM_RESET        = KeyStroke.getKeyStroke(KeyEvent.VK_0, ZOOM_MASK);
     public static final KeyStroke ALT_UP_ARROW      = KeyStroke.getKeyStroke(KeyEvent.VK_UP, InputEvent.ALT_DOWN_MASK);
     public static final KeyStroke ALT_DOWN_ARROW    = KeyStroke.getKeyStroke(KeyEvent.VK_DOWN, InputEvent.ALT_DOWN_MASK);
     public static final KeyStroke ALT_LEFT_ARROW    = KeyStroke.getKeyStroke(KeyEvent.VK_LEFT, InputEvent.ALT_DOWN_MASK);
