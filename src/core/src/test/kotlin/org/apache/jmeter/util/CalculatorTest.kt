@@ -146,4 +146,27 @@ class CalculatorTest {
             "sentBytesPerSecond({sent=50bytes, 10ms..40ms}, {sent=70bytes, 40ms..60ms})"
         )
     }
+
+    @Test
+    fun `rate uses the earliest start and the latest end when samples arrive out of order`() {
+        assertEquals(0.0, calculator.rate, "rate()")
+        calculator.addSample(SampleResult.createTestSample(5000, 10000).apply { setBodySize(300L) })
+        assertEquals(1 * 1000 / 5000.0, calculator.rate, 0.0001, "rate({5s..10s})")
+        // Starts before the first sample and ends before it as well
+        calculator.addSample(SampleResult.createTestSample(1000, 6000).apply { setBodySize(600L) })
+        assertEquals(2 * 1000 / 9000.0, calculator.rate, 0.0001, "rate({5s..10s}, {1s..6s})")
+        assertEquals(900 * 1000 / 9000.0, calculator.bytesPerSecond, 0.0001, "bytesPerSecond({5s..10s}, {1s..6s})")
+        // Within the known range, so the elapsed time should stay the same
+        calculator.addSample(SampleResult.createTestSample(2000, 3000))
+        assertEquals(3 * 1000 / 9000.0, calculator.rate, 0.0001, "rate({5s..10s}, {1s..6s}, {2s..3s})")
+    }
+
+    @Test
+    fun `rate is zero after clear`() {
+        calculator.addSample(SampleResult.createTestSample(5000, 10000))
+        calculator.clear()
+        assertEquals(0.0, calculator.rate, "rate() after clear()")
+        calculator.addSample(SampleResult.createTestSample(1000, 2000))
+        assertEquals(1.0, calculator.rate, 0.0001, "rate({1s..2s}) after clear()")
+    }
 }
