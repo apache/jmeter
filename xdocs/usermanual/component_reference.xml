@@ -153,7 +153,8 @@ Latency is set to the time it takes to login.
         using the same sampler.
         This hides or customizes the following UI elements as they are less convenient for or irrelevant to GraphQL over HTTP/HTTPS requests:
         <ul>
-          <li><b>Method</b>: Only POST and GET methods are available conforming the GraphQL over HTTP specification. POST method is selected by default.</li>
+          <li><b>Method</b>: Only POST and GET methods are available conforming the GraphQL over HTTP specification. POST method is selected by default.
+          A POST request is sent with <code>Content-Type: application/json</code>, unless an HTTP Header Manager sets another one.</li>
           <li><b>Parameters</b> and <b>Post Body</b> tabs: you may view or edit parameter content through Query, Variables and Operation Name UI elements instead.</li>
           <li><b>File Upload</b> tab: irrelevant to GraphQL queries.</li>
           <li><b>Embedded Resources from HTML Files</b> section in the Advanced tab: irrelevant in GraphQL JSON responses.</li>
