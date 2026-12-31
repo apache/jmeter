@@ -713,7 +713,8 @@ public class BasicCurlParser {
 
     public Request parse(String commandLine) {
         String[] args = translateCommandline(commandLine);
-        CLArgsParser parser = new CLArgsParser(args, OPTIONS);
+        // Accept empty values, like --data ''
+        CLArgsParser parser = new CLArgsParser(args, OPTIONS, null, true);
         String error = parser.getErrorString();
         boolean isPostToGet = false;
         if (error == null) {
@@ -1004,7 +1005,7 @@ public class BasicCurlParser {
        if ("data-urlencode".equals(dataOptionName)) {
            postdata = encodePostdata(postdata);
        } else {
-           if (postdata.charAt(0) == '@' && !"data-raw".equals(dataOptionName)) {
+           if (postdata.startsWith("@") && !"data-raw".equals(dataOptionName)) {
                postdata = unquote(postdata.substring(1, postdata.length()));
                postdata = readFromFile(postdata);
                if (!"data-binary".equals(dataOptionName)) {

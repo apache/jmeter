@@ -24,6 +24,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public final class ClutilTestCase {
     private static final String[] ARGLIST1 = new String[] { "--you", "are", "--all", "-cler", "kid" };
@@ -474,6 +476,69 @@ public final class ClutilTestCase {
         assertEquals(1, size);
         assertEquals(FILE_OPT, clOptions.get(0).getDescriptor().getId());
         assertEquals("-=-", clOptions.get(0).getArgument());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "--one", "--one=", "-1" })
+    public void testEmptyRequiredArg(String option) {
+        // The empty argument is followed by an option, by text, and by nothing
+        final CLArgsParser parser = new CLArgsParser(
+                new String[] { option, "", "--none", option, "", "text", option, "" }, OPTIONS, null, true);
+
+        assertNull(parser.getErrorString(), parser.getErrorString());
+
+        final List<CLOption> clOptions = parser.getArguments();
+
+        assertEquals(5, clOptions.size());
+        assertEquals('1', clOptions.get(0).getDescriptor().getId());
+        assertEquals("", clOptions.get(0).getArgument());
+        assertEquals('0', clOptions.get(1).getDescriptor().getId());
+        assertEquals('1', clOptions.get(2).getDescriptor().getId());
+        assertEquals("", clOptions.get(2).getArgument());
+        assertEquals(CLOption.TEXT_ARGUMENT, clOptions.get(3).getDescriptor().getId());
+        assertEquals("text", clOptions.get(3).getArgument());
+        assertEquals('1', clOptions.get(4).getDescriptor().getId());
+        assertEquals("", clOptions.get(4).getArgument());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "--one", "--one=", "-1" })
+    public void testMissingRequiredArg(String option) {
+        final CLArgsParser parser = new CLArgsParser(new String[] { "text", option }, OPTIONS, null, true);
+
+        assertNotNull(parser.getErrorString(), "The option has no argument");
+    }
+
+    @Test
+    public void testEmptyArgAfterAttachedValue() {
+        final CLArgsParser parser = new CLArgsParser(new String[] { "-1value", "" }, OPTIONS, null, true);
+
+        assertNull(parser.getErrorString(), parser.getErrorString());
+        assertEquals(1, parser.getArguments().size());
+        assertEquals("value", parser.getArguments().get(0).getArgument());
+    }
+
+    @Test
+    public void testEmptyArgAfterOptionWithoutArgument() {
+        final CLArgsParser parser = new CLArgsParser(new String[] { "--none", "" }, OPTIONS, null, true);
+
+        assertNull(parser.getErrorString(), parser.getErrorString());
+        assertEquals(1, parser.getArguments().size());
+        assertEquals(0, parser.getArguments().get(0).getArgumentCount());
+    }
+
+    @Test
+    public void testEmptyArgIsSkippedByDefault() {
+        // The JMeter command line relies on this, for example for -R ""
+        CLArgsParser parser = new CLArgsParser(new String[] { "-1", "" }, OPTIONS);
+        assertNull(parser.getErrorString(), parser.getErrorString());
+        assertEquals(1, parser.getArguments().size());
+        assertNull(parser.getArguments().get(0).getArgument());
+
+        parser = new CLArgsParser(new String[] { "--one", "", "text" }, OPTIONS);
+        assertNull(parser.getErrorString(), parser.getErrorString());
+        assertEquals(1, parser.getArguments().size());
+        assertEquals("text", parser.getArguments().get(0).getArgument());
     }
 
     @Test
