@@ -71,6 +71,8 @@ public final class CLArgsParser {
 
     private final ParserControl control;
 
+    private final boolean acceptEmptyArguments;
+
     private String errorMessage;
 
     private String[] unparsedArgs = new String[] {};
@@ -218,6 +220,27 @@ public final class CLArgsParser {
      *            the parser control used determine behaviour of parser
      */
     public CLArgsParser(final String[] args, final CLOptionDescriptor[] optionDescriptors, final ParserControl control) {
+        this(args, optionDescriptors, control, false);
+    }
+
+    /**
+     * Create a parser that can deal with options and parses certain args.
+     *
+     * @param args
+     *            the args, typically that passed to the
+     *            <code>public static void main(String[] args)</code> method.
+     * @param optionDescriptors
+     *            the option descriptors
+     * @param control
+     *            the parser control used determine behaviour of parser
+     * @param acceptEmptyArguments
+     *            true to use an empty argument as the value of an option that requires one argument,
+     *            false to parse it like the other constructors do
+     * @since 6.0
+     */
+    public CLArgsParser(final String[] args, final CLOptionDescriptor[] optionDescriptors, final ParserControl control,
+            final boolean acceptEmptyArguments) {
+        this.acceptEmptyArguments = acceptEmptyArguments;
         this.optionDescriptors = optionDescriptors;
         this.control = control;
         this.args = args;
@@ -365,6 +388,12 @@ public final class CLArgsParser {
         this.stringLength = this.args[this.argIndex].length();
 
         while (true) {
+            if (this.acceptEmptyArguments && STATE_REQUIRE_ARG == this.state && skipEmptyArgument()) {
+                this.option.addArgument("");
+                addOption(this.option);
+                this.state = STATE_NORMAL;
+            }
+
             this.ch = peekAtChar();
 
             if (this.argIndex >= this.args.length) {
@@ -463,6 +492,27 @@ public final class CLArgsParser {
         }
 
         return this.args[this.argIndex].charAt(this.stringIndex++);
+    }
+
+    /**
+     * Moves past the argument that follows an option if that argument is an empty string.
+     * {@link #readChar()} returns 0 both for the end of an argument and for an empty argument,
+     * so the parser would otherwise miss the empty one.
+     *
+     * @return true if the option is followed by an empty argument
+     */
+    private boolean skipEmptyArgument() {
+        // After "--option" the parser is at the next argument, after "-o" and "--option=" at the end of the option
+        final boolean atEndOfOption = this.stringIndex > 0 && this.stringIndex == this.stringLength;
+        final int index = atEndOfOption ? this.argIndex + 1 : this.argIndex;
+        if (index >= this.args.length || !this.args[index].isEmpty()) {
+            return false;
+        }
+        this.argIndex = index;
+        this.stringIndex = 0;
+        this.stringLength = 0;
+        readChar(); // moves to the argument after the empty one
+        return true;
     }
 
     private char tokesep; // Keep track of token separator

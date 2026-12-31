@@ -41,6 +41,8 @@ import org.apache.jmeter.protocol.http.curl.StringArgumentHolder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public class BasicCurlParserTest {
 
@@ -407,6 +409,28 @@ public class BasicCurlParserTest {
         BasicCurlParser.Request request = basicCurlParser.parse(cmdLine);
         assertEquals("value=%C3%A9", request.getPostData(),
                 "With method 'parser',the parameters need to be encoded' ");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "curl --data '' https://example.invalid/path",
+            "curl https://example.invalid/path --data ''",
+            "curl --data-raw \"\" https://example.invalid/path",
+            "curl -d '' https://example.invalid/path",
+            "curl https://example.invalid/path -d ''"
+    })
+    public void testEmptyData(String cmdLine) {
+        BasicCurlParser.Request request = new BasicCurlParser().parse(cmdLine);
+        assertEquals("https://example.invalid/path", request.getUrl());
+        assertEquals("POST", request.getMethod());
+        assertEquals("", request.getPostData());
+    }
+
+    @Test
+    public void testDataRawStartingWithAt() {
+        String cmdLine = "curl https://example.invalid/path --data-raw '@value'";
+        BasicCurlParser.Request request = new BasicCurlParser().parse(cmdLine);
+        assertEquals("@value", request.getPostData());
     }
 
     @Test
