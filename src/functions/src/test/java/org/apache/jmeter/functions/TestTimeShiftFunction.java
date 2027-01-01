@@ -26,6 +26,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.Year;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -248,6 +249,11 @@ class TestTimeShiftFunction extends JMeterTestCase {
             "yyyy-MM-dd KK:mm a           | 2025-06-15 02:30 PM           | PT1H | 2025-06-15 03:30 PM",
             "yyyy-MM-dd kk:mm             | 2025-06-15 14:30              | PT1H | 2025-06-15 15:30",
             "uuuu-MM-dd                   | 2025-06-15                    | P1D  | 2025-06-16",
+            "yyyy-DDD                     | 2024-045                      | P1D  | 2024-046",
+            "yyyy-DDD HH:mm               | 2024-045 10:30                | PT1H | 2024-045 11:30",
+            "EEE, dd MMM yyyy             | Wed, 14 Feb 2024              | P1D  | Thu, 15 Feb 2024",
+            "yyyy-MM-dd DDD               | 2024-02-14 045                | P1D  | 2024-02-15 046",
+            "YYYY-'W'ww-EEE               | 2024-W03-Tue                  | P1D  | 2024-W03-Wed",
     })
     void testDateIsNotOverriddenByDefaults(String format, String date, String shift, String expected) throws Exception {
         function.setParameters(makeParams(format, date, shift, "en_US", ""));
@@ -255,8 +261,32 @@ class TestTimeShiftFunction extends JMeterTestCase {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"en_US", "de_DE"})
+    void testWeekBasedDate(String locale) throws Exception {
+        function.setParameters(makeParams("YYYY-'W'ww-e", "2024-W03-2", "P1D", locale, ""));
+        assertEquals("2024-W03-3", function.execute(result, null));
+    }
+
+    @Test
+    void testWeekWithoutDayOfWeek() throws Exception {
+        String week = Year.now() + "-W01";
+        function.setParameters(makeParams("YYYY-'W'ww", week, "PT1H", "en_US", ""));
+        assertEquals(week, function.execute(result, null));
+    }
+
+    @Test
+    void testWeekBasedYearWithMonthAndDay() throws Exception {
+        Year year = Year.now();
+        function.setParameters(makeParams("YYYY-MM-dd", year + "-06-15", "P1D", "en_US", ""));
+        assertEquals(year + "-06-16", function.execute(result, null));
+    }
+
+    @ParameterizedTest
     @CsvSource(delimiter = '|', quoteCharacter = '"', value = {
             "yyyy-MM-dd               | 2025-06-15                | PT23H59M | 2025-06-15",
+            "yyyy-MM                  | 2024-02                   | P29D     | 2024-03",
+            "yyyy-ww                  | 2024-01                   | P1D      | 2024-01",
+            "EEE uuuu-MM              | Thu 2024-02               | P1D      | Fri 2024-02",
             "yyyy                     | 2025                      | P365D    | 2026",
             "dd/MM                    | 15/06                     | P1D      | 16/06",
             // 02-29 becomes 02-28 when the current year is not a leap year
