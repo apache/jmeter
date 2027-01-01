@@ -18,6 +18,9 @@
 package org.apache.jmeter.control;
 
 import java.io.Serializable;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 
 import org.apache.jmeter.samplers.Sampler;
 import org.apache.jmeter.testelement.TestElement;
@@ -46,6 +49,12 @@ public class InterleaveControl extends GenericController implements Serializable
     private boolean currentReturnedAtLeastOne;
 
     private boolean stillSame = true;
+
+    /**
+     * Sub controllers that have returned a sampler and have not yet returned null,
+     * only used when sub-controller blocks are ignored. Created on first use.
+     */
+    private transient Set<Controller> midPass;
 
     /***************************************************************************
      * Constructor for the InterleaveControl object
@@ -102,18 +111,34 @@ public class InterleaveControl extends GenericController implements Serializable
     @Override
     protected Sampler nextIsAController(Controller controller) throws NextIsNullException {
         Sampler sampler = controller.next();
+        if (sampler == null && endedItsPass(controller)) {
+            // The null only marked the end of the previous pass, so ask again
+            sampler = controller.next();
+        }
         if (sampler == null) {
             currentReturnedNull(controller);
             return next();
         }
         currentReturnedAtLeastOne = true;
         if (getStyle() == IGNORE_SUB_CONTROLLERS) {
+            getMidPass().add(controller);
             incrementCurrent();
             skipNext = true;
         } else {
             searchStart = null;
         }
         return sampler;
+    }
+
+    private boolean endedItsPass(Controller controller) {
+        return getStyle() == IGNORE_SUB_CONTROLLERS && getMidPass().remove(controller) && !controller.isDone();
+    }
+
+    private Set<Controller> getMidPass() {
+        if (midPass == null) {
+            midPass = Collections.newSetFromMap(new IdentityHashMap<>());
+        }
+        return midPass;
     }
 
     /**
@@ -161,8 +186,12 @@ public class InterleaveControl extends GenericController implements Serializable
     @Override
     protected void currentReturnedNull(Controller c) {
         if (c.isDone()) {
+            if (searchStart == c) {
+                // The search cannot get back to a removed element, so restart it from the next one
+                searchStart = null;
+            }
             removeCurrentElement();
-        } else if (getStyle() == USE_SUB_CONTROLLERS) {
+        } else {
             incrementCurrent();
         }
     }
@@ -193,6 +222,7 @@ public class InterleaveControl extends GenericController implements Serializable
     @Override
     public void initialize() {
         super.initialize();
+        midPass = null;
         // get a different start index
         if(getInterleaveAccrossThreads()) {
             this.current = getThreadContext().getThreadNum() % getSubControllers().size();

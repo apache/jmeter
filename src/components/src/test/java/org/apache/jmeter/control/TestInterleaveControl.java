@@ -18,11 +18,15 @@
 package org.apache.jmeter.control;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import org.apache.jmeter.junit.JMeterTestCase;
 import org.apache.jmeter.junit.stubs.TestSampler;
+import org.apache.jmeter.samplers.Sampler;
 import org.apache.jmeter.testelement.TestElement;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public class TestInterleaveControl extends JMeterTestCase {
 
@@ -227,6 +231,65 @@ public class TestInterleaveControl extends JMeterTestCase {
                 assertEquals(order[counter], sampler.getName(), "failed on" + counter);
                 counter++;
             }
+        }
+    }
+
+    /** Has a child, but declines to run it, like an If Controller with a false condition. */
+    private static GenericController decliningController() {
+        GenericController controller = new GenericController() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public Sampler next() {
+                return null;
+            }
+        };
+        controller.addTestElement(new TestSampler("never"));
+        return controller;
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {InterleaveControl.IGNORE_SUB_CONTROLLERS, InterleaveControl.USE_SUB_CONTROLLERS})
+    public void childThatReturnsNothingIsSkipped(int style) {
+        InterleaveControl controller = new InterleaveControl();
+        controller.setStyle(style);
+        controller.addTestElement(decliningController());
+        controller.addTestElement(new TestSampler("one"));
+        controller.setRunningVersion(true);
+        controller.initialize();
+        for (int i = 0; i < 3; i++) {
+            assertEquals("one", controller.next().getName());
+            assertNull(controller.next());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {InterleaveControl.IGNORE_SUB_CONTROLLERS, InterleaveControl.USE_SUB_CONTROLLERS})
+    public void returnsNothingWhenNoChildRunsAnything(int style) {
+        for (InterleaveControl controller : new InterleaveControl[] {new InterleaveControl(), new RandomController()}) {
+            controller.setStyle(style);
+            controller.addTestElement(decliningController());
+            controller.addTestElement(decliningController());
+            controller.setRunningVersion(true);
+            controller.initialize();
+            for (int i = 0; i < 3; i++) {
+                assertNull(controller.next());
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {InterleaveControl.IGNORE_SUB_CONTROLLERS, InterleaveControl.USE_SUB_CONTROLLERS})
+    public void returnsNothingAfterRemovingAFinishedChild(int style) {
+        InterleaveControl controller = new InterleaveControl();
+        controller.setStyle(style);
+        // A controller without children is done as soon as it is asked for a sampler
+        controller.addTestElement(new GenericController());
+        controller.addTestElement(decliningController());
+        controller.setRunningVersion(true);
+        controller.initialize();
+        for (int i = 0; i < 3; i++) {
+            assertNull(controller.next());
         }
     }
 }

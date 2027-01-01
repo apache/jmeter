@@ -183,6 +183,14 @@ Summary
     <li><pr>6935</pr><issue>5745</issue>Name the JSON types in JSON Assertion failure messages when the expected and the actual value have different types, so <code>"8"</code> and <code>8</code> no longer fail with <code>expected to be '8', but found '8'</code>. Contributed by Apoorva Singhal (github.com/apoorv601singhal)</li>
   </ul>
 
+  <h3>Controllers</h3>
+  <ul>
+    <li><issue>3915</issue>Fix <code>StackOverflowError</code> in Interleave Controller and Random Controller when a child controller
+      returns no sampler, for example a Throughput Controller which reached its limit, and <code>Ignore sub-controller blocks</code>
+      is checked. The controller now moves on to the next child. A related <code>StackOverflowError</code> after a finished child
+      was removed, which could happen with the option unchecked too, is fixed as well. Contributed by David Boxall (github.com/DavBox)</li>
+  </ul>
+
   <h3>HTTP Samplers and Test Script Recorder</h3>
   <ul>
     <li><pr>6893</pr>Return HTTP/2 samples of the HttpClient5 implementation only once their connection is back in the pool, so the next sample reuses it instead of opening a second connection. The wait is not counted in the elapsed time and is capped at one second.</li>
