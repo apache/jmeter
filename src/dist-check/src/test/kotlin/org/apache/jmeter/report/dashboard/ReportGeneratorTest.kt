@@ -26,6 +26,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.api.parallel.Isolated
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
@@ -44,6 +46,8 @@ class ReportGeneratorTest : JMeterTestCase() {
     @BeforeEach
     fun useTempDirectoryForReportFiles() {
         JMeterUtils.setProperty("jmeter.reportgenerator.temp_dir", File(reportTempDirectory, "temp").absolutePath)
+        // A test that overrides the templates must not affect the tests that run after it
+        JMeterUtils.getJMeterProperties().remove("jmeter.reportgenerator.exporter.html.property.template_dir")
     }
 
     /**
@@ -98,6 +102,33 @@ class ReportGeneratorTest : JMeterTestCase() {
         val actualRoot = mapper.readTree(statistics)
 
         assertEquals(expectedRoot, actualRoot, "test report json file")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["result.csv", "run[1.csv"])
+    fun `check that only the given results file is reported`(fileName: String) {
+        val source = File(combine("testfiles", "HTMLReportTestFile.csv"))
+        val results = source.copyTo(File(reportTempDirectory, fileName))
+        source.copyTo(File(reportTempDirectory, fileName.removeSuffix(".csv") + "-1.csv"))
+
+        JMeterUtils.setProperty("jmeter.reportgenerator.outputdir", testDirectory.absolutePath)
+        ReportGenerator(results.absolutePath, null).generate()
+
+        val mapper = ObjectMapper()
+        val expected = ReportGenerator::class.java.getResource("/org/apache/jmeter/gui/report/HTMLReportExpect.json")
+        val actual = mapper.readTree(File(testDirectory, "statistics.json"))
+        assertEquals(mapper.readTree(expected), actual, "test report json file")
+    }
+
+    @Test
+    fun `check that report generation leaves other files in the temporary directory`() {
+        val tempDirectory = File(reportTempDirectory, "temp").apply { mkdir() }
+        val otherRun = File(tempDirectory, "latencyVsRequest").apply { mkdir() }
+
+        JMeterUtils.setProperty("jmeter.reportgenerator.outputdir", testDirectory.absolutePath)
+        ReportGenerator(combine("testfiles", "HTMLReportTestFile.csv"), null).generate()
+
+        assertEquals(listOf(otherRun), tempDirectory.listFiles()?.toList(), "temporary directory contents")
     }
 
     @Test
