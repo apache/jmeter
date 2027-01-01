@@ -17,6 +17,8 @@
 
 package org.apache.jmeter.functions;
 
+import java.text.ParsePosition;
+import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.Year;
@@ -26,6 +28,8 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoField;
+import java.time.temporal.TemporalAccessor;
+import java.time.temporal.WeekFields;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
@@ -89,10 +93,17 @@ public class TimeShift extends AbstractFunction {
 
         private final String format;
         private final Locale locale;
+        private final boolean defaultHour;
+        private final boolean defaultYear;
+        private final boolean defaultDate;
 
-        private LocaleFormatObject(String format, Locale locale) {
+        private LocaleFormatObject(String format, Locale locale, boolean defaultHour, boolean defaultYear,
+                boolean defaultDate) {
             this.format = format;
             this.locale = locale;
+            this.defaultHour = defaultHour;
+            this.defaultYear = defaultYear;
+            this.defaultDate = defaultDate;
         }
 
         private String getFormat() {
@@ -115,6 +126,9 @@ public class TimeShift extends AbstractFunction {
             }
 
             return format.equals(otherError.getFormat())
+                    && defaultHour == otherError.defaultHour
+                    && defaultYear == otherError.defaultYear
+                    && defaultDate == otherError.defaultDate
                     && locale.getDisplayName().equals(otherError.getLocale().getDisplayName());
         }
 
@@ -146,8 +160,7 @@ public class TimeShift extends AbstractFunction {
         DateTimeFormatter formatter = null;
         if (StringUtilities.isNotEmpty(format)) {
             try {
-                LocaleFormatObject lfo = new LocaleFormatObject(format, locale);
-                formatter = dateTimeFormatterCache.get(lfo, TimeShift::createFormatter);
+                formatter = getFormatter(true, true, true);
             } catch (IllegalArgumentException ex) {
                 log.error("Format date pattern '{}' is invalid "
                         + "(see https://docs.oracle.com/javase/8/docs/api/java/time/format/DateTimeFormatter.html)",
@@ -159,12 +172,12 @@ public class TimeShift extends AbstractFunction {
         if (!dateToShift.isEmpty()) {
             try {
                 if (formatter != null) {
-                    zonedDateTimeToShift = ZonedDateTime.parse(dateToShift, formatter);
+                    zonedDateTimeToShift = ZonedDateTime.parse(dateToShift, getFormatterForDate(dateToShift, formatter));
                 } else {
                     zonedDateTimeToShift = ZonedDateTime.ofInstant(Instant.ofEpochMilli(Long.parseLong(dateToShift)),
                             systemDefaultZoneID);
                 }
-            } catch (DateTimeParseException | NumberFormatException ex) {
+            } catch (DateTimeException | NumberFormatException ex) {
                 log.error("Failed to parse the date '{}' to shift with formatter '{}'",
                         dateToShift, formatter, ex); // $NON-NLS-1$
             }
@@ -198,23 +211,55 @@ public class TimeShift extends AbstractFunction {
         return dateString;
     }
 
+    private DateTimeFormatter getFormatter(boolean defaultHour, boolean defaultYear, boolean defaultDate) {
+        LocaleFormatObject lfo = new LocaleFormatObject(format, locale, defaultHour, defaultYear, defaultDate);
+        return dateTimeFormatterCache.get(lfo, TimeShift::createFormatter);
+    }
+
+    /**
+     * Returns a formatter without the defaults that would conflict with the date. For example, the date might have
+     * the hour as {@code 02 PM}, which does not set {@link ChronoField#HOUR_OF_DAY}, so the default would be used too.
+     */
+    private DateTimeFormatter getFormatterForDate(String date, DateTimeFormatter formatter) {
+        // The formatter has no defaults for the fields below, so they are present only if they come from the date
+        TemporalAccessor fields = formatter.parseUnresolved(date, new ParsePosition(0));
+        if (fields == null) {
+            // The date does not match the format, so parsing it with the same formatter reports the error
+            return formatter;
+        }
+        boolean hasHour = fields.isSupported(ChronoField.CLOCK_HOUR_OF_DAY)
+                || (fields.isSupported(ChronoField.AMPM_OF_DAY)
+                && (fields.isSupported(ChronoField.HOUR_OF_AMPM) || fields.isSupported(ChronoField.CLOCK_HOUR_OF_AMPM)));
+        WeekFields weekFields = WeekFields.of(locale);
+        boolean hasWeekDate = fields.isSupported(weekFields.weekBasedYear())
+                && fields.isSupported(weekFields.weekOfWeekBasedYear())
+                && (fields.isSupported(ChronoField.DAY_OF_WEEK) || fields.isSupported(weekFields.dayOfWeek()));
+        boolean hasYear = fields.isSupported(ChronoField.YEAR) || hasWeekDate;
+        boolean hasDate = fields.isSupported(ChronoField.DAY_OF_YEAR) || hasWeekDate;
+        return getFormatter(!hasHour, !hasYear, !hasDate);
+    }
+
     @SuppressWarnings("JavaTimeDefaultTimeZone")
     private static DateTimeFormatter createFormatter(LocaleFormatObject format) {
         log.debug("Create a new instance of DateTimeFormatter for format '{}' in the cache", format);
-        return new DateTimeFormatterBuilder().appendPattern(format.getFormat())
+        DateTimeFormatterBuilder builder = new DateTimeFormatterBuilder().appendPattern(format.getFormat())
                 .parseDefaulting(ChronoField.NANO_OF_SECOND, 0)
-                .parseDefaulting(ChronoField.MILLI_OF_SECOND, 0)
                 .parseDefaulting(ChronoField.SECOND_OF_MINUTE, 0)
                 .parseDefaulting(ChronoField.MINUTE_OF_HOUR, 0)
-                .parseDefaulting(ChronoField.HOUR_OF_DAY, 0)
-                .parseDefaulting(ChronoField.DAY_OF_MONTH, 1)
-                .parseDefaulting(ChronoField.MONTH_OF_YEAR, 1)
-                // TODO: what if year changes? (e.g. the year changes as the test executes)
-                .parseDefaulting(ChronoField.YEAR_OF_ERA, Year.now().getValue())
                 // TODO: offset seconds might vary over time, so it is likely we should not provide a default for OFFSET_SECONDS
-                .parseDefaulting(ChronoField.OFFSET_SECONDS, ZonedDateTime.now().getOffset().getTotalSeconds())
-                .toFormatter(format.getLocale());
-
+                .parseDefaulting(ChronoField.OFFSET_SECONDS, ZonedDateTime.now().getOffset().getTotalSeconds());
+        if (format.defaultHour) {
+            builder.parseDefaulting(ChronoField.HOUR_OF_DAY, 0);
+        }
+        if (format.defaultYear) {
+            // TODO: what if year changes? (e.g. the year changes as the test executes)
+            builder.parseDefaulting(ChronoField.YEAR_OF_ERA, Year.now().getValue());
+        }
+        if (format.defaultDate) {
+            builder.parseDefaulting(ChronoField.DAY_OF_MONTH, 1)
+                    .parseDefaulting(ChronoField.MONTH_OF_YEAR, 1);
+        }
+        return builder.toFormatter(format.getLocale());
     }
 
     /** {@inheritDoc} */
