@@ -52,7 +52,9 @@ class NonGuiExitCodeTest : JMeterTestCase() {
                   <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="Thread Group">
                     <stringProp name="ThreadGroup.num_threads">1</stringProp>
                     <stringProp name="ThreadGroup.ramp_time">0</stringProp>
-                    <elementProp name="ThreadGroup.main_controller" elementType="LoopController">
+                    <boolProp name="ThreadGroup.scheduler">false</boolProp>
+                    <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" testname="Loop Controller" enabled="true">
+                      <boolProp name="LoopController.continue_forever">false</boolProp>
                       <stringProp name="LoopController.loops">1</stringProp>
                     </elementProp>
                   </ThreadGroup>
@@ -80,7 +82,7 @@ class NonGuiExitCodeTest : JMeterTestCase() {
             if (expectedExitCode != 0) {
                 assertTrue(log.readText().contains("Error occurred compiling the tree")) { log.readText() }
             } else {
-                assertTrue(results.readLines().any { it.contains(samplerName) }) { results.readText() }
+                assertEquals(1, results.readLines().count { it.contains(samplerName) }) { results.readText() }
             }
             assertEquals(expectedExitCode, process.exitValue()) { output.readText() + "\n" + log.readText() }
         } finally {
