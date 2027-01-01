@@ -31,9 +31,11 @@ import java.net.UnknownHostException;
 import java.util.function.Predicate;
 
 import org.apache.jmeter.config.Arguments;
+import org.apache.jmeter.protocol.http.config.gui.GraphQLUrlConfigGui;
 import org.apache.jmeter.protocol.http.control.AuthManager;
 import org.apache.jmeter.protocol.http.control.CacheManager;
 import org.apache.jmeter.protocol.http.control.CookieManager;
+import org.apache.jmeter.protocol.http.control.Header;
 import org.apache.jmeter.protocol.http.control.HeaderManager;
 import org.apache.jmeter.protocol.http.sampler.HTTPSamplerBase.SourceType;
 import org.apache.jmeter.protocol.http.util.HTTPConstants;
@@ -42,6 +44,7 @@ import org.apache.jmeter.protocol.http.util.HTTPFileArg;
 import org.apache.jmeter.samplers.Interruptible;
 import org.apache.jmeter.samplers.SampleResult;
 import org.apache.jmeter.util.JMeterUtils;
+import org.apache.jorphan.util.StringUtilities;
 
 /**
  * Base class for HTTP implementations used by the HTTPSamplerProxy sampler.
@@ -226,11 +229,31 @@ public abstract class HTTPAbstractImpl implements Interruptible, HTTPConstantsIn
 
     /**
      * Invokes {@link HTTPSamplerBase#getHeaderManager()}
+     * <p>
+     * A GraphQL request sent with POST has a JSON body, so {@code Content-Type: application/json}
+     * is added to the headers, unless a Content-Type is already defined there.
      *
      * @return the {@link HeaderManager} of the associated test element
      */
     protected HeaderManager getHeaderManager() {
-        return testElement.getHeaderManager();
+        HeaderManager headerManager = testElement.getHeaderManager();
+        if (!isGraphQLPost()
+                || headerManager != null
+                && headerManager.getFirstHeaderNamed(HTTPConstants.HEADER_CONTENT_TYPE) != null) {
+            return headerManager;
+        }
+        // Work on a copy, the header manager of the test element must stay as configured
+        HeaderManager withContentType = headerManager == null
+                ? new HeaderManager()
+                : (HeaderManager) headerManager.clone();
+        withContentType.add(new Header(HTTPConstants.HEADER_CONTENT_TYPE,
+                "application/json; charset=" + getContentEncoding()));
+        return withContentType;
+    }
+
+    private boolean isGraphQLPost() {
+        return HTTPConstants.POST.equals(testElement.getMethod())
+                && StringUtilities.isNotEmpty(testElement.getPropertyAsString(GraphQLUrlConfigGui.QUERY));
     }
 
     /**
