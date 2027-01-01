@@ -373,7 +373,7 @@ public class JMeter implements JMeterPlugin {
             System.out.println(CLUtil.describeOptions(options).toString());//NOSONAR
             // repeat the error so no need to scroll back past the usage to see it
             System.out.println("Error: " + error);//NOSONAR
-            return;
+            System.exit(1);//NOSONAR // diff-coverage: ignore -- JMeterExitCodeTest runs it in a separate JVM
         }
         try {
             initializeProperties(parser); // Also initialises JMeter logging
@@ -512,6 +512,7 @@ public class JMeter implements JMeterPlugin {
         } catch (IllegalUserActionException e) {// NOSONAR
             System.out.println("Incorrect Usage:"+e.getMessage());//NOSONAR
             System.out.println(CLUtil.describeOptions(options).toString());//NOSONAR
+            System.exit(1);//NOSONAR // diff-coverage: ignore -- JMeterExitCodeTest runs it in a separate JVM
         } catch (Throwable e) { // NOSONAR
             log.error("An error occurred: ", e);
             System.out.println("An error occurred: " + e.getMessage());//NOSONAR
