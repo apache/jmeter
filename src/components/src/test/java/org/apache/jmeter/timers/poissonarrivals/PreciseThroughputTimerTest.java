@@ -18,15 +18,24 @@
 package org.apache.jmeter.timers.poissonarrivals;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Random;
 
+import org.apache.jmeter.control.LoopController;
+import org.apache.jmeter.junit.JMeterTestCase;
+import org.apache.jmeter.threads.AbstractThreadGroup;
+import org.apache.jmeter.threads.JMeterContext;
+import org.apache.jmeter.threads.JMeterContextService;
+import org.apache.jmeter.threads.JMeterThread;
+import org.apache.jmeter.threads.ThreadGroup;
+import org.apache.jorphan.collections.ListedHashTree;
 import org.junit.jupiter.api.Test;
 
-public class PreciseThroughputTimerTest {
+public class PreciseThroughputTimerTest extends JMeterTestCase {
 
     @Test
     public void testTimer1() throws Exception {
@@ -73,6 +82,67 @@ public class PreciseThroughputTimerTest {
                     "throughput=" + throughput + ", duration=" + duration +
                     "seed=" + seed + ", batchSize=" + batchSize);
         }
+    }
+
+    @Test
+    public void testThreadGroupsDoNotResetEachOthersSchedule() {
+        // https://github.com/apache/jmeter/issues/7004
+        JMeterContextService.endTest();
+        JMeterContextService.startTest();
+        JMeterContext context = JMeterContextService.getContext();
+        JMeterThread previousThread = context.getThread();
+        AbstractThreadGroup previousThreadGroup = context.getThreadGroup();
+        try {
+            long now = System.currentTimeMillis();
+            AbstractThreadGroup firstGroup = new ThreadGroup();
+            firstGroup.setStartTime(now - 1000);
+            AbstractThreadGroup secondGroup = new ThreadGroup();
+            secondGroup.setStartTime(now - 500);
+            JMeterThread firstThread = createThread(firstGroup);
+            JMeterThread secondThread = createThread(secondGroup);
+
+            PreciseThroughputTimer timer = new PreciseThroughputTimer();
+            timer.setThroughput(1);
+            timer.setThroughputPeriod(1);
+            timer.setDuration(60);
+            timer.setBatchSize(1);
+            timer.setRandomSeed(42L);
+
+            long firstGroupInitialDelay = delayFor(context, firstThread, firstGroup, timer);
+            long secondGroupInitialDelay = delayFor(context, secondThread, secondGroup, timer);
+            long firstGroupDelay = firstGroupInitialDelay;
+            long secondGroupDelay = secondGroupInitialDelay;
+            for (int i = 0; i < 4; i++) {
+                firstGroupDelay = delayFor(context, firstThread, firstGroup, timer);
+                secondGroupDelay = delayFor(context, secondThread, secondGroup, timer);
+            }
+
+            assertTrue(firstGroupDelay - firstGroupInitialDelay > 1000,
+                    "First thread group should keep consuming its own schedule, initial delay was "
+                            + firstGroupInitialDelay + " ms, delay after 4 more samples was " + firstGroupDelay + " ms");
+            assertTrue(secondGroupDelay - secondGroupInitialDelay > 1000,
+                    "Second thread group should keep consuming its own schedule, initial delay was "
+                            + secondGroupInitialDelay + " ms, delay after 4 more samples was " + secondGroupDelay + " ms");
+        } finally {
+            context.setThread(previousThread);
+            context.setThreadGroup(previousThreadGroup);
+            JMeterContextService.endTest();
+        }
+    }
+
+    private static JMeterThread createThread(AbstractThreadGroup group) {
+        ListedHashTree hashTree = new ListedHashTree();
+        hashTree.add(new LoopController());
+        JMeterThread thread = new JMeterThread(hashTree, null, null);
+        thread.setThreadGroup(group);
+        return thread;
+    }
+
+    private static long delayFor(JMeterContext context, JMeterThread thread, AbstractThreadGroup group,
+            PreciseThroughputTimer timer) {
+        context.setThread(thread);
+        context.setThreadGroup(group);
+        return timer.delay();
     }
 
     @Test
