@@ -123,6 +123,7 @@ public class StandardJMeterEngine implements JMeterEngine, Runnable {
     private HashTree test;
 
     private final String host;
+    private final Runnable onCompilationFailure;
 
     // The list of current thread groups; may be setUp, main, or tearDown.
     private final List<AbstractThreadGroup> groups = new CopyOnWriteArrayList<>();
@@ -132,7 +133,17 @@ public class StandardJMeterEngine implements JMeterEngine, Runnable {
     }
 
     public StandardJMeterEngine(String host) {
+        this(host, () -> { });
+    }
+
+    /**
+     * Creates an engine with a handler for test plan compilation failures.
+     * @param host remote host, or null for a local engine
+     * @param onCompilationFailure invoked after reporting a compilation failure
+     */
+    public StandardJMeterEngine(String host, Runnable onCompilationFailure) {
         this.host = host;
+        this.onCompilationFailure = onCompilationFailure;
         // Hack to allow external control
         initSingletonEngine(this);
     }
@@ -412,6 +423,7 @@ public class StandardJMeterEngine implements JMeterEngine, Runnable {
         } catch (RuntimeException e) {
             log.error("Error occurred compiling the tree:",e);
             JMeterUtils.reportErrorToUser("Error occurred compiling the tree: - see log file", e);
+            onCompilationFailure.run();
             return; // no point continuing
         }
         // Notification of test listeners needs to happen after function

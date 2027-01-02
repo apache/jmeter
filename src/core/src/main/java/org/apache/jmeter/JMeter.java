@@ -1010,7 +1010,7 @@ public class JMeter implements JMeterPlugin {
             List<JMeterEngine> engines = new ArrayList<>();
             println("Created the tree successfully using "+testFile);
             if (!remoteStart) {
-                JMeterEngine engine = new StandardJMeterEngine();
+                JMeterEngine engine = new StandardJMeterEngine(null, () -> System.exit(1));
                 clonedTree.add(clonedTree.getArray()[0], new ListenToTest(
                         org.apache.jmeter.JMeter.ListenToTest.RunMode.LOCAL, false, reportGenerator));
                 engine.configure(clonedTree);
