@@ -21,8 +21,6 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.regex.Pattern;
-import java.util.regex.PatternSyntaxException;
 
 import org.apache.jmeter.report.core.CsvSampleReader;
 import org.apache.jmeter.report.core.Sample;
@@ -33,31 +31,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Read a csv source file and write its rows (samples) all the registered
+ * Read a csv source file and write its rows (samples) to all the registered
  * <code>SampleConsumer</code>s.<br>
- * If there is several other source files with the same root name then those
- * files are produced on their corresponding channels.<br>
- * <p>
- * The root name of the files is determined by the source file name and is made
- * of its name without the file extension :<br>
- * <b>Example:</b> If <code>results.csv</code> is the source file name then
- * <code>results</code> is the root file name.<br>
- * <br>
- * The <code>CsvFileSampleSource</code> looks for all the files in the same
- * directory of the main source file that have the same root file name<br>
- * <b>Example</b> : if the directory contains <code>results.csv</code>,
- * <code>results-1.csv</code>, <code>results-2.csv</code>, etc. then all
- * these files will be read and produced on their corresponding channels.<br>
- * The channel on which an input file will be produce is determined by its
- * suffix<br>
- * <ul>
- * <li>If the input file is named <code>results-1.csv</code> then it will
- * be produced on the channel 1.</li>
- * <li>If the input file is named <code>results-2.csv</code> then it will
- * be produced on the channel 2.</li>
- * <li>If the input file is named <code>results.csv</code> then it will
- * be produced on the channel 0.</li>
- * </ul>
+ * Only the given file is read, and its samples are produced on channel 0.
  *
  * @since 3.0
  */
@@ -68,11 +44,11 @@ public class CsvFileSampleSource extends AbstractSampleSource {
 
     private static final Logger LOG = LoggerFactory.getLogger(CsvFileSampleSource.class);
 
-    /** input csv files to be produced */
-    private final File[] inputFiles;
+    /** input csv file to be produced */
+    private final File inputFile;
 
-    /** csv readers corresponding to the input files */
-    private final CsvSampleReader[] csvReaders;
+    /** csv reader corresponding to the input file */
+    private final CsvSampleReader csvReader;
 
     /** mock producer to produce samples to its consumers */
     private final PrivateProducer producer;
@@ -86,56 +62,9 @@ public class CsvFileSampleSource extends AbstractSampleSource {
      *                  columns
      */
     public CsvFileSampleSource(final File inputFile, final char separator) {
-        final String inputRootName = getFileRootName(inputFile.getName());
-        final String inputExtension = getFileExtension(inputFile.getName());
-
-        // Find secondary inputs by regex match
-        File[] secondaryInputs = null;
-        try {
-            final Pattern pattern = Pattern.compile(inputRootName
-                    + "-[0-9]+\\." + inputExtension);
-            secondaryInputs = inputFile.getAbsoluteFile().getParentFile()
-                    .listFiles(pathname -> pathname.isFile()
-                            && pattern.matcher(pathname.getName()).matches());
-        } catch (PatternSyntaxException e) {
-            throw new SampleException("Could not locate input sample files !",
-                    e);
-        }
-        if (secondaryInputs == null) {
-            secondaryInputs = new File[0];
-        }
-        inputFiles = new File[secondaryInputs.length + 1];
-        csvReaders = new CsvSampleReader[secondaryInputs.length + 1];
-        int k = 0;
-        // primary input file (ex. input.csv)
-        csvReaders[k] = new CsvSampleReader(inputFile, separator, true);
-        inputFiles[k] = inputFile;
-        // secondary input files (ex. input-1.csv, input-2.csv, input-3.csv)
-        for (File input : secondaryInputs) {
-            k++;
-            csvReaders[k] = new CsvSampleReader(input, separator, true);
-            inputFiles[k] = secondaryInputs[k - 1];
-        }
+        this.inputFile = inputFile;
+        csvReader = new CsvSampleReader(inputFile, separator, true);
         producer = new PrivateProducer();
-    }
-
-    private static String getFileRootName(String fName) {
-        int idx = fName.lastIndexOf('.');
-        if (idx < 0) {
-            return fName;
-        }
-        return fName.substring(0, idx);
-    }
-
-    private static String getFileExtension(String fName) {
-        int idx = fName.lastIndexOf('.');
-        if (idx < 0) {
-            return "";
-        }
-        if (idx < fName.length() - 1) {
-            return fName.substring(idx + 1);
-        }
-        return "";
     }
 
     /**
@@ -156,7 +85,7 @@ public class CsvFileSampleSource extends AbstractSampleSource {
     }
 
     /**
-     * Read all input CSV files and produce their samples on registered sample
+     * Read the input CSV file and produce its samples on registered sample
      * consumers
      */
     private void produce() {
@@ -165,29 +94,24 @@ public class CsvFileSampleSource extends AbstractSampleSource {
             throw new IllegalStateException("Set a sample context before producing samples.");
         }
 
-        for (int i = 0; i < csvReaders.length; i++) {
-            long sampleCount = 0;
-            long start = now();
-            CsvSampleReader csvReader = csvReaders[i];
-            producer.setSampleContext(context);
-            producer.setProducedMetadata(csvReader.getMetadata(), i);
-            producer.setChannelAttribute(i, SOURCE_FILE_ATTRIBUTE,
-                    inputFiles[i]);
-            producer.startProducing();
-            try {
-                Sample s = null;
-                while ((s = csvReader.readSample()) != null) {
-                    producer.produce(s, i);
-                    sampleCount++;
-                }
-            } finally {
-                producer.stopProducing();
-                csvReader.close();
+        long sampleCount = 0;
+        long start = now();
+        producer.setSampleContext(context);
+        producer.setProducedMetadata(csvReader.getMetadata(), 0);
+        producer.setChannelAttribute(0, SOURCE_FILE_ATTRIBUTE, inputFile);
+        producer.startProducing();
+        try {
+            Sample s = null;
+            while ((s = csvReader.readSample()) != null) {
+                producer.produce(s, 0);
+                sampleCount++;
             }
-            if (LOG.isInfoEnabled()) {
-                LOG.info("produce(): {} samples produced in {} on channel {}",
-                        sampleCount, time(now() - start), i);
-            }
+        } finally {
+            producer.stopProducing();
+            csvReader.close();
+        }
+        if (LOG.isInfoEnabled()) {
+            LOG.info("produce(): {} samples produced in {}", sampleCount, time(now() - start));
         }
     }
 
@@ -208,8 +132,8 @@ public class CsvFileSampleSource extends AbstractSampleSource {
 
     /**
      * Run this sample source.<br>
-     * This sample source will start reading all inputs CSV files and produce
-     * their samples to this sample source registered sample consumers.
+     * This sample source will start reading the input CSV file and produce
+     * its samples to this sample source registered sample consumers.
      */
     @Override
     public void run() {

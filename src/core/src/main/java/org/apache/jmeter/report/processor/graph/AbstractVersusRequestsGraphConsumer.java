@@ -313,6 +313,8 @@ public abstract class AbstractVersusRequestsGraphConsumer extends
                     }
                 }
             }
+            fileInfos.clear();
+            counts.clear();
 
             if (createdWorkDir) {
                 File workingDir = parent.getWorkingDirectory();

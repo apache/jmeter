@@ -22,6 +22,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.nio.file.Files;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
@@ -202,12 +203,24 @@ public class ReportGenerator {
         }
         log.debug("Start report generation");
 
+        // Each run works in its own directory, as other report generations
+        // may use the same temporary directory at the same time
         File tmpDir = configuration.getTempDirectory();
-        boolean tmpDirCreated = createTempDir(tmpDir);
+        boolean tmpDirCreated = tmpDir.mkdir();
+        File runDir = createRunDir(tmpDir);
+        try {
+            generate(runDir);
+        } finally {
+            removeTempDirs(runDir, tmpDir, tmpDirCreated);
+        }
 
+        log.debug("End of report generation");
+    }
+
+    private void generate(File workingDir) throws GenerationException {
         // Build consumers chain
         SampleContext sampleContext = new SampleContext();
-        sampleContext.setWorkingDirectory(tmpDir);
+        sampleContext.setWorkingDirectory(workingDir);
         SampleSource source = new CsvFileSampleSource(testFile, CSV_DEFAULT_SEPARATOR);
         source.setSampleContext(sampleContext);
 
@@ -263,10 +276,6 @@ public class ReportGenerator {
         }
 
         log.debug("End of data exporting");
-
-        removeTempDir(tmpDir, tmpDirCreated);
-
-        log.debug("End of report generation");
     }
 
     /**
@@ -298,34 +307,38 @@ public class ReportGenerator {
         return dateRangeFilter;
     }
 
-    private static void removeTempDir(File tmpDir, boolean tmpDirCreated) {
-        if (tmpDirCreated) {
-            try {
-                PathsKt.deleteRecursively(tmpDir.toPath());
-                //noinspection ConstantValue
-                if (false) {
-                    throw new IOException("Make javac happy as deleteRecursively can throw IOException");
-                }
-            } catch (IOException ex) {
-                log.warn("Cannot delete created temporary directory, '{}'.", tmpDir, ex);
+    private static void removeTempDirs(File runDir, File tmpDir, boolean tmpDirCreated) {
+        try {
+            PathsKt.deleteRecursively(runDir.toPath());
+            //noinspection ConstantValue
+            if (false) {
+                throw new IOException("Make javac happy as deleteRecursively can throw IOException");
             }
+        } catch (IOException ex) {
+            log.warn("Cannot delete created temporary directory, '{}'.", runDir, ex);
+        }
+        // delete() keeps the directory if another report generation still uses it
+        if (tmpDirCreated && !tmpDir.delete()) {
+            log.debug("Keeping temporary directory '{}', as it could not be deleted", tmpDir);
         }
     }
 
-    private static boolean createTempDir(File tmpDir) throws GenerationException {
-        if (tmpDir.exists()) {
-            return false;
+    private static File createRunDir(File tmpDir) throws GenerationException {
+        IOException failure = null;
+        // Retry, as another report generation can delete tmpDir in between
+        for (int attempt = 0; attempt < 10; attempt++) {
+            tmpDir.mkdir();
+            try {
+                return Files.createTempDirectory(tmpDir.toPath(), "report-").toFile();
+            } catch (IOException ex) {
+                failure = ex;
+            }
         }
-
-        boolean tmpDirCreated = tmpDir.mkdir();
-        if (!tmpDirCreated) {
-            String message = String.format(
-                    "Cannot create temporary directory \"%s\", check property \"%s\"", tmpDir.getAbsolutePath(),
-                    ReportGeneratorConfiguration.REPORT_GENERATOR_KEY_TEMP_DIR);
-            log.error(message);
-            throw new GenerationException(message);
-        }
-        return true;
+        String message = String.format(
+                "Cannot create temporary directory in \"%s\", check property \"%s\"", tmpDir.getAbsolutePath(),
+                ReportGeneratorConfiguration.REPORT_GENERATOR_KEY_TEMP_DIR);
+        log.error(message, failure);
+        throw new GenerationException(message, failure);
     }
 
     private static void addGraphConsumer(FilterConsumer nameFilter,

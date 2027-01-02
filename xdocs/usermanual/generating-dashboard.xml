@@ -203,7 +203,8 @@ jmeter.save.saveservice.timestamp_format = ms
                         <property name="temp_dir" required="No">
                             Sets the temporary directory used by the generation
                             process if it needs file I/O
-                            operations.<br/>
+                            operations. Each report generation uses its own
+                            subdirectory of it.<br/>
                             Default: <code>temp</code>
                         </property>
                         <property name="statistic_window" required="No">
